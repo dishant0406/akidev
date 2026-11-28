@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
@@ -297,7 +298,7 @@ private fun Playing(
     }
 
     // Opening the panel asks for the copies; picking one saves where the viewer is and plays that copy from there (the screen resumes from the saved place).
-    LaunchedEffect(panel) { if (panel == Panel.Options) onSources() }
+    LaunchedEffect(panel) { if (panel == Panel.Sources) onSources() }
     val sourceList = (copies as? Load.Done)?.value.orEmpty()
     val sourceChoices = sourceList.map { Choice(it.label, it.hash == stream.hash) { save(); onSource(it.hash) } }
     val sourcesNote = when {
@@ -311,6 +312,11 @@ private fun Playing(
     val barShown = !playing || controlsFocused || panelOpen || seekTarget != null || now - shownAt < HIDE_AFTER_MS
     Box(
         Modifier.fillMaxSize().background(Color.Black).focusRequester(screen).focusable().onPreviewKeyEvent { event ->
+            // Compose answers the first Back press by clearing the focus, and only the second reaches BackHandler: so the panel is closed here, at once.
+            if (panelOpen && event.key.nativeKeyCode == KeyEvent.KEYCODE_BACK) {
+                if (event.type == KeyEventType.KeyUp) { panel = null; screen.requestFocus() }
+                return@onPreviewKeyEvent true
+            }
             if (panelOpen || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             shownAt = System.currentTimeMillis()
             val code = event.key.nativeKeyCode
@@ -378,9 +384,9 @@ private fun Playing(
             ) {
                 val shown = seekTarget ?: position
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text(clock(shown), style = Type.Meta.copy(color = Ink.Text), modifier = Modifier.width(72.dp))
+                    Text(clock(shown), style = Type.Meta.copy(color = Ink.Text), maxLines = 1, softWrap = false, modifier = Modifier.width(112.dp))
                     Timeline(shown, buffered, length, seeking = seekTarget != null, Modifier.weight(1f))
-                    Text(if (length > 0) "−${clock((length - shown).coerceAtLeast(0))}" else "--:--", style = Type.Meta.copy(color = Ink.TextDim), modifier = Modifier.width(72.dp))
+                    Text(if (length > 0) "−${clock((length - shown).coerceAtLeast(0))}" else "--:--", style = Type.Meta.copy(color = Ink.TextDim), maxLines = 1, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.width(112.dp))
                 }
                 Row(Modifier.fillMaxWidth().onFocusChanged { controlsFocused = it.hasFocus }, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     AkiButton(if (playing) "Pause" else "Play", Look.Primary, Modifier.focusRequester(controls), icon = if (playing) "pause" else "play-solid", tipAbove = true) { if (playing) player.pause() else player.play() }
@@ -391,7 +397,8 @@ private fun Playing(
                         player.setPlaybackSpeed(speed)
                     }
                     Spacer(Modifier.weight(1f))
-                    AkiButton("Audio, subtitles and source", Look.Secondary, icon = "subtitles", tipAbove = true) { panel = Panel.Options }
+                    AkiButton("Subtitles and audio", Look.Secondary, icon = "subtitles", tipAbove = true) { panel = Panel.Subtitles }
+                    AkiButton("Source", Look.Secondary, icon = "server", tipAbove = true) { panel = Panel.Sources }
                     if (episodeChoices.size > 1) AkiButton("Episodes", Look.Secondary, icon = "list", tipAbove = true) { panel = Panel.Episodes }
                     next?.let { AkiButton("Next episode", Look.Secondary, icon = "next", tipAbove = true) { save(); onNext(it) } }
                 }
@@ -399,18 +406,18 @@ private fun Playing(
         }
         AnimatedVisibility(panel != null, Modifier.align(Alignment.CenterEnd), enter = slideInHorizontally(Motion.go(400)) { it } + fadeIn(Motion.go(300)), exit = slideOutHorizontally(Motion.go(240)) { it } + fadeOut(Motion.go(200))) {
             // The panel stays on screen while it slides out, so it keeps what it showed last.
-            val shownPanel = remember { mutableStateOf(Panel.Options) }
+            val shownPanel = remember { mutableStateOf(Panel.Subtitles) }
             panel?.let { shownPanel.value = it }
-            if (shownPanel.value == Panel.Episodes) EpisodesPanel(episodeChoices)
-            else TracksPanel(
-                audio, subtitleChoices, subtitlesNote ?: if (outside is Load.Done && outsideList.isEmpty()) "No more subtitles were found." else null,
-                sourceChoices, sourcesNote,
-            )
+            when (shownPanel.value) {
+                Panel.Episodes -> EpisodesPanel(episodeChoices)
+                Panel.Sources -> SourcesPanel(sourceChoices, sourcesNote)
+                Panel.Subtitles -> TracksPanel(audio, subtitleChoices, subtitlesNote ?: if (outside is Load.Done && outsideList.isEmpty()) "No more subtitles were found." else null)
+            }
         }
     }
 }
 
-private enum class Panel { Options, Episodes }
+private enum class Panel { Subtitles, Sources, Episodes }
 
 private fun speedName(speed: Float) = "${speed.toString().removeSuffix(".0")}×"
 

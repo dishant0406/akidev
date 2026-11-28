@@ -1231,3 +1231,13 @@ The owner asked for faster start, faster screens, faster content and smoother sc
 
 **Left as it was.** The website's pictures, fonts and edge rules (done on 2026-10 and earlier), the TV's rows and caches, and the server.
 
+## TV player: separate Subtitles and Source buttons, a wider time, Back closes a panel at once (2026-11-28)
+
+The owner saw three things on the TV. The time left (`-2:22:47`) wrapped onto a second line. There was one button for audio, subtitles and source, while the desktop player has one for subtitles and one for source. And, found while checking this on the TV: the first Back press did not close a panel.
+
+**Chosen.** The two time labels have a fixed width of 112 dp, do not wrap, and the right one is aligned to the end; a film of 10 hours still fits. The bar has two buttons at the right: Subtitles (the audio tracks and the subtitles, as before) and Source (the copies of the film, the remote starts on the one playing). Episodes and Next stay beside them for a series. The panels have one shared frame (`SidePanel` in `TracksPanel.kt`).
+
+**Back.** On the TV the first Back press only cleared the remote's focus (the amber ring went and the panel stayed), and the second closed the panel. The player now closes the panel on the first Back press, in its own key handler, and keeps `BackHandler` as a second way.
+
+**Left as it was.** Two copies of the same release show as two lines with a tick each, because both have the same hash. That comes from the list of copies and was not changed.
+

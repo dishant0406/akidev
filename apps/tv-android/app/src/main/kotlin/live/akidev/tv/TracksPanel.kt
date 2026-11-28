@@ -36,31 +36,45 @@ import java.util.Locale
 /** One line of the panel: what the viewer reads, whether it is the one in use, and what picking it does. */
 class Choice(val label: String, val selected: Boolean, val pick: () -> Unit)
 
-/** The panel at the right of the player: the audio tracks, then the subtitles (Off, the ones in the file, then the ones from outside), then the source (which copy of the film is playing). */
+/** The panel at the right of the player for what is heard and read: the audio tracks, then the subtitles (Off, the ones in the file, then the ones from outside). */
 @Composable
-fun TracksPanel(audio: List<Choice>, subtitles: List<Choice>, subtitlesNote: String?, sources: List<Choice>, sourcesNote: String?) {
+fun TracksPanel(audio: List<Choice>, subtitles: List<Choice>, subtitlesNote: String?) {
     // The first line takes the focus once, when the panel opens. Without this, the list made that line again each time it scrolled back
     // into view, and the line took the focus again: the remote jumped up while the viewer went down the list.
     var placed by remember { mutableStateOf(false) }
-    Column(
-        Modifier.fillMaxHeight().width(440.dp).background(Ink.Surface.copy(alpha = 0.96f), RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)).padding(24.dp)
-            .onFocusChanged { if (it.hasFocus) placed = true },
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    SidePanel(Modifier.onFocusChanged { if (it.hasFocus) placed = true }) {
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (audio.size > 1) {
                 item { PanelHeading("volume", "AUDIO") }
                 itemsIndexed(audio) { index, choice -> PanelLine(choice, autofocus = !placed && index == 0) }
             }
-            item { PanelHeading("subtitles", "SUBTITLES", Modifier.padding(top = 16.dp)) }
+            item { PanelHeading("subtitles", "SUBTITLES", Modifier.padding(top = if (audio.size > 1) 16.dp else 0.dp)) }
             itemsIndexed(subtitles) { index, choice -> PanelLine(choice, autofocus = !placed && audio.size <= 1 && index == 0) }
             if (subtitlesNote != null) item { Text(subtitlesNote, style = Type.Body, modifier = Modifier.padding(start = 8.dp)) }
-            // The copy being played; picking another starts it again at the same place.
-            item { PanelHeading("server", "SOURCE", Modifier.padding(top = 16.dp)) }
-            itemsIndexed(sources) { _, choice -> PanelLine(choice, autofocus = false) }
-            if (sourcesNote != null) item { Text(sourcesNote, style = Type.Body, modifier = Modifier.padding(start = 8.dp)) }
         }
     }
+}
+
+/** The panel for the source: which copy of the film is playing; picking another starts it again at the same place. The remote starts on the one playing. */
+@Composable
+fun SourcesPanel(sources: List<Choice>, note: String?) {
+    var placed by remember { mutableStateOf(false) }
+    val current = sources.indexOfFirst { it.selected }.coerceAtLeast(0)
+    SidePanel(Modifier.onFocusChanged { if (it.hasFocus) placed = true }) {
+        PanelHeading("server", "SOURCE")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            itemsIndexed(sources) { index, choice -> PanelLine(choice, autofocus = !placed && index == current) }
+            if (note != null) item { Text(note, style = Type.Body, modifier = Modifier.padding(start = 8.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun SidePanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxHeight().width(440.dp).background(Ink.Surface.copy(alpha = 0.96f), RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)).padding(24.dp).then(modifier),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) { content() }
 }
 
 @Composable
@@ -98,11 +112,7 @@ fun EpisodesPanel(episodes: List<Choice>) {
     val list = rememberLazyListState(initialFirstVisibleItemIndex = current)
     // Once, like the other panel: a line that scrolls back into view must not take the focus again.
     var placed by remember { mutableStateOf(false) }
-    Column(
-        Modifier.fillMaxHeight().width(440.dp).background(Ink.Surface.copy(alpha = 0.96f), RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)).padding(24.dp)
-            .onFocusChanged { if (it.hasFocus) placed = true },
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    SidePanel(Modifier.onFocusChanged { if (it.hasFocus) placed = true }) {
         PanelHeading("list", "EPISODES")
         LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(episodes) { index, choice -> PanelLine(choice, autofocus = !placed && index == current) }
