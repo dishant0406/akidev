@@ -1192,3 +1192,42 @@ The TV player had a thin line, a time and two buttons. The desktop and the websi
 - The bar shows with the first Down press and focus moves to the buttons with the second. This is as before.
 - While a seek is waiting, the picture does not move yet. The 0.6 seconds is the price of one jump instead of many.
 - The three new icons (back 10, forward 10, speed) are from the same Solar set. They are added to `content/manga/fetch-icons.py`, which wrote them.
+
+## Faster and smaller: what was measured, what was changed (2026-11-28)
+
+The owner asked for faster start, faster screens, faster content and smoother scrolling, and the smallest builds, in the website, the desktop app and the TV app, with no change to the look or to what the apps do. Each change was measured before and after. Only changes that moved a number were kept.
+
+**How it was measured.** Website: a local production build (`next build`, `node server.js`) loaded in a new Chrome window each time, with the CPU 4 times slower and the network at 9 Mbps and 40 ms, 14 runs, the median. The pictures and data come from the real API in both cases. Desktop: the same source built twice, with and without the new settings, the size of the file, and the time from launch until the window is on screen (read from the window list), and the memory 6 seconds later. TV: `apps/tv-android/scripts/bench.sh` on the real TV (3 weak cores), and a system trace (Perfetto) of 24 key presses along a row.
+
+| What | Before | After |
+|---|---|---|
+| Website: script shared by every page (first load) | 207 kB | 104 kB |
+| Website: home page script, first load | 243 kB | 140 kB |
+| Website: watch page script, first load | 267 kB | 164 kB |
+| Website: script downloaded before the page finishes loading (home) | 271 kB | 169 kB |
+| Website: time the main thread is blocked while loading (home) | 67 ms | 27 ms |
+| Website: page finished loading (home, 4 times slower CPU) | 650 to 740 ms | 560 ms |
+| Desktop: program file on macOS | 63.1 MB | 37.7 MB |
+| Desktop: macOS download (disk image) | 50.3 MB | 36.3 MB |
+| Desktop: window on screen after launch | 270 to 300 ms | 270 to 290 ms (the same) |
+| TV: download (APK) | 12.3 MB | 7.2 MB |
+| TV: first frame after launch | 490 ms | 490 ms (the same) |
+
+**Website: PostHog is loaded after the page.** The analytics script was in the first bundle of every page, 103 kB that nothing on the screen needs. `instrumentation-client.ts` now loads it when the page has finished loading and the browser is idle (or after 4 seconds at most). `lib/analytics.ts` keeps calls made before it arrives (up to 30) and runs them in order when it is ready. Nothing is lost except an error thrown in the first second, before the error handler exists. The first page view is counted when PostHog starts, as before.
+
+**Desktop: a `dist` profile.** The program was built with the plain release settings, so it carried its symbol tables (the names that only a debugger reads), and every crate was built as a separate unit. `[profile.dist]` in `Cargo.toml` links it as one unit (`lto = "fat"`, one code unit) and removes the symbols. The code did not get smaller (27.5 MB of machine code against 30.6 MB), the symbols were the 25 MB that went. The two bundle scripts build with this profile. It is a new profile and `release` is unchanged, because the server's CI build uses `release` on a small machine, and fat linking needs much more memory and time. The disk image is now LZMA (`ULMO`) instead of zlib (`UDZO`): 28 % smaller for this app, and macOS 12, the app's minimum, reads it. The Windows installer was already LZMA.
+
+**TV: the engine's libraries are compressed in the APK.** Android's default stores them as they are, so they can be mapped from the APK. That costs 5 MB of download for libraries that compress to 40 %. `useLegacyPackaging = true` stores them compressed and unpacks them at install. Installed size is the same as before. Start was measured on the real TV: the same.
+
+**What the TV trace showed (not a code change).** A TV that installs the app with `adb install` or the in-app update has the app in the state `verify`: the system has not compiled it ahead of time, even though the app carries a baseline profile and the system's setting for installs is `speed-profile`. The app then runs through the interpreter and the JIT compiler (691 ms of JIT time in 9 seconds of scrolling). After `adb shell cmd package compile -m speed-profile -f live.akidev.tv`, measured on the real TV: first frame 490 to 360 ms, home rows on screen 890 to 490 ms, first poster 900 to 655 ms, main thread CPU while scrolling 2166 to 797 ms. The system does this by itself, but only in its idle maintenance, so the first day after an update is slower. I tried to bring the profile with the install as a dex metadata file (`base.dm` in the install session): the system took it (`install-dm`) but still did not compile, so the idea was dropped. The scroll itself stays at a median of 34 ms a frame after compiling, and the trace shows the app waiting for a free buffer for 12 ms of each frame: the TV's graphics and display path is the limit, not our code.
+
+**Rejected.**
+
+- *`panic = "abort"`.* It would save about 3 MB on the desktop, but a panic in any task would close the app (today only that task ends).
+- *Smaller backdrop pictures on the TV.* Decoding a 1280 by 720 picture takes 50 to 130 ms on a background core, but a smaller one would look soft behind the hero.
+- *Removing license files from the TV APK.* 20 kB, and the license text of JNA must be shipped.
+- *Removing the encoder libraries from the macOS app.* They are 15 MB, but the video library is linked against them and will not load without them. A slimmer video library build is the next real step for the desktop download.
+- *`opt-level = "s"` for the desktop.* It would make the program smaller and the drawing code slower, and scrolling is what the owner wants better.
+
+**Left as it was.** The website's pictures, fonts and edge rules (done on 2026-10 and earlier), the TV's rows and caches, and the server.
+

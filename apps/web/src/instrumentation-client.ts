@@ -1,10 +1,13 @@
-import posthog from "posthog-js";
+import { analyticsReady } from "@/lib/analytics";
 
 // The project token is public by design (it only lets events in), and Next inlines it at build
 // time. Without one, PostHog never starts.
 const token = process.env.NEXT_PUBLIC_POSTHOG_TOKEN;
 
-if (token) {
+// PostHog is loaded once the page has finished loading and the browser is idle, so the script is not part of what the first
+// screen waits for. The first page view is counted when it starts, as it was.
+async function start(token: string) {
+  const { default: posthog } = await import("posthog-js");
   posthog.init(token, {
     // Events go to our own domain and are forwarded by the rewrites in next.config.mjs, so a
     // blocker list that knows posthog.com does not hide them, and the visitor's browser talks
@@ -26,4 +29,11 @@ if (token) {
     // The privacy policy says Do Not Track is honoured.
     respect_dnt: true,
   });
+  analyticsReady(posthog);
+}
+
+if (token) {
+  const later = () => (typeof requestIdleCallback === "function" ? requestIdleCallback(() => void start(token), { timeout: 4000 }) : setTimeout(() => void start(token), 1500));
+  if (document.readyState === "complete") later();
+  else window.addEventListener("load", later, { once: true });
 }

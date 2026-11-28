@@ -42,6 +42,9 @@ android {
     // Not for this app: it is for TVs (no ChromeOS), it was tested on the release it targets (36; 37 is only the compile level), it keeps nothing in cloud
     // backups (allowBackup is off), it has no launcher icon to shape (the TV uses the banner), and `edit()` is the plain call (no extra library for it).
     lint { disable += listOf("ChromeOsAbiSupport", "OldTargetApi", "DataExtractionRules", "IconLauncherShape", "UseKtx") }
+    // The engine's libraries are stored compressed in the APK (the download is about 4 MB smaller) and unpacked when the app is installed. The default
+    // is to store them as they are and map them from the APK, which is a bigger file for the same app.
+    packaging { jniLibs { useLegacyPackaging = true } }
     buildFeatures {
         compose = true
         buildConfig = true

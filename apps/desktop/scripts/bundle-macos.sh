@@ -13,10 +13,10 @@ cd "$(dirname "$0")/../../.."
 APP=target/release/bundle/Akidev.app
 FRAMEWORKS="$APP/Contents/Frameworks"
 
-cargo build --release -p akidev
+cargo build --profile dist -p akidev
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$FRAMEWORKS"
-cp target/release/akidev "$APP/Contents/MacOS/Akidev"
+cp target/dist/akidev "$APP/Contents/MacOS/Akidev"
 # Editing load paths would warn about every existing signature, so they are removed first
 # and the whole bundle is signed again at the end.
 codesign --remove-signature "$APP/Contents/MacOS/Akidev"

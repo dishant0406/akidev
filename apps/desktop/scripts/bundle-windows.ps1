@@ -41,14 +41,14 @@ if (-not (Test-Path "$mpv\mpv.lib")) {
 }
 
 $env:LIB = "$mpv;$env:LIB"
-cargo build --release -p akidev
+cargo build --profile dist -p akidev
 if ($LASTEXITCODE -ne 0) { throw 'cargo build failed' }
 
 $version = (cargo pkgid -p akidev) -replace '.*[#@]', ''
 $stage = Join-Path (Get-Location) 'target\release\bundle\Akidev'
 Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $stage | Out-Null
-Copy-Item target\release\akidev.exe "$stage\Akidev.exe"
+Copy-Item target\dist\akidev.exe "$stage\Akidev.exe"
 Copy-Item "$mpv\libmpv-2.dll" $stage
 @"
 Akidev for Windows
