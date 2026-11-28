@@ -62,6 +62,8 @@ Audio & Subtitles, Next Episode. A "Skip Intro" pill appears at the bottom right
 7. **Player.** Quiet, in our colours: title at the top centre; centre transport only while paused; amber hairline timeline
    with the time left at the right; bottom text actions "Episodes", "Audio & subtitles", "Next episode". Left and Right
    keep the 10 second seek. "Skip intro" only if we get intro times from a source (we have none today).
+   *Update 2026-11-28:* the player now also has a button row (play, back and forward 10, speed), an Episodes panel, the time left
+   and an Up next card. See `docs/design.md`.
 8. **Watched mark.** A small check on a poster the viewer finished (Stremio Kai).
 9. **What we leave out:** profiles, games, promotions, language switch in the menu, a second rail, a coloured brand
    gradient. The art is the colour.

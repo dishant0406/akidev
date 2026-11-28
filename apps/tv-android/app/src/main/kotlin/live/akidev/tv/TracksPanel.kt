@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -88,4 +89,23 @@ fun PanelLine(choice: Choice, autofocus: Boolean) {
 fun trackName(language: String?, label: String?, index: Int): String {
     val name = language?.takeIf { it.isNotEmpty() && it != "und" }?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH).ifEmpty { it } }
     return listOfNotNull(name, label?.takeIf { it.isNotEmpty() && it != name }).joinToString("  ·  ").ifEmpty { "Track ${index + 1}" }
+}
+
+/** The episodes of the title, at the right of the player; the one playing has the tick and the remote starts on it. */
+@Composable
+fun EpisodesPanel(episodes: List<Choice>) {
+    val current = episodes.indexOfFirst { it.selected }.coerceAtLeast(0)
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = current)
+    // Once, like the other panel: a line that scrolls back into view must not take the focus again.
+    var placed by remember { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxHeight().width(440.dp).background(Ink.Surface.copy(alpha = 0.96f), RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)).padding(24.dp)
+            .onFocusChanged { if (it.hasFocus) placed = true },
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        PanelHeading("list", "EPISODES")
+        LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            itemsIndexed(episodes) { index, choice -> PanelLine(choice, autofocus = !placed && index == current) }
+        }
+    }
 }

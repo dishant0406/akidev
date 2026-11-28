@@ -29,11 +29,11 @@ ICONS = {
     "headphones": "headphones-round", "qr": "qr-code", "lock": "lock",
 }
 # The Android TV app (apps/tv-android) draws these. Names above are reused; the ones here exist only for the TV.
-TV_ONLY = {"film": "clapperboard", "tv": "tv", "info": "info-circle", "subtitles": "subtitles", "volume": "volume-loud", "eye": "eye", "eye-off": "eye-closed", "filters": "filter", "more": "alt-arrow-right", "fire": "fire", "star": "star", "trend": "graph-up", "calendar": "calendar", "grid": "widget"}
+TV_ONLY = {"film": "clapperboard", "tv": "tv", "info": "info-circle", "subtitles": "subtitles", "volume": "volume-loud", "eye": "eye", "eye-off": "eye-closed", "filters": "filter", "more": "alt-arrow-right", "fire": "fire", "star": "star", "trend": "graph-up", "calendar": "calendar", "grid": "widget", "back-10": "rewind-10-seconds-back", "forward-10": "rewind-10-seconds-forward", "speed": "playback-speed"}
 TV_USES = [
     "home", "film", "tv", "sparkles", "search", "settings", "play", "pause", "info", "subtitles", "volume", "next", "check", "close",
     "warning", "refresh", "list", "back", "trash", "lock", "clock", "server", "download", "eye", "eye-off", "filters", "more",
-    "fire", "star", "trend", "calendar", "order", "grid", "down",
+    "fire", "star", "trend", "calendar", "order", "grid", "down", "back-10", "forward-10", "speed",
 ]
 # Drawn filled on the TV: a tab that is shown, the play button, and the marks that say something is done or wrong.
 TV_SOLID = {"home", "film", "tv", "sparkles", "search", "settings", "play", "check", "warning", "fire", "star", "trend", "calendar", "order"}

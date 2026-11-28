@@ -3,6 +3,7 @@ package live.akidev.tv
 // Written by content/manga/fetch-icons.py: do not edit.
 internal val akiIconSet: Map<String, Int> = mapOf(
     "back" to R.drawable.aki_icon_back,
+    "back-10" to R.drawable.aki_icon_back_10,
     "calendar" to R.drawable.aki_icon_calendar,
     "calendar-solid" to R.drawable.aki_icon_calendar_solid,
     "check" to R.drawable.aki_icon_check,
@@ -18,6 +19,7 @@ internal val akiIconSet: Map<String, Int> = mapOf(
     "filters" to R.drawable.aki_icon_filters,
     "fire" to R.drawable.aki_icon_fire,
     "fire-solid" to R.drawable.aki_icon_fire_solid,
+    "forward-10" to R.drawable.aki_icon_forward_10,
     "grid" to R.drawable.aki_icon_grid,
     "home" to R.drawable.aki_icon_home,
     "home-solid" to R.drawable.aki_icon_home_solid,
@@ -39,6 +41,7 @@ internal val akiIconSet: Map<String, Int> = mapOf(
     "settings-solid" to R.drawable.aki_icon_settings_solid,
     "sparkles" to R.drawable.aki_icon_sparkles,
     "sparkles-solid" to R.drawable.aki_icon_sparkles_solid,
+    "speed" to R.drawable.aki_icon_speed,
     "star" to R.drawable.aki_icon_star,
     "star-solid" to R.drawable.aki_icon_star_solid,
     "subtitles" to R.drawable.aki_icon_subtitles,

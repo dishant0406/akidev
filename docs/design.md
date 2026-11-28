@@ -1162,3 +1162,33 @@ The owner gave two font families to use everywhere: **Allo** first and **Katagam
 - With two sans faces the difference between a title and the text is smaller than with a serif. Size and weight carry it.
 - On the TV every line sits about 12 px higher than before, because the new fonts have different line metrics. Layout is stable and nothing is cut off.
 - The license (SIL OFL 1.1) texts are in `licenses/`, and `ATTRIBUTION.md` says how to make the subsets again.
+
+
+## The TV player has the controls of the desktop and the website (2026-11-28)
+
+The TV player had a thin line, a time and two buttons. The desktop and the website have a transport row, the time left, the buffered part, speed and an episode list. The owner said the TV player was bad next to them. Now the TV has the same set, built for a remote.
+
+**What it has.** At the bottom: the time played, one timeline, and the time left (as `-12:34`). Under it, one row of buttons. At the left: Play or Pause, back 10 seconds, forward 10 seconds and Speed. At the right: Audio, subtitles and source, Episodes, and Next episode. At the top: the title, and under it the episode. The timeline shows what is loaded (soft), what is played (amber) and a round mark at the place.
+
+**Seeking.** Left and Right still seek, but they now move a target, and the video jumps once, 0.6 seconds after the last press. The timeline and the time show the target at once, and the line grows while it moves. Presses that follow each other within 0.7 seconds go further each time: 10 seconds, then 30 after three, then a minute after eight. A two-hour film is crossable in a few seconds, and one press is still 10 seconds.
+
+**Speed** cycles 0.75, 1, 1.25, 1.5 and 2 with one button. Its tip says the speed now. It is not saved: the next video starts at normal speed.
+
+**Episodes** is a second panel at the right, the same look as Audio and subtitles. It lists the episodes that have aired, the one playing has the amber tick, and the remote starts on it. Picking one saves the place and plays that episode. It shows only for a title with more than one episode.
+
+**Up next.** In the last 40 seconds of an episode that has a next one, a card says which episode comes and in how many seconds. The next episode already started by itself at the end; the card only says so.
+
+**Rejected.**
+
+- *A focusable timeline.* A remote needs one more key press to reach it, and Left and Right already seek from anywhere. The bar is a display, not a control.
+- *Picture previews on the timeline* (Netflix has them). We have no preview images for a stream.
+- *Volume.* The TV and its remote own the volume. A second one in the app would only fight them.
+- *Subtitle timing.* The desktop and website can move subtitles in steps. ExoPlayer cannot move a loaded track, and a cue-shifting layer is a lot of code for a rare need.
+- *Skip intro.* We still have no intro times from any source.
+- *A button on the Up next card.* Focus would leave the screen for a card that goes away by itself, and Left and Right would stop seeking.
+
+**Trade-offs.**
+
+- The bar shows with the first Down press and focus moves to the buttons with the second. This is as before.
+- While a seek is waiting, the picture does not move yet. The 0.6 seconds is the price of one jump instead of many.
+- The three new icons (back 10, forward 10, speed) are from the same Solar set. They are added to `content/manga/fetch-icons.py`, which wrote them.

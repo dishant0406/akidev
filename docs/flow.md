@@ -451,3 +451,24 @@ Basically: the sources document lists the rows, every app draws them, and a row 
 - Rank 10 has two digits. The website and the desktop app give every number the same room, so "10" is smaller than they might like. The TV gives "10" extra room.
 - On the TV the "View all" card still ends a ranked row and opens the full list in the row's own order.
 - Not checked: the desktop screens were compiled and unit tested, but I did not see them on a screen.
+
+## The controls of the TV player (2026-11-28)
+
+Files: `PlayerScreen.kt` (the screen, the keys, `Timeline`), `TracksPanel.kt` (`TracksPanel`, `EpisodesPanel`).
+
+1. **The bar.** It shows while the video is paused, while a seek waits, while the remote is on a button, and for 3.5 seconds after any key.
+2. **Left and Right.** `seekStep` moves `seekTarget` by 10 seconds. A quick run of presses moves 30 seconds, then 60. `LaunchedEffect(seekTarget)`
+   waits 0.6 seconds and calls `player.seekTo` once. The time and the timeline show the target meanwhile.
+3. **Down.** The first press shows the bar. The second moves the remote to Play or Pause. Up goes back to the screen.
+4. **Buttons.** Play or Pause, back 10, forward 10 (these two use `seekBy`, so they join the same wait), Speed (next of 0.75, 1, 1.25, 1.5, 2).
+5. **Audio, subtitles and source** opens the panel on the right as before. **Episodes** opens `EpisodesPanel` with the aired episodes
+   (`rememberEpisodes`); OK on one saves the place and calls `onNext` with it. Back closes the panel and gives the focus back to the screen.
+6. **Up next.** When there is a next episode and 40 seconds or less are left, a card shows its name and the seconds left. At the end the next
+   episode starts, as before.
+
+**Edge cases.**
+- A film, or a series whose episode list has not loaded: no Episodes and no Next button, and no Up next card.
+- A series with one episode: no Episodes button (there is nothing to pick), the Next button is absent too.
+- Length not known yet: the time left shows `--:--` and a seek is not limited at the end.
+- A seek past the end is cut to the end, which ends the video and goes to the next episode.
+- A new copy picked in the panel keeps the speed; the place is saved and the new copy starts there.
