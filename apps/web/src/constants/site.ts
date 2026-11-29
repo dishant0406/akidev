@@ -26,3 +26,6 @@ export const IOS_APP_ID = "689N5CNAYJ.live.akidev.manga";
 export const ANDROID_PACKAGE = "live.akidev.manga";
 /** The key Google Play signs the app with (Play Console, Setup, App signing). */
 export const ANDROID_CERT_SHA256 = "EF:AF:A2:2B:F1:53:DF:DF:35:5B:97:BC:BE:B6:52:19:66:A8:ED:E6:C1:04:0F:5C:C9:65:53:1C:A4:E2:3A:E0";
+
+/** Akidev's own list of manga sources: what the "Add Akidev sources" button adds. */
+export const SOURCES_URL = "https://github.com/dishant0406/manga-sources";

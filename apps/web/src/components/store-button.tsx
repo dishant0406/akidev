@@ -1,6 +1,8 @@
 "use client";
 
-import { APP_STORE_URL, PLAY_STORE_URL } from "@/constants/site";
+import { Plus } from "lucide-react";
+
+import { APP_STORE_URL, PLAY_STORE_URL, SOURCES_URL } from "@/constants/site";
 import { track } from "@/lib/analytics";
 
 const STORES = {
@@ -30,6 +32,9 @@ function PlayMark() {
   );
 }
 
+const BUTTON =
+  "inline-flex h-[52px] items-center justify-center gap-2.5 rounded-md bg-ink pl-3 pr-3.5 text-canvas transition-[transform,background-color] duration-150 ease-out active:scale-[0.96] motion-reduce:transition-none sm:gap-3 sm:pl-4 sm:pr-5 [@media(hover:hover)]:hover:bg-ink/85";
+
 /** A link to the app in one of its two stores. It tells the site's own counter which store was asked for. */
 export function StoreButton({ store }: { store: keyof typeof STORES }) {
   const { small, name, href } = STORES[store];
@@ -39,12 +44,25 @@ export function StoreButton({ store }: { store: keyof typeof STORES }) {
       target="_blank"
       rel="noopener"
       onClick={() => track("download_clicked", { platform: store, version: null })}
-      className="inline-flex h-[52px] items-center justify-center gap-2.5 rounded-md bg-ink pl-3 pr-3.5 text-canvas transition-[transform,background-color] duration-150 ease-out active:scale-[0.96] motion-reduce:transition-none sm:gap-3 sm:pl-4 sm:pr-5 [@media(hover:hover)]:hover:bg-ink/85"
+      className={BUTTON}
     >
       {store === "ios" ? <AppleMark /> : <PlayMark />}
       <span className="flex flex-col text-left leading-none">
         <span className="text-[11px] font-medium opacity-75">{small}</span>
         <span className="mt-1 text-[17px] font-semibold tracking-[-0.01em] sm:text-[19px]">{name}</span>
+      </span>
+    </a>
+  );
+}
+
+/** One tap on a phone with Akidev: opens the add page with Akidev's own list of sources filled in. */
+export function SourcesButton() {
+  return (
+    <a href={`/add?url=${encodeURIComponent(SOURCES_URL)}`} className={BUTTON}>
+      <Plus aria-hidden className="size-7 shrink-0" strokeWidth={2.25} />
+      <span className="flex flex-col text-left leading-none">
+        <span className="text-[11px] font-medium opacity-75">One-tap install</span>
+        <span className="mt-1 text-[17px] font-semibold tracking-[-0.01em] sm:text-[19px]">Add Akidev sources</span>
       </span>
     </a>
   );
