@@ -37,6 +37,8 @@ targets:
       properties:
         # Joins the temporary Wi-Fi an Android phone makes for one send. Automatic signing adds the capability to the app's ID.
         com.apple.developer.networking.HotspotConfiguration: true
+        # Links on app.akidev.live (/add, /add-source) open the app. The site's /.well-known/apple-app-site-association names this app.
+        com.apple.developer.associated-domains: ["applinks:app.akidev.live"]
     info:
       path: App/Info.plist
       properties:
