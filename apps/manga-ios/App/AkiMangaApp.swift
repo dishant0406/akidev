@@ -84,7 +84,7 @@ struct AkiMangaApp: App {
                 .fontDesign(.rounded)
                 .preferredColorScheme(model.prefs.appearance.scheme)
                 .onOpenURL { url in
-                    if url.isFileURL { model.open(file: url) } else { model.propose(repository: url.absoluteString) }
+                    if url.isFileURL { model.open(file: url) } else { model.propose(link: url.absoluteString) }
                 }
                 .onChange(of: phase) { _, new in
                     if new == .background { AppDelegate.schedule() }
@@ -133,6 +133,7 @@ struct RootView: View {
         // The bar stays at the bottom of the screen and the keyboard covers it, rather than lifting it over the page.
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .akiSheet(item: $model.pendingRepo) { RepoAddSheet(pending: $0) }
+        .akiSheet(item: $model.pendingSource) { SourceAddSheet(address: $0.address) }
         .akiSheet(item: $model.sharing) { ShareView(item: $0.item) }
         .akiAlert(model.fileNotice?.title ?? "", message: model.fileNotice?.message, isPresented: Binding(get: { model.fileNotice != nil }, set: { if !$0 { model.fileNotice = nil } }))
         #if DEBUG

@@ -1,5 +1,6 @@
-//! Repositories: a folder of plugins somewhere on the web (a GitHub repository, usually) with an
-//! `index.json` that says what is in it.
+//! Repositories: a list of plugins somewhere on the web (a GitHub repository, usually) with an
+//! `index.json` that says what is in it. The list may be a folder holding `index.json`, or any address
+//! that returns the index.
 //!
 //! ```text
 //! index.json          the index (this file)
@@ -33,6 +34,9 @@ pub struct Index {
     /// The repository's public key (hex), when `index.json.sig` signs the index.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<String>,
+    /// Where the signature is, when it is not next to the index (an address that is not a file).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sig_url: Option<String>,
     #[serde(default)]
     pub sources: Vec<IndexSource>,
     #[serde(default)]
@@ -107,6 +111,15 @@ fn inside(path: &str) -> bool {
             .all(|part| !part.is_empty() && part != "." && part != "..")
 }
 
+/// Where a file is: a path inside the repository, or a full `https` address. Either is safe, because the
+/// index gives the hash of every file and a file that does not match is refused.
+fn file_ok(path: &str) -> bool {
+    match Url::parse(path) {
+        Ok(url) => url.scheme() == "https" && url.host_str().is_some() && url.username().is_empty(),
+        Err(_) => inside(path),
+    }
+}
+
 fn is_hex_hash(text: &str) -> bool {
     text.len() == 64 && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -132,6 +145,12 @@ impl Index {
                 "the repository's key is not a 32-byte hex key"
             );
         }
+        if let Some(sig_url) = &self.sig_url {
+            ensure!(
+                file_ok(sig_url),
+                "sig_url must be a path inside the repository or an https address"
+            );
+        }
         let mut seen = std::collections::HashSet::new();
         for source in &self.sources {
             ensure!(
@@ -145,8 +164,8 @@ impl Index {
                 source.id
             );
             ensure!(
-                inside(&source.path),
-                "source {}: the path must stay inside the repository",
+                file_ok(&source.path),
+                "source {}: the path must stay inside the repository, or be an https address",
                 source.id
             );
             ensure!(
@@ -175,8 +194,8 @@ impl Index {
                 theme.id
             );
             ensure!(
-                inside(&theme.path),
-                "theme {}: the path must stay inside the repository",
+                file_ok(&theme.path),
+                "theme {}: the path must stay inside the repository, or be an https address",
                 theme.id
             );
             ensure!(
@@ -198,8 +217,8 @@ impl Index {
                 voice.id
             );
             ensure!(
-                inside(&voice.path),
-                "voice {}: the path must stay inside the repository",
+                file_ok(&voice.path),
+                "voice {}: the path must stay inside the repository, or be an https address",
                 voice.id
             );
             ensure!(
@@ -221,78 +240,93 @@ pub fn https_or_local(url: &Url) -> bool {
     url.scheme() == "https" || (url.scheme() == "http" && local)
 }
 
-/// Where a repository's files are, as a folder address ending in `/`, from what a person pastes:
-/// `https://github.com/owner/repo` (or `.../tree/branch[/folder]`), a `raw.githubusercontent.com`
-/// address, or any other `https` folder. `http` is accepted only for this machine, for development.
-pub fn base_of(link: &str) -> anyhow::Result<String> {
+/// Where a repository can be read from, from what a person pastes. Each answer is either a folder ending
+/// in `/` (the index is `index.json` in it) or the exact address that returns the index. More than one
+/// answer means "try them in order": an address with no extension may be either.
+///
+/// `https://github.com/owner/repo` (or `.../tree/branch[/folder]`) and `raw.githubusercontent.com`
+/// addresses become raw folders. An address with a query or ending in a `.json` file name is itself the
+/// index. Anything else is a folder, or an address that returns the index. `http` is accepted only for this
+/// machine, for development.
+pub fn bases_of(link: &str) -> anyhow::Result<Vec<String>> {
     let link = link.trim();
     let with_scheme = if link.contains("://") {
         link.to_string()
     } else {
         format!("https://{link}")
     };
-    let url = Url::parse(&with_scheme).with_context(|| format!("{link} is not a web address"))?;
+    let mut url = Url::parse(&with_scheme)
+        .with_context(|| format!("{link} is not a link Akidev can open"))?;
     let host = url
         .host_str()
         .context("the address has no host")?
         .to_lowercase();
     ensure!(
         https_or_local(&url),
-        "a repository must be served over https"
+        "Source lists must use a link that starts with https"
     );
     ensure!(
         url.username().is_empty() && url.password().is_none(),
-        "the address must not carry a login"
+        "Links with a username or password are not supported"
     );
+    url.set_fragment(None);
     let segments: Vec<&str> = url
         .path_segments()
         .map(|parts| parts.filter(|part| !part.is_empty()).collect())
         .unwrap_or_default();
-    let mut base = match host.as_str() {
-        "github.com" | "www.github.com" => {
-            ensure!(
-                segments.len() >= 2,
-                "a GitHub address looks like github.com/owner/repository"
-            );
-            let (owner, repo) = (segments[0], segments[1].trim_end_matches(".git"));
-            let (branch, folder) = match segments.get(2) {
-                Some(&"tree") | Some(&"blob") => (
-                    segments.get(3).copied().unwrap_or("HEAD"),
-                    segments.get(4..).unwrap_or_default().to_vec(),
-                ),
-                Some(_) => bail!(
-                    "a GitHub address looks like github.com/owner/repository (optionally /tree/branch)"
-                ),
-                None => ("HEAD", Vec::new()),
-            };
-            let mut base = format!("https://raw.githubusercontent.com/{owner}/{repo}/{branch}/");
-            for part in folder {
-                base.push_str(part);
-                base.push('/');
-            }
-            base
-        }
-        _ => {
-            let mut parts = segments;
-            if parts.last().is_some_and(|last| *last == "index.json") {
-                parts.pop();
-            }
-            let mut base = format!("{}://{}", url.scheme(), url.host_str().unwrap());
-            if let Some(port) = url.port() {
-                base.push_str(&format!(":{port}"));
-            }
+    if matches!(host.as_str(), "github.com" | "www.github.com") {
+        ensure!(
+            segments.len() >= 2,
+            "GitHub links look like github.com/name/repository"
+        );
+        let (owner, repo) = (segments[0], segments[1].trim_end_matches(".git"));
+        let (branch, folder) = match segments.get(2) {
+            Some(&"tree") | Some(&"blob") => (
+                segments.get(3).copied().unwrap_or("HEAD"),
+                segments.get(4..).unwrap_or_default().to_vec(),
+            ),
+            Some(_) => bail!("GitHub links look like github.com/name/repository"),
+            None => ("HEAD", Vec::new()),
+        };
+        let mut base = format!("https://raw.githubusercontent.com/{owner}/{repo}/{branch}/");
+        for part in folder {
+            base.push_str(part);
             base.push('/');
-            for part in parts {
-                base.push_str(part);
-                base.push('/');
-            }
-            base
         }
-    };
-    if !base.ends_with('/') {
-        base.push('/');
+        return Ok(vec![base]);
     }
-    Ok(base)
+    let last = segments.last().copied().unwrap_or_default();
+    let folder = |parts: &[&str]| {
+        let mut base = format!("{}://{}", url.scheme(), url.host_str().unwrap());
+        if let Some(port) = url.port() {
+            base.push_str(&format!(":{port}"));
+        }
+        base.push('/');
+        for part in parts {
+            base.push_str(part);
+            base.push('/');
+        }
+        base
+    };
+    Ok(if last == "index.json" {
+        vec![folder(&segments[..segments.len() - 1])]
+    } else if url.query().is_some() || last.ends_with(".json") {
+        vec![url.to_string()]
+    } else if last.is_empty() || url.path().ends_with('/') {
+        vec![folder(&segments)]
+    } else {
+        vec![url.to_string(), folder(&segments)]
+    })
+}
+
+/// The address of a file the index lists: a full `https` address as it is, or a path next to the index.
+fn address_of(base: &str, path: &str) -> anyhow::Result<String> {
+    ensure!(file_ok(path), "{path} is not inside the repository");
+    if path.contains("://") {
+        return Ok(path.to_string());
+    }
+    let folder = Url::parse(base).with_context(|| format!("{base} is not a web address"))?;
+    Ok(folder.join(path)?.to_string())
 }
 
 pub fn sha256_hex(bytes: &[u8]) -> String {
@@ -473,6 +507,7 @@ pub fn build_index(dir: &std::path::Path, key: Option<String>) -> anyhow::Result
         schema: SCHEMA,
         name,
         key,
+        sig_url: None,
         sources,
         themes,
         voices,
@@ -504,18 +539,74 @@ async fn get(url: &str, max: usize) -> anyhow::Result<Option<Vec<u8>>> {
     Ok(Some(read_capped(response, max).await?))
 }
 
-/// Reads and checks a repository's index.
-pub async fn fetch_index(base: &str) -> anyhow::Result<Fetched> {
-    let url = format!("{base}index.json");
-    let bytes = get(&url, MAX_INDEX)
+/// The text at an address a person pasted, for a single source definition. A GitHub `blob` address is read
+/// as the raw file.
+pub async fn fetch_document(link: &str) -> anyhow::Result<String> {
+    let link = link.trim();
+    let mut url =
+        Url::parse(link).with_context(|| format!("{link} is not a link Akidev can open"))?;
+    ensure!(
+        https_or_local(&url),
+        "Sources must use a link that starts with https"
+    );
+    ensure!(
+        url.username().is_empty() && url.password().is_none(),
+        "Links with a username or password are not supported"
+    );
+    url.set_fragment(None);
+    if matches!(url.host_str(), Some("github.com" | "www.github.com")) {
+        let parts: Vec<&str> = url
+            .path()
+            .split('/')
+            .filter(|part| !part.is_empty())
+            .collect();
+        if let [owner, repo, "blob", rest @ ..] = parts.as_slice() {
+            url = Url::parse(&format!(
+                "https://raw.githubusercontent.com/{owner}/{repo}/{}",
+                rest.join("/")
+            ))?;
+        }
+    }
+    let bytes = get(url.as_str(), MAX_FILE)
         .await?
-        .with_context(|| format!("there is no index.json at {base}"))?;
-    let index: Index =
-        serde_json::from_slice(&bytes).context("index.json is not a valid repository index")?;
+        .with_context(|| format!("there is nothing at {url}"))?;
+    String::from_utf8(bytes).with_context(|| format!("{url} is not text"))
+}
+
+const NO_LIST: &str = "This link does not lead to a source list. Check the link and try again.";
+
+/// Reads what is at a repository's address. `None`: nothing there, or not an index.
+async fn read_index(base: &str) -> anyhow::Result<Option<(Vec<u8>, Index)>> {
+    let url = if base.ends_with('/') {
+        format!("{base}index.json")
+    } else {
+        base.to_string()
+    };
+    let Some(bytes) = get(&url, MAX_INDEX).await? else {
+        return Ok(None);
+    };
+    Ok(serde_json::from_slice(&bytes)
+        .ok()
+        .map(|index| (bytes, index)))
+}
+
+/// Checks an index that was read, and its signature when it names a key.
+async fn checked(base: &str, bytes: Vec<u8>, index: Index) -> anyhow::Result<Fetched> {
     index.validate()?;
     let signed = match &index.key {
         Some(key) => {
-            let signature = get(&format!("{base}index.json.sig"), 4096)
+            let url = match (&index.sig_url, base.ends_with('/')) {
+                (Some(sig_url), _) => address_of(base, sig_url)?,
+                (None, true) => format!("{base}index.json.sig"),
+                (None, false) => {
+                    ensure!(
+                        !base.contains('?'),
+                        "the index names a key, and an address with a query needs a sig_url for the signature"
+                    );
+                    format!("{base}.sig")
+                }
+            };
+            let signature = get(&url, 4096)
                 .await?
                 .context("the index names a key but there is no index.json.sig")?;
             verify(&bytes, &String::from_utf8_lossy(&signature), key)?;
@@ -526,10 +617,27 @@ pub async fn fetch_index(base: &str) -> anyhow::Result<Fetched> {
     Ok(Fetched { index, signed })
 }
 
+/// Reads and checks the index at an address that was kept (see [`open`]).
+pub async fn fetch_index(base: &str) -> anyhow::Result<Fetched> {
+    let (bytes, index) = read_index(base).await?.context(NO_LIST)?;
+    checked(base, bytes, index).await
+}
+
+/// Opens what a person pasted: the first address `bases_of` offers that returns an index. Returns the
+/// address to keep with the index read from it.
+pub async fn open(link: &str) -> anyhow::Result<(String, Fetched)> {
+    for base in bases_of(link)? {
+        if let Some((bytes, index)) = read_index(&base).await? {
+            let fetched = checked(&base, bytes, index).await?;
+            return Ok((base, fetched));
+        }
+    }
+    bail!(NO_LIST)
+}
+
 /// Reads one of a repository's files and checks it is the one the index named.
 pub async fn fetch_file(base: &str, path: &str, sha256: &str) -> anyhow::Result<String> {
-    ensure!(inside(path), "{path} is not inside the repository");
-    let bytes = get(&format!("{base}{path}"), MAX_FILE)
+    let bytes = get(&address_of(base, path)?, MAX_FILE)
         .await?
         .with_context(|| format!("{path} is not in the repository"))?;
     ensure!(
@@ -543,38 +651,94 @@ pub async fn fetch_file(base: &str, path: &str, sha256: &str) -> anyhow::Result<
 mod tests {
     use super::*;
 
+    fn first(link: &str) -> String {
+        bases_of(link).unwrap().remove(0)
+    }
+
     #[test]
     fn github_addresses_become_raw_folders() {
         assert_eq!(
-            base_of("https://github.com/owner/repo").unwrap(),
+            bases_of("https://github.com/owner/repo").unwrap(),
+            ["https://raw.githubusercontent.com/owner/repo/HEAD/"]
+        );
+        assert_eq!(
+            first("github.com/owner/repo.git"),
             "https://raw.githubusercontent.com/owner/repo/HEAD/"
         );
         assert_eq!(
-            base_of("github.com/owner/repo.git").unwrap(),
-            "https://raw.githubusercontent.com/owner/repo/HEAD/"
-        );
-        assert_eq!(
-            base_of("https://github.com/owner/repo/tree/main/plugins/manga").unwrap(),
+            first("https://github.com/owner/repo/tree/main/plugins/manga"),
             "https://raw.githubusercontent.com/owner/repo/main/plugins/manga/"
         );
         assert_eq!(
-            base_of("https://raw.githubusercontent.com/o/r/dev/index.json").unwrap(),
+            first("https://raw.githubusercontent.com/o/r/dev/index.json"),
             "https://raw.githubusercontent.com/o/r/dev/"
         );
+    }
+
+    #[test]
+    fn any_other_address_is_a_folder_or_the_index_itself() {
+        // A folder, with or without the closing slash (then the address itself is tried first).
         assert_eq!(
-            base_of("https://example.org/a/b").unwrap(),
-            "https://example.org/a/b/"
+            bases_of("https://example.org/a/b/").unwrap(),
+            ["https://example.org/a/b/"]
+        );
+        assert_eq!(
+            bases_of("https://example.org/a/b").unwrap(),
+            ["https://example.org/a/b", "https://example.org/a/b/"]
+        );
+        assert_eq!(
+            bases_of("https://example.org").unwrap(),
+            ["https://example.org/"]
+        );
+        // The index itself: a named file, a query, a gist.
+        assert_eq!(
+            bases_of("https://example.org/a/repo.json").unwrap(),
+            ["https://example.org/a/repo.json"]
+        );
+        assert_eq!(
+            bases_of("https://example.org/api?id=3#top").unwrap(),
+            ["https://example.org/api?id=3"]
+        );
+        assert_eq!(
+            first("https://example.org/a/index.json"),
+            "https://example.org/a/"
         );
     }
 
     #[test]
     fn plain_http_and_odd_addresses_are_refused() {
-        assert!(base_of("http://example.org/repo").is_err());
-        assert!(base_of("http://127.0.0.1:8770/repo/").is_ok());
-        assert!(base_of("https://user:pass@example.org/").is_err());
-        assert!(base_of("https://github.com/owner").is_err());
-        assert!(base_of("https://github.com/owner/repo/issues/1").is_err());
-        assert!(base_of("not a link").is_err());
+        assert!(bases_of("http://example.org/repo").is_err());
+        assert!(bases_of("http://127.0.0.1:8770/repo/").is_ok());
+        assert!(bases_of("https://user:pass@example.org/").is_err());
+        assert!(bases_of("https://github.com/owner").is_err());
+        assert!(bases_of("https://github.com/owner/repo/issues/1").is_err());
+        assert!(bases_of("not a link").is_err());
+    }
+
+    #[test]
+    fn a_file_is_next_to_the_index_or_a_full_https_address() {
+        let folder = "https://example.org/a/";
+        let endpoint = "https://example.org/api/repo?id=3";
+        assert_eq!(
+            address_of(folder, "sources/x.json").unwrap(),
+            "https://example.org/a/sources/x.json"
+        );
+        assert_eq!(
+            address_of(endpoint, "sources/x.json").unwrap(),
+            "https://example.org/api/sources/x.json"
+        );
+        assert_eq!(
+            address_of(endpoint, "https://cdn.test/x.json").unwrap(),
+            "https://cdn.test/x.json"
+        );
+        for bad in [
+            "http://cdn.test/x.json",
+            "ftp://cdn.test/x.json",
+            "../x.json",
+            "https://u:p@cdn.test/x.json",
+        ] {
+            assert!(address_of(folder, bad).is_err(), "{bad}");
+        }
     }
 
     fn index() -> Index {
@@ -582,6 +746,7 @@ mod tests {
             schema: 1,
             name: "Test".into(),
             key: None,
+            sig_url: None,
             sources: vec![IndexSource {
                 id: "a".into(),
                 name: "A".into(),
@@ -609,7 +774,8 @@ mod tests {
         for bad in [
             "../x.json",
             "/etc/passwd",
-            "https://evil.test/a.json",
+            "http://evil.test/a.json",
+            "ftp://evil.test/a.json",
             "a//b.json",
             "a/./b.json",
         ] {

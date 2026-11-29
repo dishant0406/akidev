@@ -50,7 +50,7 @@ struct SourcesView: View {
             .akiDestination(for: SettingsRoute.self) { _ in SettingsView() }
             .akiDestination(for: VoicesRoute.self) { _ in VoicesView() }
             .akiDestination(for: VoiceChoiceRoute.self) { _ in VoiceChoiceView() }
-            .akiSheet(isPresented: $pasting) { SourceAddSheet() }
+            .akiSheet(isPresented: $pasting) { SourceAddSheet(address: nil) }
             .onAppear(perform: loadCatalogues)
             .akiPrompt(Copy.Books.addBookCatalogue, message: Copy.Sources.addCatalogueMessage, placeholder: Copy.Books.catalogueAddressPlaceholder, confirm: Copy.Books.addCatalogueConfirm, text: $catalogueAddress, isPresented: $addingCatalogue) {
                 let address = catalogueAddress
@@ -63,7 +63,7 @@ struct SourcesView: View {
                 }
             }
             .akiAlert(catalogueProblem?.title ?? "", message: catalogueProblem?.message, isPresented: Binding(get: { catalogueProblem != nil }, set: { if !$0 { catalogueProblem = nil } }))
-            .akiPrompt(Copy.Sources.addRepository, message: Copy.Sources.addRepositoryMessage, placeholder: Copy.Welcome.AddRepository.placeholder, confirm: Copy.Sources.previewRepository, text: $link, isPresented: $adding) { model.propose(repository: link); link = "" }
+            .akiPrompt(Copy.Sources.addRepository, message: Copy.Sources.addRepositoryMessage, placeholder: Copy.Welcome.AddRepository.placeholder, confirm: Copy.Sources.previewRepository, text: $link, isPresented: $adding) { model.propose(link: link); link = "" }
         }
     }
 }

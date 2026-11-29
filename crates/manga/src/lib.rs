@@ -10,6 +10,7 @@ pub mod downloads;
 pub mod eval;
 pub mod fetch;
 pub mod http;
+pub mod link;
 pub mod local;
 pub mod model;
 pub mod repo;

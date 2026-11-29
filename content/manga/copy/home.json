@@ -38,7 +38,7 @@
   "twoNames": "{first} and {second}",
   "noSourcesInstalled": "No sources installed",
   "nothingToShow": "Nothing to show",
-  "installSourceHint": "Install a source from a repository in Sources to start reading.",
+  "installSourceHint": "Install a source in Sources to start reading.",
   "settingsHideSources": "Your content settings hide every installed source.",
   "openSources": "Open Sources",
   "searchAllSources": "Search all sources",

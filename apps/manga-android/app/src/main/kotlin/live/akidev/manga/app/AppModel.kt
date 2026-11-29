@@ -1,7 +1,6 @@
 package live.akidev.manga.app
 
 import android.content.Context
-import androidx.core.net.toUri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,16 +25,21 @@ import live.akidev.manga.updates.AutoDownloader
 import live.akidev.manga.updates.NewChapters
 import live.akidev.manga.updates.UpdateAlerts
 import live.akidev.manga.updates.UpdateWorker
+import uniffi.akimanga.AppLink
 import uniffi.akimanga.Engine
 import uniffi.akimanga.LibraryEntry
 import uniffi.akimanga.RepoInfo
 import uniffi.akimanga.ShareCard
 import uniffi.akimanga.SourceInfo
 import uniffi.akimanga.UpdateEntry
+import uniffi.akimanga.readLink
 import java.io.File
 
-/** An address to add as a repository, waiting for the person to confirm (a pasted link or an opened one). */
-class PendingRepo(val address: String)
+/** An address to add as a repository, waiting for the person to confirm (a pasted link or an opened one). [source] is one of its sources to install with it. */
+class PendingRepo(val address: String, val source: String?)
+
+/** The address of one source's file, waiting for the person to confirm. */
+class PendingSource(val address: String)
 
 /** A series from a source that another phone shared, waiting for the person to say yes to adding it (and its source, if this phone does not have it). */
 class PendingCard(val path: String, val card: ShareCard)
@@ -81,6 +85,7 @@ class AppModel(private val context: Context) {
     val booksScreen = BooksModel(this)
     var tab by mutableStateOf(AppTab.order(prefs.readerKind).first())
     var pendingRepo by mutableStateOf<PendingRepo?>(null)
+    var pendingSource by mutableStateOf<PendingSource?>(null)
     var pendingCard by mutableStateOf<PendingCard?>(null)
     var sharing by mutableStateOf<Sharing?>(null)
 
@@ -169,11 +174,13 @@ class AppModel(private val context: Context) {
         if (rows != updates) updates = rows
     }
 
-    /** Opens the add-repository confirmation for an address; a bare address or an `akimanga://add-repo?url=` link. */
-    fun propose(repository: String) {
-        var address = repository.trim()
-        if (address.startsWith("akimanga:")) address = address.toUri().getQueryParameter("url") ?: address
-        if (address.isNotEmpty()) pendingRepo = PendingRepo(address)
+    /** Opens the question a link or a pasted text asks (add a repository, or add a source). A bare address is a repository. */
+    fun propose(text: String) {
+        when (val link = readLink(text)) {
+            is AppLink.Repository -> pendingRepo = PendingRepo(link.address, link.source)
+            is AppLink.Source -> pendingSource = PendingSource(link.address)
+            null -> {}
+        }
     }
 
     /**

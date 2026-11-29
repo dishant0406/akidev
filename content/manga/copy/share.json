@@ -38,7 +38,7 @@
   "sourceMessage": "“{title}” is read from {source}, which this phone does not have. {details} A source decides which sites this phone contacts. Add it only if you trust your friend.",
   "sourceWithLanguages": "{source} ({languages})",
   "markedAdult": "It is marked 18+.",
-  "fromRepository": "It comes from the repository {repo}.",
+  "fromRepository": "It comes from the source list {repo}.",
   "addedByHand": "Your friend added it by hand.",
   "notAkidevCode": "That is not an Akidev code. Ask them to show the code again.",
   "couldNotJoinWifi": "Could not join their Wi-Fi. Move the phones closer and try again.",

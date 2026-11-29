@@ -16,7 +16,7 @@ struct WelcomeView: View {
                 AkiText(Copy.Welcome.body, .body, tone: .muted, align: .center)
             }
             VStack(spacing: 12) {
-                AkiPasteButton { model.propose(repository: $0) }
+                AkiPasteButton { model.propose(link: $0) }
                 AkiButton(Copy.Welcome.typeAddressButton, icon: "keyboard", fullWidth: true) { typing = true }
             }
             .padding(.top, 8)
@@ -26,7 +26,7 @@ struct WelcomeView: View {
         .padding(.horizontal, 28)
         .frame(maxWidth: .infinity, minHeight: 560)
         .akiPrompt(Copy.Welcome.AddRepository.title, message: Copy.Welcome.AddRepository.message, placeholder: Copy.Welcome.AddRepository.placeholder, confirm: Copy.Welcome.AddRepository.confirm, text: $typed, isPresented: $typing) {
-            model.propose(repository: typed)
+            model.propose(link: typed)
             typed = ""
         }
     }

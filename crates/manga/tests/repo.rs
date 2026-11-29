@@ -1,6 +1,6 @@
 //! Reading a repository over HTTP: the index, the files it names, and what is refused.
 
-use akidev_manga::repo::{self, build_index, fetch_file, fetch_index};
+use akidev_manga::repo::{self, build_index, fetch_document, fetch_file, fetch_index, open};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -182,5 +182,106 @@ async fn a_folder_without_an_index_says_so() {
         .err()
         .unwrap()
         .to_string();
-    assert!(error.contains("no index.json"), "{error}");
+    assert!(error.contains("source list"), "{error}");
+}
+
+#[tokio::test]
+async fn any_address_that_returns_the_index_opens() {
+    let dir = copy_repo("any", None);
+    let index = std::fs::read(dir.join("index.json")).unwrap();
+    let served = |paths: &[&str]| {
+        paths
+            .iter()
+            .map(|path| (path.to_string(), index.clone()))
+            .collect::<HashMap<_, _>>()
+    };
+    let base = serve(
+        dir.clone(),
+        served(&["repo.json", "repo", "api?id=3", "sub/index.json"]),
+    )
+    .await;
+
+    // A folder, with and without the slash; the index file; a named file; no extension; a query.
+    for (link, kept) in [
+        (base.clone(), base.clone()),
+        (format!("{base}index.json"), base.clone()),
+        (format!("{base}sub"), format!("{base}sub/")),
+        (format!("{base}repo.json"), format!("{base}repo.json")),
+        (format!("{base}repo"), format!("{base}repo")),
+        (format!("{base}api?id=3#top"), format!("{base}api?id=3")),
+    ] {
+        let (found, fetched) = open(&link)
+            .await
+            .unwrap_or_else(|error| panic!("{link}: {error}"));
+        assert_eq!(found, kept, "{link}");
+        // What was kept reads again later, and its files are found next to the index.
+        assert_eq!(fetch_index(&found).await.unwrap().index, fetched.index);
+        if !found.ends_with("sub/") {
+            let theme = &fetched.index.themes[0];
+            assert!(
+                fetch_file(&found, &theme.path, &theme.sha256).await.is_ok(),
+                "{link}"
+            );
+        }
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn an_address_that_is_not_a_repository_says_so() {
+    let base = serve(
+        std::env::temp_dir(),
+        HashMap::from([("page".to_string(), b"<html>hello</html>".to_vec())]),
+    )
+    .await;
+    for link in [
+        format!("{base}page"),
+        format!("{base}missing.json"),
+        format!("{base}nothing/"),
+    ] {
+        let error = open(&link).await.err().unwrap().to_string();
+        assert!(error.contains("source list"), "{link}: {error}");
+    }
+}
+
+#[tokio::test]
+async fn a_signed_index_at_a_named_file_has_its_signature_beside_it() {
+    let (secret, public) = repo::generate_key().unwrap();
+    let dir = copy_repo("named-signed", Some(public));
+    let index = std::fs::read(dir.join("index.json")).unwrap();
+    let signature = repo::sign(&index, &secret).unwrap().into_bytes();
+    let base = serve(
+        dir.clone(),
+        HashMap::from([
+            ("repo.json".to_string(), index.clone()),
+            ("repo.json.sig".to_string(), signature),
+            ("api?id=3".to_string(), index),
+        ]),
+    )
+    .await;
+    assert!(open(&format!("{base}repo.json")).await.unwrap().1.signed);
+    // An address with a query cannot say where its signature is, unless the index says.
+    let error = open(&format!("{base}api?id=3"))
+        .await
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(error.contains("sig_url"), "{error}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[tokio::test]
+async fn a_source_definition_is_read_from_an_address() {
+    let base = serve(
+        std::env::temp_dir(),
+        HashMap::from([("one.json".to_string(), b"{\"id\":\"one\"}".to_vec())]),
+    )
+    .await;
+    assert_eq!(
+        fetch_document(&format!("{base}one.json")).await.unwrap(),
+        "{\"id\":\"one\"}"
+    );
+    assert!(fetch_document(&format!("{base}two.json")).await.is_err());
+    assert!(fetch_document("http://example.org/one.json").await.is_err());
+    assert!(fetch_document("not a link").await.is_err());
 }

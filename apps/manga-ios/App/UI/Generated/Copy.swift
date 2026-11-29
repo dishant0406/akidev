@@ -56,19 +56,19 @@ enum Copy {
         static let noHighlightsTitle = "No highlights yet"
         static let noHighlightsMessage = "Press and hold a word in a book, drag to choose text, then highlight it or add a note."
         static let noHighlightsInBookMessage = "Press and hold a word in the book, then drag the handles to choose what to highlight."
-        static let catalogueFooter = "Download books from a catalogue you add (an OPDS feed). Akidev does not include or endorse any."
+        static let catalogueFooter = "Download books from a catalogue you add. Akidev does not provide or endorse any."
         static let catalogues = "Catalogues"
         static func catalogueCount(_ count: Int) -> String { count == 1 ? "\(count) catalogue" : "\(count) catalogues" }
         static let findBooksToRead = "Find books to read"
         static let addCatalogue = "Add a catalogue"
         static let addBookCatalogue = "Add a book catalogue"
-        static let addCatalogueMessage = "The address of an OPDS catalogue, for example a Calibre-Web or Standard Ebooks feed."
+        static let addCatalogueMessage = "The link to an online book library, for example Standard Ebooks or your own Calibre-Web."
         static let catalogueAddressPlaceholder = "example.org/opds"
         static let addCatalogueConfirm = "Add catalogue"
         static let manageCatalogues = "Manage catalogues"
         static let removeCatalogue = "Remove catalogue"
         static let noCatalogueTitle = "No catalogue yet"
-        static let noCatalogueMessage = "A catalogue is a shop or library of books that shares an OPDS feed, such as a Calibre-Web server or Standard Ebooks. Add one by its address. Akidev does not include or endorse any."
+        static let noCatalogueMessage = "A catalogue is an online library you can download books from, such as Standard Ebooks or a Calibre-Web server. Add one by its link. Akidev does not provide or endorse any."
         static let couldNotAddCatalogue = "Could not add the catalogue"
         static let catalogueNoSearch = "This catalogue does not offer search."
         static let noBooksFound = "No books found."
@@ -220,7 +220,7 @@ enum Copy {
         static func twoNames(_ first: String, _ second: String) -> String { "\(first) and \(second)" }
         static let noSourcesInstalled = "No sources installed"
         static let nothingToShow = "Nothing to show"
-        static let installSourceHint = "Install a source from a repository in Sources to start reading."
+        static let installSourceHint = "Install a source in Sources to start reading."
         static let settingsHideSources = "Your content settings hide every installed source."
         static let openSources = "Open Sources"
         static let searchAllSources = "Search all sources"
@@ -325,7 +325,7 @@ enum Copy {
         static let voiceModels = "Voice models"
         static let readingAloudOnPhone = "Reading aloud happens on this phone"
         static let noVoiceModels = "No voice models yet"
-        static let noVoiceModelsHint = "The voices repository has none to offer. Check your connection and try again later."
+        static let noVoiceModelsHint = "No voices are available right now. Check your connection and try again later."
         static let voice = "Voice"
         static func voiceOf(_ name: String) -> String { "Voice of \(name)" }
         static func voicesOf(_ name: String) -> String { "Voices of \(name)" }
@@ -505,7 +505,7 @@ enum Copy {
         static let clearImageCache = "Clear image cache"
         static let imageCacheCleared = "Image cache cleared"
         static let yourData = "Your data"
-        static let yourDataFooter = "A backup holds your library, what you have read, categories, repositories and source settings. Sources come back from their repositories."
+        static let yourDataFooter = "A backup keeps your library, what you have read, categories, source lists and source settings. Sources are downloaded again when you restore."
         static let shareBackup = "Share backup"
         static let createBackup = "Create backup"
         static let restoreFromBackup = "Restore from backup"
@@ -513,7 +513,7 @@ enum Copy {
         static func akidevVersion(_ version: String) -> String { "Akidev \(version)" }
         static let aboutCredits = "Icons: Solar by 480 Design, CC BY 4.0."
         static let aboutFontCredit = "Type: Nunito, SIL Open Font License."
-        static let aboutDescription = "A reader with no content of its own. Sources come from repositories you add. The people who make them, and the sites they read, are not affiliated with Akidev."
+        static let aboutDescription = "A reader with no content of its own. Sources come from lists you add. The people who make them, and the sites they read, are not affiliated with Akidev."
         static let glass = "Glass"
         static let glassFooter = "Controls show what is behind them, bent like glass. Turn on Reduce glass if this phone feels slow: controls become plain shapes."
         static let reduceGlass = "Reduce glass"
@@ -599,7 +599,7 @@ enum Copy {
         static func sourceMessage(_ title: String, _ source: String, _ details: String) -> String { "“\(title)” is read from \(source), which this phone does not have. \(details) A source decides which sites this phone contacts. Add it only if you trust your friend." }
         static func sourceWithLanguages(_ source: String, _ languages: String) -> String { "\(source) (\(languages))" }
         static let markedAdult = "It is marked 18+."
-        static func fromRepository(_ repo: String) -> String { "It comes from the repository \(repo)." }
+        static func fromRepository(_ repo: String) -> String { "It comes from the source list \(repo)." }
         static let addedByHand = "Your friend added it by hand."
         static let notAkidevCode = "That is not an Akidev code. Ask them to show the code again."
         static let couldNotJoinWifi = "Could not join their Wi-Fi. Move the phones closer and try again."
@@ -637,58 +637,59 @@ enum Copy {
     enum Sources {
         static func installedCount(_ count: Int) -> String { count == 1 ? "\(count) source installed" : "\(count) sources installed" }
         static let installed = "Installed"
-        static let noSourcesYet = "No sources yet. Add a repository, then install a source from it."
+        static let noSourcesYet = "No sources yet. Add a source list to find some."
         static func sourceLine(_ languages: String, _ version: String) -> String { "\(languages) · v\(version)" }
         static func sourceLineAdult(_ languages: String, _ version: String) -> String { "\(languages) · v\(version) · 18+" }
         static func repositoryLanguagesAdult(_ languages: String) -> String { "\(languages) · 18+" }
         static func notWorking(_ problem: String) -> String { "Not working: \(problem)" }
         static let removeSource = "Remove source"
         static func removeSourceQuestion(_ name: String) -> String { "Remove “\(name)”?" }
-        static let removeSourceMessage = "Its series stay in your library but cannot be read until you install it again."
+        static let removeSourceMessage = "Its series stay in your library. You cannot read them until you add this source again."
         static let addSource = "Add a source"
-        static let pasteSourceHint = "Paste the text of a source. It is checked before anything is kept."
-        static let sourceText = "Source text"
-        static func replacesSource(_ name: String, _ origin: String) -> String { "This replaces the \(name) installed from \(origin). A pasted source does not update itself, and the repository no longer updates it." }
+        static let pasteSourceHint = "Paste the source. Akidev checks it before adding it."
+        static let sourceText = "Source"
+        static func replacesSource(_ name: String, _ origin: String) -> String { "This replaces \(name), which came from \(origin). It will no longer update on its own." }
         static let installSource = "Install source"
         static let checkSource = "Check source"
         static let installing = "Installing…"
         static func installingSourceNamed(_ name: String) -> String { "Installing \(name)" }
         static let checking = "Checking…"
-        static let sourceDisclaimer = "Akidev does not include, offer or endorse any source. Only add one you trust: it decides which sites the app contacts."
+        static let sourceDisclaimer = "Akidev does not provide or endorse any source. Only add ones you trust: a source decides which websites Akidev reads from."
         static let couldNotAddSource = "Could not add this source"
         static let couldNotReadSource = "Could not read this source"
         static let install = "Install"
         static func installSourceNamed(_ name: String) -> String { "Install \(name)" }
         static func updateSourceNamed(_ name: String) -> String { "Update \(name)" }
-        static let needsNewerApp = "Needs a newer app"
+        static let needsNewerApp = "Update Akidev to use this"
         static let cancel = "Cancel"
-        static let addRepository = "Add a repository"
-        static let addRepositoryMessage = "Enter the address of a repository folder on GitHub, or of any web folder that lists sources."
-        static let previewRepository = "Preview repository"
-        static let addRepositoryButton = "Add repository"
+        static let addRepository = "Add a source list"
+        static let addRepositoryMessage = "Paste the link to a source list. It can be a GitHub page or any web link."
+        static let previewRepository = "Continue"
+        static let addRepositoryButton = "Add source list"
+        static func addRepositoryAndInstall(_ name: String) -> String { "Add and install \(name)" }
         static let adding = "Adding…"
-        static let repositoryPreviewSigned = "Signed, so the app notices if it changes hands."
-        static let repositoryPreviewNotSigned = "Not signed. You are trusting this address."
-        static let repositoryDisclaimer = "Akidev does not include, offer or endorse any repository. Only add one you trust."
-        static let couldNotReadRepository = "Could not read this repository"
-        static let couldNotAddRepository = "Could not add this repository"
-        static let couldNotLoadRepository = "Could not load this repository"
-        static let loadingRepository = "Loading repository"
-        static let removeRepository = "Remove repository"
-        static let repositories = "Repositories"
-        static let repositoriesFooter = "A repository is a folder of sources, usually on GitHub. Paste its address. Akidev does not include, offer or endorse any. Only add repositories you trust: a source decides which sites the app contacts."
-        static let noRepositoriesYet = "No repositories yet. Add one to find sources."
-        static let signed = "Signed"
-        static let notSigned = "Not signed"
-        static let signedRepository = "Signed repository"
-        static let repositorySigned = "This repository is signed, so the app notices if it changes hands."
-        static let repositoryNotSigned = "This repository is not signed. You are trusting its address."
-        static let noSourcesInRepository = "This repository lists no sources."
-        static let booksFooter = "Add an EPUB from your device, or a catalogue of books by its address (an OPDS feed). Akidev does not include, offer or endorse any catalogue. Books are read in the Books tab and stay on this phone."
+        static let repositoryPreviewSigned = "Protected. Akidev will warn you if someone else takes this list over."
+        static let repositoryPreviewNotSigned = "Not protected. Whoever runs this link can change what it offers."
+        static let repositoryDisclaimer = "Akidev does not provide or endorse any source list. Only add ones you trust."
+        static let couldNotReadRepository = "Could not open this source list"
+        static let couldNotAddRepository = "Could not add this source list"
+        static let couldNotLoadRepository = "Could not load this source list"
+        static let loadingRepository = "Opening source list"
+        static let removeRepository = "Remove source list"
+        static let repositories = "Source lists"
+        static let repositoriesFooter = "A source list is a collection of sources, usually kept on GitHub. Paste its link to add it. Akidev does not provide or endorse any. Only add lists you trust: a source decides which websites Akidev reads from."
+        static let noRepositoriesYet = "No source lists yet. Add one to find sources."
+        static let signed = "Protected"
+        static let notSigned = "Not protected"
+        static let signedRepository = "Protected source list"
+        static let repositorySigned = "This list is protected. Akidev will warn you if someone else takes it over."
+        static let repositoryNotSigned = "This list is not protected. Whoever runs its link can change what it offers."
+        static let noSourcesInRepository = "This list has no sources yet."
+        static let booksFooter = "Add an EPUB from your phone, or a book catalogue by its link. Akidev does not provide or endorse any catalogue. Books open in the Books tab and stay on this phone."
         static let addEpub = "Add an EPUB"
-        static let addCatalogueMessage = "Enter the address of an OPDS catalogue, for example a Calibre-Web or Standard Ebooks feed."
+        static let addCatalogueMessage = "Paste the link to an online book library, for example Standard Ebooks or your own Calibre-Web."
         static func signInTitle(_ name: String) -> String { "Sign in to \(name)" }
-        static func signInDetails(_ host: String) -> String { "Your details go to \(host) only. Akidev keeps a session, not your password." }
+        static func signInDetails(_ host: String) -> String { "Your details go to \(host) only. Akidev stays signed in for you and never keeps your password." }
         static let signingIn = "Signing in…"
         static let signIn = "Sign in"
         static let signOut = "Sign out"
@@ -697,6 +698,7 @@ enum Copy {
         static let notSignedIn = "Not signed in"
         static let account = "Account"
         static let noSettingsForSource = "This source has no settings."
+        static func fromHost(_ host: String) -> String { "From \(host)" }
     }
     enum Ui {
         static let clearText = "Clear text"
@@ -714,16 +716,16 @@ enum Copy {
         static let collapsed = "Collapsed"
         static let refreshing = "Refreshing"
         static let refreshed = "Refreshed"
-        static let pasteAddress = "Paste an address"
+        static let pasteAddress = "Paste a link"
     }
     enum Welcome {
         static let title = "Welcome to Akidev"
-        static let body = "Akidev is a reader. It comes with no manga or books. Add a repository, which is a folder of sources, and read what those sources offer."
-        static let typeAddressButton = "Type an address"
-        static let caption = "Only add repositories you trust."
+        static let body = "Akidev has no manga or books of its own. Add a source list to find series to read."
+        static let typeAddressButton = "Type a link"
+        static let caption = "Only add source lists you trust."
         enum AddRepository {
-            static let title = "Add a repository"
-            static let message = "Enter the address of a repository, for example a folder on GitHub."
+            static let title = "Add a source list"
+            static let message = "Paste the link to a source list, for example a GitHub page."
             static let placeholder = "github.com/owner/repository"
             static let confirm = "Continue"
         }

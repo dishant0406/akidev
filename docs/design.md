@@ -1241,3 +1241,31 @@ The owner saw three things on the TV. The time left (`-2:22:47`) wrapped onto a 
 
 **Left as it was.** Two copies of the same release show as two lines with a tick each, because both have the same hash. That comes from the list of copies and was not changed.
 
+
+## Links that open the app, and repositories at any address (2026-11-29)
+
+Plan and research: `docs/plans/DEEP_LINK_PLAN.md`.
+
+**One public link.** `https://app.akidev.live/add?url=<address>` adds a repository. Add `&source=<id>` and the sheet says "Add and install <name>". `https://app.akidev.live/add-source?url=<address>` adds one source from its file. A site owner needs no account and no help from us: they put the link on their page. Why https and not only `akimanga://`: a custom link does nothing when the app is missing, and Discord, Reddit and GitHub pages do not make it clickable. The `akimanga://add-repo` and `akimanga://add-source` links stay, with the same query, because the web page uses them for its "Open in Akidev" button. Alternative rejected: a separate link host for each repository owner. Universal Links and App Links only work for hosts we control.
+
+**The link never adds anything.** It only opens the same sheet a pasted address opens, with the name, the host, signed or not, and the source list. The person taps Add. The web page does not read the address either. It checks that it is `https` with no login, and hands it to the app.
+
+**One place reads the links.** `crates/manga/src/link.rs` (`read_link`, exported to both apps as `readLink`). Before, each app had its own copy of this code. A text that is not one of our links is a repository address, as before. A link of another host is not ours: `https://evil.test/add?url=…` is read as a plain address, not as a command.
+
+**A repository can be at any address.** Before, every address was made into a folder and `index.json` was added. Now `repo::bases_of` gives the places to try, and `repo::open` returns the first that holds an index:
+
+- GitHub links become raw folders, as before.
+- A link with a query, or ending in a `.json` name that is not `index.json`, is the index itself.
+- A link ending in `index.json` is its folder (this keeps the identity of repositories added before).
+- A link with a slash at the end is a folder.
+- Any other link may be either, so the link itself is tried first and then the folder.
+
+What is kept for a repository is that address. A folder ends with `/` and is read as `<folder>index.json`. Anything else is read as it is. So the database needed no change and old repositories work. A body that is not an index (a web page, say) is "nothing here", and the next place is tried. A signature or hash problem is never skipped over.
+
+**Files and signatures.** A file in the index is a path next to the index, or a full `https` address. Both are safe because every file is checked against its `sha256`. A signature is `index.json.sig` next to a folder, `<address>.sig` for a `.json` address, or the new `sig_url` field in the index. An address with a query needs `sig_url` when it names a key. The key is still the one the first index named.
+
+**Adult sources on iPhone.** The iPhone app does not list adult sources, so "Add and install" on iPhone skips a named source that is adult. Android installs it.
+
+**Alternatives rejected.** A hosted page that reads the repository (it would need a server and see the address). Probing the address with several requests for a guess about the format (the list above needs at most two).
+
+**Words people see (2026-11-29).** The sheets and screens no longer say "repository", "signed", "address" or "OPDS feed". A repository is a "source list". "Signed" is "Protected" (Akidev warns you if someone else takes the list over), and "Not protected" says who can change it. An address is a "link". The code, the keys in `content/manga/copy/` and the `akimanga://add-repo` link keep the old names, because people never see them. The sheet also shows "From <host>", so a friendly list name cannot hide a strange site. Alternative rejected: renaming the code too (large change, no benefit for the reader). "Protected" is the honest short word for a signature: it proves the list has the same owner as before, not who that owner is, so the long text says exactly that.

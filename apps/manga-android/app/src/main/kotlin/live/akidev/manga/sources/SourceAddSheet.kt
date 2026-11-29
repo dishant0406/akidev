@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,11 +36,11 @@ private sealed interface PasteStep {
 }
 
 /**
- * "Add a source": a source pasted in by hand, shown before anything is kept. Most sources come from a repository; this is for one
- * written on its own.
+ * "Add a source": a source pasted in by hand, or read from the [address] a link carried, shown before anything is kept. Most sources
+ * come from a repository; this is for one written on its own.
  */
 @Composable
-fun SourceAddSheet(onDismiss: () -> Unit) {
+fun SourceAddSheet(address: String?, onDismiss: () -> Unit) {
     val model = LocalApp.current
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
@@ -52,6 +53,17 @@ fun SourceAddSheet(onDismiss: () -> Unit) {
         step = PasteStep.Checking
         scope.launch {
             step = try { PasteStep.Found(model.engine.previewSource(json)) } catch (failure: Exception) { PasteStep.Failed(describe(failure)) }
+        }
+    }
+
+    LaunchedEffect(address) {
+        if (address == null) return@LaunchedEffect
+        step = PasteStep.Checking
+        step = try {
+            text = model.engine.fetchSourceDocument(address)
+            PasteStep.Found(model.engine.previewSource(text.trim()))
+        } catch (failure: Exception) {
+            PasteStep.Failed(describe(failure, Copy.Sources.couldNotReadSource))
         }
     }
 

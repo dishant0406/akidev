@@ -15,7 +15,7 @@ export default function MangaSupportPage() {
     <Page title="Support." lead="Answers to the questions that come up most, and where to ask the rest.">
       <Section title="There is nothing to read">
         <p>
-          The app comes with no sources. Open the Sources tab, tap +, and add a repository by its address (for example{" "}
+          The app comes with no sources. Open the Sources tab, tap +, and add a source list by its link (for example{" "}
           <code>github.com/owner/repository</code>). Install a source from it and it appears in Discover.
         </p>
       </Section>

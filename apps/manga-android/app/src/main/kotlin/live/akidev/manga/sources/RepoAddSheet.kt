@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import kotlinx.coroutines.launch
 import live.akidev.manga.app.AppTab
 import live.akidev.manga.app.LocalApp
@@ -29,6 +30,7 @@ import live.akidev.manga.app.Problem
 import live.akidev.manga.app.describe
 import live.akidev.manga.design.*
 import uniffi.akimanga.RepoView
+import uniffi.akimanga.SourceState
 
 /** What the address offers: still loading, not loadable, or the repository to look at. */
 private sealed interface RepoPreview {
@@ -51,7 +53,7 @@ fun RepoAddSheet(pending: PendingRepo, onDismiss: () -> Unit) {
 
     LaunchedEffect(attempt) {
         preview = RepoPreview.Loading
-        preview = try { RepoPreview.Ready(model.engine.previewRepo(pending.address)) } catch (failure: Exception) { RepoPreview.Failed(describe(failure)) }
+        preview = try { RepoPreview.Ready(model.engine.previewRepo(pending.address)) } catch (failure: Exception) { RepoPreview.Failed(describe(failure, Copy.Sources.couldNotReadRepository)) }
     }
 
     AkiSheet(onDismiss) {
@@ -66,6 +68,7 @@ fun RepoAddSheet(pending: PendingRepo, onDismiss: () -> Unit) {
             } else if (state is RepoPreview.Ready) {
                 val loaded = state.view
                 AkiText(loaded.info.name, AkiTextStyle.Heading)
+                AkiText(Copy.Sources.fromHost(pending.address.toUri().host ?: pending.address), AkiTextStyle.Caption, tone = AkiTone.Muted)
                 AkiText(if (loaded.info.signed) Copy.Sources.repositoryPreviewSigned else Copy.Sources.repositoryPreviewNotSigned, AkiTextStyle.Caption, tone = AkiTone.Muted)
                 AkiCard(padding = 4.dp) {
                     for (source in loaded.sources) {
@@ -73,17 +76,20 @@ fun RepoAddSheet(pending: PendingRepo, onDismiss: () -> Unit) {
                     }
                 }
                 AkiText(Copy.Sources.repositoryDisclaimer, AkiTextStyle.Caption, tone = AkiTone.Muted)
-                AkiButton(if (adding) Copy.Sources.adding else Copy.Sources.addRepositoryButton, variant = AkiButtonVariant.Primary, size = AkiButtonSize.Large, fullWidth = true, enabled = !adding) {
+                // A link may name one source to install along with the repository, if the repository has it and it is not installed yet.
+                val withSource = loaded.sources.find { it.id == pending.source && (it.state == SourceState.NOT_INSTALLED || it.state == SourceState.UPDATE_AVAILABLE) }
+                AkiButton(if (adding) Copy.Sources.adding else if (withSource != null) Copy.Sources.addRepositoryAndInstall(withSource.name) else Copy.Sources.addRepositoryButton, variant = AkiButtonVariant.Primary, size = AkiButtonSize.Large, fullWidth = true, enabled = !adding) {
                     if (adding) return@AkiButton
                     adding = true
                     scope.launch {
                         try {
-                            model.engine.addRepo(pending.address)
+                            val added = model.engine.addRepo(pending.address)
+                            if (withSource != null) model.engine.installFromRepo(added.info.base, withSource.id)
                             model.refresh()
                             model.tab = AppTab.Sources
                             onDismiss()
                         } catch (failure: Exception) {
-                            preview = RepoPreview.Failed(describe(failure))
+                            preview = RepoPreview.Failed(describe(failure, Copy.Sources.couldNotAddRepository))
                         }
                         adding = false
                     }

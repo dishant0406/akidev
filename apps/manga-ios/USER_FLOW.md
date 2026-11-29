@@ -138,7 +138,7 @@ Each flow is the path a person takes, with the states they can land in. The bold
 
 1. Launch. No source installed, so the **Welcome** screen shows: a short line on what the app is, a note that it includes and endorses no source, and **Add a repository**.
 2. Paste an address (a GitHub link or any https folder with an `index.json`). Accept a pasted link from the clipboard when it looks like one.
-3. **The repository is fetched.** Wrong address: "there is no index.json at …". Not a repository: the validation message. Unreachable: the network message with Try again.
+3. **The repository is fetched.** Any address that returns the list works. Wrong link: "This link does not lead to a source list. Check the link and try again." Not a repository: the validation message. Unreachable: the network message with Try again.
 4. The **Repository page** lists its sources with a "signed or not" note. Install one.
 5. **The source is installed after its hash is checked.** A hash mismatch or a source that needs a newer app is shown on its row, not as a crash.
 6. **Home** now shows that source: popular and latest. Tap a series, read.
@@ -148,7 +148,7 @@ Each flow is the path a person takes, with the states they can land in. The bold
 
 ### 4.2 One-tap add from a link (how people really add repositories)
 
-A repository's page offers an **Add to Akidev** link. It opens the app on a confirmation sheet showing the repository's name, its address, whether it is signed, how many sources it lists, and the warning that a plugin decides which sites the app contacts. Confirm, and flow 4.1 continues at step 4. *Missing:* the URL scheme and the confirmation sheet.
+A repository's page offers an **Add to Akidev** link. It opens the app on a confirmation sheet showing the repository's name, its address, whether it is signed, how many sources it lists, and the warning that a plugin decides which sites the app contacts. Confirm, and flow 4.1 continues at step 4. The link is `https://app.akidev.live/add?url=…` (or `akimanga://add-repo?url=…`); see `docs/flow.md`.
 
 ### 4.3 Find something to read
 

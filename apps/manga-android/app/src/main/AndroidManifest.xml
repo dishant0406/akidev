@@ -47,7 +47,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- akimanga://add-repo?url=... opens the add-repository question. -->
+            <!-- https://app.akidev.live/add?url=... and /add-source?url=...: the web link opens the app when Android has checked the site (/.well-known/assetlinks.json). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="app.akidev.live" android:pathPrefix="/add" />
+            </intent-filter>
+            <!-- akimanga://add-repo?url=... and akimanga://add-source?url=...: the same questions, from a link on a page. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

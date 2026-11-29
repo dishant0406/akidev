@@ -63,7 +63,7 @@ fun SourcesScreen() {
             Copy.Sources.addRepository, Copy.Sources.addRepositoryMessage, Copy.Welcome.AddRepository.placeholder, Copy.Sources.previewRepository,
             onDismiss = { sheet = null }, onConfirm = { sheet = null; model.propose(it) },
         )
-        SourcesSheet.Source -> SourceAddSheet { sheet = null }
+        SourcesSheet.Source -> SourceAddSheet(address = null) { sheet = null }
         SourcesSheet.Catalogue -> AkiPrompt(
             Copy.Books.addBookCatalogue, Copy.Sources.addCatalogueMessage, Copy.Books.catalogueAddressPlaceholder, Copy.Books.addCatalogueConfirm, { sheet = null },
             onConfirm = { address ->

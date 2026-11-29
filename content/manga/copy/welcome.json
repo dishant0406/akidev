@@ -1,11 +1,11 @@
 {
   "title": "Welcome to Akidev",
-  "body": "Akidev is a reader. It comes with no manga or books. Add a repository, which is a folder of sources, and read what those sources offer.",
-  "typeAddressButton": "Type an address",
-  "caption": "Only add repositories you trust.",
+  "body": "Akidev has no manga or books of its own. Add a source list to find series to read.",
+  "typeAddressButton": "Type a link",
+  "caption": "Only add source lists you trust.",
   "addRepository": {
-    "title": "Add a repository",
-    "message": "Enter the address of a repository, for example a folder on GitHub.",
+    "title": "Add a source list",
+    "message": "Paste the link to a source list, for example a GitHub page.",
     "placeholder": "github.com/owner/repository",
     "confirm": "Continue"
   }

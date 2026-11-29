@@ -10,6 +10,8 @@ final class AppModel {
     let readAloud: ReadAloudModel
     /// An address to add as a repository, waiting for the person to confirm (a pasted link or an opened one).
     var pendingRepo: PendingRepo?
+    /// The address of one source's file, waiting for the person to confirm.
+    var pendingSource: PendingSource?
     /// Everything installed; `visibleSources` is what the person's content settings let through.
     var sources: [SourceInfo] = []
     var repos: [RepoInfo] = []
@@ -121,14 +123,13 @@ final class AppModel {
         }
     }
 
-    /// Opens the add-repository confirmation for an address; a bare address or an `akimanga://add-repo?url=` link.
-    func propose(repository text: String) {
-        var address = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let url = URL(string: address), url.scheme == "akimanga", let found = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "url" })?.value {
-            address = found
+    /// Opens the question a link or a pasted text asks (add a repository, or add a source). A bare address is a repository.
+    func propose(link text: String) {
+        switch readLink(text: text) {
+        case .repository(let address, let source): pendingRepo = PendingRepo(address: address, source: source)
+        case .source(let address): pendingSource = PendingSource(address: address)
+        case nil: break
         }
-        guard !address.isEmpty else { return }
-        pendingRepo = PendingRepo(address: address)
     }
 
     /// Why a source is not working right now, by source id; cleared when it answers again.
@@ -257,6 +258,13 @@ struct UpdateFailure: Identifiable {
 }
 
 struct PendingRepo: Identifiable {
+    let address: String
+    /// One of the repository's sources to install with it, when a link named one.
+    let source: String?
+    var id: String { address }
+}
+
+struct PendingSource: Identifiable {
     let address: String
     var id: String { address }
 }

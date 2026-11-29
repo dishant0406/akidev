@@ -2,7 +2,7 @@
   "voiceModels": "Voice models",
   "readingAloudOnPhone": "Reading aloud happens on this phone",
   "noVoiceModels": "No voice models yet",
-  "noVoiceModelsHint": "The voices repository has none to offer. Check your connection and try again later.",
+  "noVoiceModelsHint": "No voices are available right now. Check your connection and try again later.",
   "voice": "Voice",
   "voiceOf": "Voice of {name}",
   "voicesOf": "Voices of {name}",

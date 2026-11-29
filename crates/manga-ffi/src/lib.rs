@@ -228,6 +228,28 @@ pub struct SettingInfo {
     pub value: String,
 }
 
+/// What a link that opens the app asks for (see `akidev_manga::link`).
+#[derive(Debug, Clone, uniffi::Enum)]
+pub enum AppLink {
+    Repository {
+        address: String,
+        source: Option<String>,
+    },
+    Source {
+        address: String,
+    },
+}
+
+/// What a link or a pasted text asks for; `None` when there is nothing to ask.
+#[uniffi::export]
+pub fn read_link(text: String) -> Option<AppLink> {
+    use akidev_manga::link::{self, AppLink as Found};
+    Some(match link::read_link(&text)? {
+        Found::Repository { address, source } => AppLink::Repository { address, source },
+        Found::Source { address } => AppLink::Source { address },
+    })
+}
+
 /// A repository the person added.
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct RepoInfo {
@@ -1016,11 +1038,10 @@ impl Engine {
 
     // --- repositories --------------------------------------------------------------------------
 
-    /// Adds a repository by its address (a GitHub link, or any https folder with an index.json), and
+    /// Adds a repository by its address (a GitHub link, an https folder with an index.json, or any https address that returns the index), and
     /// returns what it offers. Nothing is installed.
     pub async fn add_repo(&self, link: String) -> Result<RepoView> {
-        let base = repo::base_of(&link)?;
-        let fetched = repo::fetch_index(&base).await?;
+        let (base, fetched) = repo::open(&link).await?;
         self.store.add_repo(
             &base,
             &fetched.index.name,
@@ -1033,9 +1054,13 @@ impl Engine {
 
     /// What a repository offers, without keeping it: the "add this repository?" sheet.
     pub async fn preview_repo(&self, link: String) -> Result<RepoView> {
-        let base = repo::base_of(&link)?;
-        let fetched = repo::fetch_index(&base).await?;
+        let (base, fetched) = repo::open(&link).await?;
         Ok(self.view(&base, &fetched.index.name, fetched.signed, &fetched.index))
+    }
+
+    /// The text of a source definition at an address, for the "add a source" sheet. Nothing is kept.
+    pub async fn fetch_source_document(&self, link: String) -> Result<String> {
+        Ok(repo::fetch_document(&link).await?)
     }
 
     pub fn repos(&self) -> Result<Vec<RepoInfo>> {
@@ -2704,8 +2729,7 @@ impl Engine {
     /// The voice models a repository offers. Reading the index is also how the app learns the repository can be
     /// reached: an error means it cannot.
     pub async fn voices_offered(&self, link: String) -> Result<Vec<VoiceModel>> {
-        let base = repo::base_of(&link)?;
-        let index = repo::fetch_index(&base).await?.index;
+        let index = repo::open(&link).await?.1.index;
         Ok(index
             .voices
             .into_iter()
@@ -2735,9 +2759,8 @@ impl Engine {
         id: String,
         progress: Arc<dyn VoiceProgress>,
     ) -> Result<()> {
-        let base = repo::base_of(&link)?;
-        let offered = repo::fetch_index(&base)
-            .await?
+        let (base, fetched) = repo::open(&link).await?;
+        let offered = fetched
             .index
             .voices
             .into_iter()

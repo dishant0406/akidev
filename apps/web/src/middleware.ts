@@ -28,10 +28,12 @@ export function middleware(request: NextRequest) {
   const host = request.headers.get("host")?.trim().toLowerCase() ?? "";
   const path = request.nextUrl.pathname;
 
-  // The phone app's landing page is the page /app, shown at the root of its own host. The host has nothing else,
-  // so any other path goes to the same path on the site. On the site, /app goes to the landing page's host.
+  // The phone app's landing page is the page /app, shown at the root of its own host. The host also has the pages
+  // that links open the app with (/add, /add-source). Any other path goes to the same path on the site.
+  // On the site, /app goes to the landing page's host.
   if (isAppHost(host)) {
     if (path === "/" || path === "/app") return NextResponse.rewrite(new URL("/app", request.url));
+    if (path === "/add" || path === "/add-source") return NextResponse.next();
     return moveTo(request, SITE_DOMAIN);
   }
   if (host === SITE_DOMAIN && path === "/app") return moveTo(request, APP_HOST, "/");

@@ -472,3 +472,25 @@ Files: `PlayerScreen.kt` (the screen, the keys, `Timeline`), `TracksPanel.kt` (`
 - Length not known yet: the time left shows `--:--` and a seek is not limited at the end.
 - A seek past the end is cut to the end, which ends the video and goes to the next episode.
 - A new copy picked in the panel keeps the speed; the place is saved and the new copy starts there.
+
+## Adding a repository or a source from a link (2026-11-29)
+
+Files: web `apps/web/src/app/add`, `add-source`, `.well-known`, `src/lib/add-link.ts`; engine `crates/manga/src/link.rs`, `repo.rs`; Android `AppModel.propose`, `RepoAddSheet.kt`, `SourceAddSheet.kt`; iPhone `AppModel.propose(link:)`, `RepoAddSheet.swift`, `SourceAddSheet.swift`.
+
+1. A site puts `https://app.akidev.live/add?url=<address>` (or `/add-source`) on a page.
+2. The person taps it. If the app is there and the phone has checked the site (`/.well-known/apple-app-site-association`, `/.well-known/assetlinks.json`), the app opens at once. Otherwise the web page shows.
+3. The page has "Open in Akidev" (`akimanga://…`), the two store buttons, and the address with "Copy address", for adding it by hand.
+4. The app gets the link in `MainActivity.opened` (Android) or `.onOpenURL` (iPhone). Both call `propose`, which calls `readLink`.
+5. A repository link opens `RepoAddSheet`. It loads the list and shows its name, the host it comes from, protected or not, and the sources. With `&source=` and that source not installed, the button reads "Add and install <name>" and does both.
+6. A source link opens `SourceAddSheet`, loads the file from the address, checks it and shows it. The person taps Install source.
+
+Edge cases:
+
+- **No address, or not https** (page): "This link has no address". The app link is not shown.
+- **App not installed**: the page shows the store buttons. The custom link does nothing, so the page never promises it works.
+- **iPhone does not open the app from a typed or pasted link**: the system opens Safari. The page's "Open in Akidev" button covers it. After the first deploy, iPhone can take up to a day to learn the file.
+- **Address is not a repository**: the sheet says "This link does not lead to a source list. Check the link and try again.", with Try again. A signature that does not match, or a different key than before, is refused with its own message.
+- **Source file cannot be read**: the sheet shows the error with Try again.
+- **Named source is missing, installed, needs a newer app, or is adult on iPhone**: the sheet is the plain "Add repository".
+- **The app is still on the first-run screen**: the sheet waits under it and shows when it is done.
+- **Install fails after the repository was added**: the sheet shows the error. The repository stays, and the source can be installed from its page.

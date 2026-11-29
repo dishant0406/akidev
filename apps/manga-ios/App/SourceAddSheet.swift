@@ -1,9 +1,11 @@
 import AkiManga
 import SwiftUI
 
-/// "Add a source?": a definition pasted in by hand, shown before anything is kept. Most sources come from a
-/// repository; this is for one written on its own, which usually extends a theme.
+/// "Add a source?": a definition pasted in by hand, or read from the address a link carried, shown before
+/// anything is kept. Most sources come from a repository; this is for one written on its own, which usually
+/// extends a theme.
 struct SourceAddSheet: View {
+    let address: String?
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
@@ -11,6 +13,8 @@ struct SourceAddSheet: View {
     @State private var error: (title: String, message: String)?
     @State private var checking = false
     @State private var installing = false
+    /// The text the preview was made from: a text that comes in already checked (from a link) must keep its preview.
+    @State private var checkedJson = ""
 
     private var json: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -25,7 +29,7 @@ struct SourceAddSheet: View {
                 AkiPasteButton { pasted in text = pasted }
 
                 AkiTextArea(text: $text, label: Copy.Sources.sourceText)
-                    .onChange(of: text) { preview = nil; error = nil }
+                    .onChange(of: text) { if json != checkedJson { preview = nil; error = nil } }
 
                 if let error {
                     AkiEmptyState(title: error.title, message: error.message, action: (Copy.Home.tryAgain, { Task { await check() } }))
@@ -50,6 +54,14 @@ struct SourceAddSheet: View {
             }
             .padding(24)
         }
+        .task {
+            guard let address else { return }
+            checking = true
+            defer { checking = false }
+            do { text = try await model.engine.fetchSourceDocument(link: address) } catch { self.error = describe(error, Copy.Sources.couldNotReadSource); return }
+            checking = false
+            await check()
+        }
     }
 
     private func check() async {
@@ -63,6 +75,7 @@ struct SourceAddSheet: View {
                 self.error = (Copy.Sources.couldNotAddSource, Copy.Settings.contentFooterNoSwitch)
             } else {
                 preview = checked
+                checkedJson = json
             }
         } catch { self.error = describe(error, Copy.Sources.couldNotReadSource) }
     }

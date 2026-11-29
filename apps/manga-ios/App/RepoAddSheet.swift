@@ -22,6 +22,7 @@ struct RepoAddSheet: View {
                 AkiEmptyState(title: error.title, message: error.message, action: (Copy.Home.tryAgain, { Task { await load() } }))
             } else if let view {
                 AkiText(view.info.name, .heading).accessibilityAddTraits(.isHeader)
+                AkiText(Copy.Sources.fromHost(URL(string: pending.address)?.host ?? pending.address), .caption, tone: .muted)
                 AkiText(view.info.signed ? Copy.Sources.repositoryPreviewSigned : Copy.Sources.repositoryPreviewNotSigned, .caption, tone: .muted)
                 AkiCard(padding: 4) {
                     VStack(spacing: 0) {
@@ -31,7 +32,9 @@ struct RepoAddSheet: View {
                     }
                 }
                 AkiText(Copy.Sources.repositoryDisclaimer, .caption, tone: .muted)
-                AkiButton(Copy.Sources.addRepositoryButton, variant: .primary, size: .large, fullWidth: true) { Task { await add(view) } }
+                // A link may name one source to install along with the repository, if the repository has it, it is not installed yet and it is not an adult source (this app does not list those).
+                let withSource = view.sources.first { $0.id == pending.source && !$0.nsfw && ($0.state == .notInstalled || $0.state == .updateAvailable) }
+                AkiButton(withSource.map { Copy.Sources.addRepositoryAndInstall($0.name) } ?? Copy.Sources.addRepositoryButton, variant: .primary, size: .large, fullWidth: true) { Task { await add(withSource?.id) } }
             } else {
                 AkiSpinner().frame(maxWidth: .infinity, minHeight: 160)
             }
@@ -47,12 +50,13 @@ struct RepoAddSheet: View {
         do { view = try await model.engine.previewRepo(link: pending.address) } catch { self.error = describe(error, Copy.Sources.couldNotReadRepository) }
     }
 
-    private func add(_ view: RepoView) async {
+    private func add(_ install: String?) async {
         guard !adding else { return }
         adding = true
         defer { adding = false }
         do {
-            _ = try await model.engine.addRepo(link: pending.address)
+            let added = try await model.engine.addRepo(link: pending.address)
+            if let install { _ = try await model.engine.installFromRepo(base: added.info.base, source: install) }
             model.refresh()
             model.tab = .sources
             dismiss()
