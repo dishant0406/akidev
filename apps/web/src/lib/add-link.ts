@@ -20,3 +20,23 @@ export function appLink(kind: AddKind, address: string, source?: string): string
   if (kind === "repository" && source) query.set("source", source);
   return `akimanga://${kind === "repository" ? "add-repo" : "add-source"}?${query}`;
 }
+
+/** What the add sheet shows of a source list: enough to look like the app's own sheet. */
+export type ListPreview = {
+  name: string;
+  /** The list names a signing key, so the app can tell if it changes hands. */
+  protected: boolean;
+  sources: { id: string; name: string; languages: string; adult: boolean }[];
+};
+
+/** Reads the parts of a list's index the sheet needs. Anything that is not an index gives null. */
+export function readList(index: unknown): ListPreview | null {
+  const list = index as { schema?: unknown; name?: unknown; key?: unknown; sources?: unknown } | null;
+  if (!list || list.schema !== 1 || typeof list.name !== "string" || !Array.isArray(list.sources)) return null;
+  const sources = list.sources.flatMap((item: { id?: unknown; name?: unknown; lang?: unknown; nsfw?: unknown }) =>
+    typeof item?.id === "string" && typeof item.name === "string"
+      ? [{ id: item.id, name: item.name, languages: Array.isArray(item.lang) ? item.lang.join(", ").toUpperCase() : "", adult: item.nsfw === true }]
+      : [],
+  );
+  return { name: list.name, protected: typeof list.key === "string", sources };
+}

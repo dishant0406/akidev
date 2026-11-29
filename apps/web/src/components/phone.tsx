@@ -1,13 +1,13 @@
 import type { CSSProperties, ReactNode } from "react";
 
 /**
- * An iPhone around a screen. `width` is the width of the screen (any CSS length) and everything else follows it:
+ * An iPhone around a screen. It is a picture by default (hidden from screen readers); pass `decorative={false}` when what is on its screen is the page's real interface. `width` is the width of the screen (any CSS length) and everything else follows it:
  * the bezel, the corners and the height. The screen's shape is the film's 616 x 1440 screen.
  */
-export function Phone({ width, children, className }: { width: string; children: ReactNode; className?: string }) {
+export function Phone({ width, children, className, decorative = true }: { width: string; children: ReactNode; className?: string; decorative?: boolean }) {
   return (
     <div
-      aria-hidden
+      aria-hidden={decorative || undefined}
       className={className}
       style={
         {

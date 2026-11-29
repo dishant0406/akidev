@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { addressOf, appLink } from "../src/lib/add-link.ts";
+import { addressOf, appLink, readList } from "../src/lib/add-link.ts";
 
 test("only an https address with no login can be added", () => {
   assert.equal(addressOf(" https://example.org/index.json "), "https://example.org/index.json");
@@ -15,4 +15,15 @@ test("the app link carries the address, and the source only for a repository", (
   assert.equal(appLink("repository", "https://example.org/r.json?a=1&b=2", "one"), "akimanga://add-repo?url=https%3A%2F%2Fexample.org%2Fr.json%3Fa%3D1%26b%3D2&source=one");
   assert.equal(appLink("repository", "https://example.org/"), "akimanga://add-repo?url=https%3A%2F%2Fexample.org%2F");
   assert.equal(appLink("source", "https://example.org/s.json", "ignored"), "akimanga://add-source?url=https%3A%2F%2Fexample.org%2Fs.json");
+});
+
+test("a list's index gives the name, whether it is protected, and its sources", () => {
+  const index = { schema: 1, name: "Akidev sources", key: "ab", sources: [{ id: "a", name: "Arena", lang: ["en"], nsfw: false }, { id: "d", name: "Dynasty", lang: ["en", "ja"], nsfw: true }, { name: "no id" }] };
+  assert.deepEqual(readList(index), {
+    name: "Akidev sources",
+    protected: true,
+    sources: [{ id: "a", name: "Arena", languages: "EN", adult: false }, { id: "d", name: "Dynasty", languages: "EN, JA", adult: true }],
+  });
+  assert.equal(readList({ schema: 1, name: "Open", sources: [] })?.protected, false);
+  for (const bad of [null, "text", {}, { schema: 2, name: "x", sources: [] }, { schema: 1, name: "x" }]) assert.equal(readList(bad), null);
 });
