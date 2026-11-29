@@ -1282,6 +1282,32 @@ mod tests {
     }
 
     #[test]
+    fn every_pirate_bay_form_keeps_video_rows_only() {
+        let body = json!([
+            { "name": "Show S01E01", "info_hash": A, "seeders": "5", "category": "208" },
+            { "name": "Show soundtrack", "info_hash": B, "seeders": "9", "category": "101" },
+            { "name": "Show the game", "info_hash": "c".repeat(40), "seeders": "9", "category": "401" },
+            { "name": "Show adult", "info_hash": "d".repeat(40), "seeders": "9", "category": "505" },
+        ]);
+        for id in ["apibay", "apibay-video", "apibay-plain"] {
+            let found = run(id, &body, "x");
+            assert_eq!(found.len(), 1, "{id}");
+            assert_eq!(found[0].info_hash, A, "{id}");
+        }
+    }
+
+    #[test]
+    fn the_other_pirate_bay_forms_are_fallbacks_asked_in_a_different_way() {
+        let sources = sources::current();
+        let query = |id: &str| sources.indexer(id).unwrap().request.query.clone();
+        assert!(!sources.indexer("apibay").unwrap().fallback);
+        for id in ["apibay-video", "apibay-plain"] {
+            assert!(sources.indexer(id).unwrap().fallback, "{id}");
+            assert_ne!(query(id), query("apibay"), "{id}");
+        }
+    }
+
+    #[test]
     fn a_hash_is_read_in_hex_or_base32_and_anything_else_is_skipped() {
         let body = json!([
             { "name": "base32", "info_hash": "vqvqvqvqvqvqvqvqvqvqvqvqvqvqvqvq" },

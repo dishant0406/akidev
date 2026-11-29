@@ -545,6 +545,24 @@ impl std::fmt::Display for LocalCongestion {
 
 impl std::error::Error for LocalCongestion {}
 
+/// A host that answered 429 or 503 and said how long to wait (`Retry-After`, in seconds).
+#[derive(Debug)]
+struct AskedToWait {
+    status: u16,
+    wait: Duration,
+}
+
+impl std::fmt::Display for AskedToWait {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("provider asked to wait")
+    }
+}
+
+impl std::error::Error for AskedToWait {}
+
+/// The longest a host rests because it asked for it. A larger request is a host that is gone for the day.
+const LONGEST_REST: Duration = Duration::from_secs(3600);
+
 async fn ask(
     def: &IndexerDef,
     host: &str,
@@ -594,7 +612,21 @@ async fn ask(
         // The limit covers the whole exchange, so a mirror that hangs costs one limit and the
         // next mirror is still tried.
         tokio::time::timeout_at(deadline, async {
-            let response = builder.send().await?.error_for_status()?;
+            let response = builder.send().await?;
+            if matches!(response.status().as_u16(), 429 | 503)
+                && let Some(seconds) = response
+                    .headers()
+                    .get(reqwest::header::RETRY_AFTER)
+                    .and_then(|value| value.to_str().ok())
+                    .and_then(|value| value.trim().parse::<u64>().ok())
+            {
+                return Err(AskedToWait {
+                    status: response.status().as_u16(),
+                    wait: Duration::from_secs(seconds),
+                }
+                .into());
+            }
+            let response = response.error_for_status()?;
             crate::http::read_capped(response, MAX_RESPONSE_BYTES)
                 .await
                 .map_err(|error| {
@@ -818,7 +850,10 @@ async fn ask_hosts(
                                 }
                                 Err(error) => {
         if error.downcast_ref::<LocalCongestion>().is_none() {
-                                        mark_down(host, pause);
+                                        let asked = error
+                                            .downcast_ref::<AskedToWait>()
+                                            .map_or(Duration::ZERO, |asked| asked.wait);
+                                        mark_down(host, pause.max(asked.min(LONGEST_REST)));
                                     }
                 tracing::debug!(indexer = %def.id, outcome = ?error.downcast_ref::<RequestOutcome>(), "mirror request failed");
                                     last = Some(error);
@@ -870,6 +905,11 @@ fn classify_error(error: &anyhow::Error) -> RequestOutcome {
     }
     if error.downcast_ref::<LocalCongestion>().is_some() {
         return RequestOutcome::LocalCongestion;
+    }
+    if let Some(asked) = error.downcast_ref::<AskedToWait>() {
+        return RequestOutcome::Http {
+            status: asked.status,
+        };
     }
     if let Some(error) = error.downcast_ref::<reqwest::Error>() {
         if error.is_timeout() {
@@ -1705,6 +1745,10 @@ pub(crate) mod tests {
                 get(|| async { StatusCode::INTERNAL_SERVER_ERROR }),
             )
             .route(
+                "/busy",
+                get(|| async { (StatusCode::TOO_MANY_REQUESTS, [("retry-after", "120")]) }),
+            )
+            .route(
                 "/marked",
                 get(|headers: axum::http::HeaderMap| async move {
                     if headers.contains_key("x-marker") {
@@ -1830,6 +1874,35 @@ pub(crate) mod tests {
         assert!(!serialized.contains(&base));
         assert!(!serialized.contains("provider locally busy"));
         drop(permits);
+    }
+
+    #[tokio::test]
+    async fn a_host_that_says_when_to_come_back_rests_that_long() {
+        let _guard = NETWORK_TEST.lock().await;
+        let (base, _) = local_server().await;
+        let mut def = local_indexer("asked-to-wait", &base, "/busy", false);
+        def.cooldown_secs = 1;
+        let sources = definitions();
+        let limit = Duration::from_secs(2);
+        let chosen = [&def];
+        let terms = strings(&["A"]);
+        let found = search_set(
+            &sources,
+            &chosen,
+            &terms,
+            &options(Kind::Series),
+            &|_| false,
+            limit,
+            limit,
+        )
+        .await;
+        assert_eq!(
+            found.sources[0].outcomes[0].outcome,
+            RequestOutcome::Http { status: 429 }
+        );
+        // The definition's own rest is one second; the host asked for two minutes.
+        let until = host_health().lock().unwrap().down[&base];
+        assert!(until > Instant::now() + Duration::from_secs(100));
     }
 
     #[test]
