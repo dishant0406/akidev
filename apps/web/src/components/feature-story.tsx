@@ -115,6 +115,11 @@ export function FeatureStory({ steps, heading, actions }: { steps: Slide[]; head
       const top = hero.current.getBoundingClientRect().bottom - view.getBoundingClientRect().top + 32;
       const down = Math.max(0, top + flatBox.offsetHeight / 2 - view.clientHeight / 2);
       flatBox.style.setProperty("--fy", `${down}px`);
+      // The first time, the phone is put in place at once and only then shown: never drawn at a guess and then slid down.
+      if (!flatBox.dataset.placed) {
+        void flatBox.offsetHeight;
+        flatBox.dataset.placed = "1";
+      }
     }
     const base = { x: mix(from.x, b.x, u), y: mix(from.y, b.y, u), yaw: mix(from.yaw, b.yaw, u), pitch: mix(from.pitch, b.pitch, u), scale: mix(from.scale, b.scale, u) };
     scene.current?.setPose(base);
@@ -311,7 +316,11 @@ export function FeatureStory({ steps, heading, actions }: { steps: Slide[]; head
             aria-label={LABEL}
             className={cn("pointer-events-none absolute inset-0 z-10 flex items-center justify-center transition-opacity duration-500 motion-reduce:hidden", threeD && "opacity-0")}
           >
-            <div ref={flatPhone} style={{ transform: `translate(${flat.x * 50}vw, ${active === 0 ? "var(--fy, 35svh)" : `${-flat.y * 50}svh`}) scale(${flat.scale})`, transition: "transform 0.8s cubic-bezier(0.32, 0.72, 0, 1)" }}>
+            <div
+              ref={flatPhone}
+              className="opacity-0 [transition:none] data-[placed]:opacity-100 data-[placed]:[transition:transform_0.8s_cubic-bezier(0.32,0.72,0,1),opacity_0.3s_ease-out]"
+              style={{ transform: `translate(${flat.x * 50}vw, ${active === 0 ? "var(--fy, 35svh)" : `${-flat.y * 50}svh`}) scale(${flat.scale})` }}
+            >
               <Phone width="var(--pw)" className="[--pw:8.5rem] md:[--pw:13rem]">
                 {steps.map((step, i) => (
                   // Only the picture on show and the next one: the 3D phone fetches the rest itself, one after the other.
