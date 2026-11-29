@@ -1,9 +1,8 @@
 "use client";
 
-import { Archive, BookText, House, Inbox, LayoutGrid } from "lucide-react";
+import { Archive, BatteryFull, BookText, House, Inbox, LayoutGrid, Wifi } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Phone } from "@/components/phone";
 import { APP_STORE_URL, PLAY_STORE_URL } from "@/constants/site";
 import { track } from "@/lib/analytics";
 import type { AddKind, ListPreview } from "@/lib/add-link";
@@ -22,6 +21,9 @@ const YELLOW = "#FFD21F";
 const MUTED = "#6E6E73";
 const MAX_ROWS = 3;
 
+/** The iPhone 17 frame picture (also the launch film's): its size, and where its screen opening is, in the picture's own pixels. */
+const FRAME = { width: 1311, height: 2708, screenX: 54, screenY: 44, screenWidth: 1204, screenHeight: 2620, screenRadius: 165 };
+
 /** The sheet's curve in the app: a quick start and a long, soft landing. */
 const SHEET_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 
@@ -36,11 +38,9 @@ type Props = {
   /** The address the link carries, for "Copy link". */
   address: string;
   list: ListPreview | null;
-  /** A source of the list to install with it, from the link. */
-  source?: string;
 };
 
-export function AddExperience({ kind, host, openHref, address, list, source }: Props) {
+export function AddExperience({ kind, host, openHref, address, list }: Props) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
@@ -52,9 +52,7 @@ export function AddExperience({ kind, host, openHref, address, list, source }: P
     return () => clearTimeout(timer);
   }, []);
 
-  const withSource = kind === "repository" && source ? list?.sources.find((item) => item.id === source) : undefined;
   const title = kind === "repository" ? "Add a source list" : "Add a source";
-  const button = kind === "source" ? "Install source" : withSource ? `Add and install ${withSource.name}` : "Add source list";
 
   // Dragging follows the finger one to one (pulling up is resisted); letting go carries the flick on, and it decides whether the sheet leaves.
   const down = (event: React.PointerEvent) => {
@@ -97,8 +95,23 @@ export function AddExperience({ kind, host, openHref, address, list, source }: P
   return (
     <div className="flex min-h-svh items-center justify-center py-4">
       <h1 className="sr-only">{kind === "repository" ? "Add this source list to Akidev" : "Add this source to Akidev"}</h1>
-      <Phone width="min(80vw, 22rem, calc((100svh - 2rem) / 2.41))" decorative={false}>
-        <div className="absolute inset-0 select-none overflow-hidden bg-white font-sans [container-type:inline-size]">
+      <div
+        className="relative"
+        style={{
+          width: "min(84vw, 24rem, calc((100svh - 2rem) / 2.066))",
+          aspectRatio: `${FRAME.width} / ${FRAME.height}`,
+        }}
+      >
+        <div
+          className="absolute select-none overflow-hidden bg-white font-sans [container-type:inline-size]"
+          style={{
+            left: `${(FRAME.screenX / FRAME.width) * 100}%`,
+            top: `${(FRAME.screenY / FRAME.height) * 100}%`,
+            width: `${(FRAME.screenWidth / FRAME.width) * 100}%`,
+            height: `${(FRAME.screenHeight / FRAME.height) * 100}%`,
+            borderRadius: `${(FRAME.screenRadius / FRAME.screenWidth) * 100}% / ${(FRAME.screenRadius / FRAME.screenHeight) * 100}%`,
+          }}
+        >
           <DiscoverScreen />
           {/* With the sheet put away, tapping the screen brings it back, as opening the link again would. */}
           <button type="button" aria-label="Show the add sheet" onClick={() => setOpen(true)} className="absolute inset-0 cursor-pointer" tabIndex={open ? -1 : 0} />
@@ -178,7 +191,7 @@ export function AddExperience({ kind, host, openHref, address, list, source }: P
               className="flex items-center justify-center rounded-full font-semibold text-[#141414] transition-transform duration-100 ease-out active:scale-[0.97]"
               style={{ marginTop: pt(16), height: pt(56), background: YELLOW, fontSize: pt(17), boxShadow: `0 ${pt(4)} ${pt(14)} rgb(255 210 31 / 0.35)` }}
             >
-              {button}
+              Open in Akidev
             </a>
             <button
               type="button"
@@ -206,7 +219,10 @@ export function AddExperience({ kind, host, openHref, address, list, source }: P
             </div>
           </div>
         </div>
-      </Phone>
+        {/* The frame goes over the screen: its edge hides the screen's corners, and its island sits on the status bar. */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- the iPhone's own frame, at its own size */}
+        <img src="/phone/iphone17-frame.webp" alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full select-none" />
+      </div>
     </div>
   );
 }
@@ -216,6 +232,13 @@ function DiscoverScreen() {
   const tabs = [House, Archive, BookText, Inbox, LayoutGrid];
   return (
     <div className="absolute inset-0" style={{ background: "linear-gradient(150deg, #F6F6F4 0%, #F8F2D4 100%)" }}>
+      <div className="font-semibold text-[#111]" style={{ position: "absolute", left: pt(46), top: pt(21), fontSize: pt(17) }}>
+        9:41
+      </div>
+      <div className="flex items-center text-[#111]" style={{ position: "absolute", right: pt(34), top: pt(22), gap: pt(6) }}>
+        <Wifi style={{ width: pt(19), height: pt(19) }} strokeWidth={2.2} />
+        <BatteryFull style={{ width: pt(26), height: pt(26) }} strokeWidth={1.8} />
+      </div>
       <div className="font-semibold tracking-[-0.03em] text-[#111]" style={{ position: "absolute", left: pt(20), top: pt(100), fontSize: pt(38) }}>
         Discover
       </div>

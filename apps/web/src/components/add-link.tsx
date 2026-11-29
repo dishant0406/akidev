@@ -31,9 +31,9 @@ export async function AddLink({ kind, params }: { kind: AddKind; params: { url?:
       </div>
     );
   }
-  const source = typeof params.source === "string" && params.source.trim() ? params.source.trim() : undefined;
+  const source = typeof params.source === "string" && params.source.trim() ? params.source.trim() : undefined; // goes to the app in the link
   const list = kind === "repository" && address === SOURCES_URL ? await ownList() : null;
   return (
-    <AddExperience kind={kind} host={new URL(address).host} openHref={appLink(kind, address, source)} address={address} list={list} source={source} />
+    <AddExperience kind={kind} host={new URL(address).host} openHref={appLink(kind, address, source)} address={address} list={list} />
   );
 }
