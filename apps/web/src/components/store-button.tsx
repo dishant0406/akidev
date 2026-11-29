@@ -58,7 +58,7 @@ export function StoreButton({ store }: { store: keyof typeof STORES }) {
 /** One tap on a phone with Akidev: opens the add page with Akidev's own list of sources filled in. */
 export function SourcesButton() {
   return (
-    <a href={`/add?url=${encodeURIComponent(SOURCES_URL)}`} className={BUTTON}>
+    <a href={`/add?url=${encodeURIComponent(SOURCES_URL)}`} className={`${BUTTON} w-full`}>
       <Plus aria-hidden className="size-7 shrink-0" strokeWidth={2.25} />
       <span className="flex flex-col text-left leading-none">
         <span className="text-[11px] font-medium opacity-75">One-tap install</span>

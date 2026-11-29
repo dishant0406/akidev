@@ -189,11 +189,12 @@ export default function AppPage() {
         }
         actions={
           <>
-            <div className="mx-auto mt-6 grid max-w-[22rem] animate-rise grid-cols-2 gap-3 sm:flex sm:max-w-none sm:justify-center" style={{ animationDelay: "240ms" }}>
-              <StoreButton store="ios" />
-              <StoreButton store="android" />
-            </div>
-            <div className="mt-3 flex animate-rise justify-center" style={{ animationDelay: "280ms" }}>
+            {/* The sources button is as wide as the two store buttons together. */}
+            <div className="mx-auto mt-6 flex w-full max-w-[22rem] animate-rise flex-col gap-3 sm:w-fit sm:max-w-none" style={{ animationDelay: "240ms" }}>
+              <div className="grid grid-cols-2 gap-3 sm:flex">
+                <StoreButton store="ios" />
+                <StoreButton store="android" />
+              </div>
               <SourcesButton />
             </div>
             <p className="mt-3 animate-rise text-[13px] leading-5 text-faint" style={{ animationDelay: "320ms" }}>
