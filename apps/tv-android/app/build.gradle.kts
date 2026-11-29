@@ -13,8 +13,8 @@ android {
         applicationId = "live.akidev.tv"
         minSdk = 26
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.0.10"
+        versionCode = 12
+        versionName = "1.0.11"
         // Where the app looks for newer releases of itself (the releases `fastlane release` makes); tests can point it elsewhere with -PupdateUrl.
         buildConfigField("String", "UPDATE_URL", "\"${project.findProperty("updateUrl") ?: "https://api.github.com/repos/dishant0406/akidev/releases?per_page=20"}\"")
         // Both CPU types the engine is built for. Many TVs are 32-bit only.
