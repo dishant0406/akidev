@@ -1,10 +1,11 @@
 "use client";
 
 import { Archive, BatteryFull, BookText, House, Inbox, LayoutGrid, Wifi } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { APP_STORE_URL, PLAY_STORE_URL } from "@/constants/site";
 import { track } from "@/lib/analytics";
+import { COVERS } from "@/lib/covers";
 import type { AddKind, ListPreview } from "@/lib/add-link";
 
 /*
@@ -27,9 +28,6 @@ const FRAME = { width: 1311, height: 2708, screenX: 54, screenY: 44, screenWidth
 /** The sheet's curve in the app: a quick start and a long, soft landing. */
 const SHEET_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 
-/** How far a flick carries on, like scrolling that slows down (Apple's formula; velocity in px per second). */
-const project = (velocity: number) => ((velocity / 1000) * 0.998) / (1 - 0.998);
-
 type Props = {
   kind: AddKind;
   host: string;
@@ -43,8 +41,6 @@ type Props = {
 export function AddExperience({ kind, host, openHref, address, list }: Props) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const sheet = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ startY: number; points: { y: number; t: number }[]; moved: boolean } | null>(null);
 
   // The sheet rises a moment after the page is up, as it does when the app opens from a link.
   useEffect(() => {
@@ -54,46 +50,9 @@ export function AddExperience({ kind, host, openHref, address, list }: Props) {
 
   const title = kind === "repository" ? "Add a source list" : "Add a source";
 
-  // Dragging follows the finger one to one (pulling up is resisted); letting go carries the flick on, and it decides whether the sheet leaves.
-  const down = (event: React.PointerEvent) => {
-    drag.current = { startY: event.clientY, points: [{ y: event.clientY, t: event.timeStamp }], moved: false };
-  };
-  const move = (event: React.PointerEvent) => {
-    const state = drag.current;
-    const el = sheet.current;
-    if (!state || !el) return;
-    const delta = event.clientY - state.startY;
-    // Only a real drag takes hold of the pointer: capturing at once would turn every tap on a button into a tap on the sheet.
-    if (!state.moved && Math.abs(delta) > 6) {
-      state.moved = true;
-      event.currentTarget.setPointerCapture(event.pointerId);
-    }
-    if (!state.moved) return;
-    state.points = [...state.points.filter((point) => event.timeStamp - point.t < 100), { y: event.clientY, t: event.timeStamp }];
-    const resisted = delta < 0 ? -(Math.abs(delta) * 0.25) : delta;
-    el.style.transition = "none";
-    el.style.transform = `translateY(${resisted}px)`;
-  };
-  const up = (event: React.PointerEvent) => {
-    const state = drag.current;
-    const el = sheet.current;
-    drag.current = null;
-    if (!state || !el) return;
-    const first = state.points[0];
-    const velocity = ((event.clientY - first.y) / Math.max(event.timeStamp - first.t, 1)) * 1000;
-    const projected = event.clientY - state.startY + project(velocity);
-    // The inline values go, so the sheet eases from where the finger left it to where it belongs.
-    el.style.transition = "";
-    el.style.transform = "";
-    if (state.moved) setOpen(projected < el.offsetHeight * 0.4);
-  };
-  // A press that was a drag is not a tap.
-  const tap = (action: () => void) => () => {
-    if (!drag.current?.moved) action();
-  };
-
   return (
-    <div className="flex min-h-svh items-center justify-center py-4">
+    <div className="relative flex h-svh items-center justify-center overflow-hidden">
+      <CoverWall />
       <h1 className="sr-only">{kind === "repository" ? "Add this source list to Akidev" : "Add this source to Akidev"}</h1>
       <div
         className="relative"
@@ -121,13 +80,8 @@ export function AddExperience({ kind, host, openHref, address, list }: Props) {
             style={{ opacity: open ? 0.35 : 0, pointerEvents: open ? "auto" : "none" }}
           />
           <div
-            ref={sheet}
             {...(open ? {} : ({ inert: true } as object))}
-            onPointerDown={down}
-            onPointerMove={move}
-            onPointerUp={up}
-            onPointerCancel={up}
-            className="absolute touch-none bg-white shadow-[0_-8px_40px_rgb(0_0_0/0.18)] transition-[transform,opacity] duration-[550ms] motion-reduce:!translate-y-0 motion-reduce:duration-200"
+            className="absolute bg-white shadow-[0_-8px_40px_rgb(0_0_0/0.18)] transition-[transform,opacity] duration-[550ms] motion-reduce:!translate-y-0 motion-reduce:duration-200"
             style={{
               left: pt(8),
               right: pt(8),
@@ -185,9 +139,6 @@ export function AddExperience({ kind, host, openHref, address, list }: Props) {
 
             <a
               href={openHref}
-              onClick={(event) => {
-                if (drag.current?.moved) event.preventDefault();
-              }}
               className="flex items-center justify-center rounded-full font-semibold text-[#141414] transition-transform duration-100 ease-out active:scale-[0.97]"
               style={{ marginTop: pt(16), height: pt(56), background: YELLOW, fontSize: pt(17), boxShadow: `0 ${pt(4)} ${pt(14)} rgb(255 210 31 / 0.35)` }}
             >
@@ -195,7 +146,7 @@ export function AddExperience({ kind, host, openHref, address, list }: Props) {
             </a>
             <button
               type="button"
-              onClick={tap(() => setOpen(false))}
+              onClick={() => setOpen(false)}
               className="flex w-full cursor-pointer items-center justify-center font-semibold text-[#111]"
               style={{ height: pt(48), marginTop: pt(2), fontSize: pt(17) }}
             >
@@ -272,6 +223,27 @@ function DiscoverScreen() {
           </span>
         ))}
       </div>
+    </div>
+  );
+}
+
+const COLUMNS = 18;
+const ROWS = 8;
+
+/** A field of covers behind the phone, in columns that start at different heights. The picture is the same on every visit. */
+function CoverWall() {
+  return (
+    <div aria-hidden className="absolute inset-0 flex justify-center gap-3 overflow-hidden bg-[#111]">
+      {Array.from({ length: COLUMNS }, (_, column) => (
+        <div key={column} className="flex w-[9rem] shrink-0 flex-col gap-3" style={{ marginTop: `-${(column * 67) % 170}px` }}>
+          {Array.from({ length: ROWS }, (_, row) => (
+            // eslint-disable-next-line @next/next/no-img-element -- small pictures, already at their size
+            <img key={row} src={`/phone/covers/${COVERS[(column * 7 + row * 5 + ((column * row) % 3)) % COVERS.length]}.webp`} alt="" width={168} height={227} loading="lazy" decoding="async" draggable={false} className="aspect-[512/691] w-full rounded-lg object-cover" />
+          ))}
+        </div>
+      ))}
+      {/* Dark enough that the phone stands out, light enough that the covers still read. */}
+      <div className="absolute inset-0 bg-black/45" />
     </div>
   );
 }
