@@ -1,0 +1,7 @@
+{
+  "name": "akidev-icons",
+  "private": true,
+  "type": "module",
+  "description": "Draws the Akidev icon set into data/icons.json. Run: npm install && node build.mjs",
+  "dependencies": { "paper": "0.12.18", "paperjs-offset": "1.0.8", "svgpath": "2.6.0" }
+}

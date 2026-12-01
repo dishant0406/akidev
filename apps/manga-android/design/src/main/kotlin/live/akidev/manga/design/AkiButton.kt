@@ -45,12 +45,12 @@ fun AkiButton(
             .heightIn(min = size.height)
             .then(face)
             .alpha(if (enabled) 1f else 0.5f)
-            .akiPress(label = description ?: title, enabled = enabled, onClick = onClick)
+            .akiPress(label = description ?: title, enabled = enabled, onClick = { AkiPlays.press(title); onClick() })
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) AkiIcon(icon, size = 15.dp, tone = tone)
+        if (icon != null) AkiIcon(icon, size = 15.dp, tone = tone, play = AkiPlays.count(title), playOnAppear = AkiPlays.isRecent(title))
         AkiText(title, AkiTextStyle.BodyStrong, tone = tone, align = TextAlign.Center)
     }
 }

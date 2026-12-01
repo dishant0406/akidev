@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -137,7 +138,21 @@ private fun Bead(pull: Float, line: Float, phase: Phase, turn: Float, modifier: 
                 Phase.Done -> drawCircle(colors.primary, style = Stroke(width))
             }
         }
-        if (phase == Phase.Done) AkiIcon("tick", size = 17.dp)
+        if (phase == Phase.Done) AkiIcon("tick", size = 17.dp, play = 1, playOnAppear = true)
+        if (phase == Phase.Loading) LoadingIcon()
         if (phase == Phase.Idle) AkiIcon("refresh", Modifier.rotate(progress * 180f).alpha(0.4f + 0.6f * progress), size = 15.dp, tone = AkiTone.Muted)
     }
+}
+
+/** The refresh icon while a refresh runs: it plays its turn again and again until the refresh is done. */
+@Composable
+private fun LoadingIcon() {
+    var plays by remember { mutableStateOf(1) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(800)
+            plays += 1
+        }
+    }
+    AkiIcon("refresh", size = 15.dp, tone = AkiTone.Muted, play = plays, playOnAppear = true)
 }

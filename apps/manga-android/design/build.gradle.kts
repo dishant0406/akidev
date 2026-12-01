@@ -13,6 +13,11 @@ android {
     lint { disable += "ModifierParameter" }
 }
 
+// The icons are drawn once in design/icons (build.mjs writes data/icons.json) and both apps read that one file.
+androidComponents {
+    onVariants { it.sources.assets?.addStaticSourceDirectory(rootProject.file("../../design/icons/data").path) }
+}
+
 dependencies {
     api(platform(libs.compose.bom))
     api(libs.compose.ui)

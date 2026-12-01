@@ -105,11 +105,12 @@ func coverJPEG(_ image: UIImage, width: CGFloat, centre: CGFloat = 0) -> Data? {
     return UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.85) { _ in image.draw(in: CGRect(x: 0, y: -top, width: drawn.width, height: drawn.height)) }
 }
 
-/// Hands a file to the share sheet (save to Files, AirDrop, Messages).
+/// Hands a file to the share sheet (save to Files, AirDrop, Messages). It looks like a primary `AkiButton`: yellow glass.
 struct AkiShare: View {
     let title: String
     let icon: String
     let file: URL
+    var fullWidth = false
 
     var body: some View {
         ShareLink(item: file) {
@@ -117,8 +118,12 @@ struct AkiShare: View {
                 AkiIcon(icon, size: 15, tone: .onPrimary)
                 AkiText(title, .bodyStrong, tone: .onPrimary, align: .center)
             }
-            .padding(.horizontal, 22).frame(minHeight: 50)
-            .background(Aki.primary, in: Capsule())
+            .padding(.horizontal, 20)
+            .frame(maxWidth: fullWidth ? .infinity : nil)
+            .frame(minHeight: AkiButtonSize.regular.height)
+            .contentShape(Capsule())
         }
+        .buttonStyle(.plain)
+        .akiGlass(tint: Aki.primary)
     }
 }

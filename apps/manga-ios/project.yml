@@ -21,7 +21,11 @@ targets:
   AkiMangaApp:
     type: application
     platform: iOS
-    sources: [App]
+    sources:
+      - App
+      # The icons are drawn once in design/icons (build.mjs writes this file) and both apps read it.
+      - path: ../../design/icons/data/icons.json
+        buildPhase: resources
     dependencies:
       - package: AkiManga
     settings:

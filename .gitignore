@@ -81,3 +81,9 @@ crates/core/sources.json.part
 # Build output of the Rust workspace, and the sources signing key.
 /target/
 .secrets/
+
+# Launch film work folder
+design/launch-video/
+
+# Icon moves page, made by design/icons/preview/gallery.mjs
+design/icons/preview/gallery.html

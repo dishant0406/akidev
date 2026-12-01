@@ -1,19 +1,14 @@
 #!/usr/bin/env python3
-"""Downloads the Solar icons the app uses into App/Assets.xcassets.
+"""Downloads the Solar icons the Android TV app (apps/tv-android) uses.
 
-Solar is by 480 Design, licensed CC BY 4.0 (credit is given in Settings > About). It writes the iOS app's asset catalog and
-the Android app's vector drawables (apps/manga-android/design) from the same download, and the drawables of the Android TV app
-(apps/tv-android) from its own, shorter list (TV_USES). `fetch-icons.py --tv` writes only the TV ones, which leaves the other
-apps as they are when Solar has changed an icon since they were written. Each name below is what the app
-calls an icon; `name` is the outline version and `name-solid` the bold one (only for the names in SOLID). Run it again after
-adding a name.
+Solar is by 480 Design, licensed CC BY 4.0. The phone apps no longer use it: their icons are our own, in design/icons.
+Each name in ICONS and TV_ONLY is what the TV app calls an icon; `name` is the outline and `name-solid` the bold one (only for
+the names in TV_SOLID). Run it again after adding a name to TV_USES.
 """
 import json
 import pathlib
 import re
-import shutil
 import subprocess
-import sys
 import xml.etree.ElementTree as ET
 
 ICONS = {
@@ -38,45 +33,14 @@ TV_USES = [
 # Drawn filled on the TV: a tab that is shown, the play button, and the marks that say something is done or wrong.
 TV_SOLID = {"home", "film", "tv", "sparkles", "search", "settings", "play", "check", "warning", "fire", "star", "trend", "calendar", "order"}
 STYLES = {"": "linear", "-solid": "bold"}
-# Only these are drawn filled somewhere (a selected tab, a saved bookmark, a read tick, ...); the rest get no bold copy, which
-# keeps the app smaller. Add a name here when the app starts to use "<name>-solid".
-SOLID = {"book", "bookmark", "check", "close", "home", "inbox", "library", "lock", "play", "server", "sources", "warning"}
-only_tv = "--tv" in sys.argv
-root = pathlib.Path(__file__).resolve().parent.parent.parent / "apps" / "manga-ios" / "App" / "Assets.xcassets"
-wanted = {f"{solar}-{style}": (name, suffix) for name, solar in ICONS.items() for suffix, style in STYLES.items() if suffix == "" or name in SOLID}
 tv_names = {**ICONS, **TV_ONLY}
 tv_wanted = {f"{tv_names[name]}-{style}": (name, suffix) for name in TV_USES for suffix, style in STYLES.items() if suffix == "" or name in TV_SOLID}
 # One request for every icon: the service limits how often it is asked.
-url = "https://api.iconify.design/solar.json?icons=" + ",".join({**wanted, **tv_wanted})
+url = "https://api.iconify.design/solar.json?icons=" + ",".join(tv_wanted)
 icons = json.loads(subprocess.run(["curl", "-fsSL", url], capture_output=True, text=True, check=True).stdout)["icons"]
-missing = [icon for icon in {**wanted, **tv_wanted} if icon not in icons]
+missing = [icon for icon in tv_wanted if icon not in icons]
 if missing:
     raise SystemExit(f"Solar has no icon called: {', '.join(missing)}")
-
-if not only_tv:
-    root.mkdir(exist_ok=True)
-    (root / "Contents.json").write_text(json.dumps({"info": {"author": "xcode", "version": 1}}, indent=2))
-    for stale in root.glob("solar-*.imageset"):
-        shutil.rmtree(stale)
-
-    for icon, (name, suffix) in wanted.items():
-        # Xcode's SVG reader has no `currentColor`; the image is a template, so the colour is replaced by the app.
-        body = icons[icon]["body"].replace("currentColor", "#000000")
-        svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">{body}</svg>'
-        folder = root / f"solar-{name}{suffix}.imageset"
-        folder.mkdir(exist_ok=True)
-        (folder / f"{name}{suffix}.svg").write_text(svg)
-        (folder / "Contents.json").write_text(json.dumps({
-            "images": [{"filename": f"{name}{suffix}.svg", "idiom": "universal"}],
-            "info": {"author": "xcode", "version": 1},
-            "properties": {"preserves-vector-representation": True, "template-rendering-intent": "template"},
-        }, indent=2))
-    print(f"{len(wanted)} icons written")
-
-
-# ---- Android: one vector drawable per icon, and the list that `AkiIcon` looks them up in -----------------------------------
-
-android = pathlib.Path(__file__).resolve().parent.parent.parent / "apps" / "manga-android" / "design" / "src" / "main"
 
 
 def circle_path(cx, cy, r):
@@ -129,9 +93,6 @@ def write_android(names, drawables, kotlin_file, package):
     )
 
 
-if not only_tv:
-    write_android(wanted, android / "res" / "drawable", android / "kotlin" / "live" / "akidev" / "manga" / "design" / "AkiIconSet.kt", "live.akidev.manga.design")
-    print(f"{len(wanted)} Android icons written")
 tv = pathlib.Path(__file__).resolve().parent.parent.parent / "apps" / "tv-android" / "app" / "src" / "main"
 write_android(tv_wanted, tv / "res" / "drawable", tv / "kotlin" / "live" / "akidev" / "tv" / "AkiIconSet.kt", "live.akidev.tv")
 print(f"{len(tv_wanted)} TV icons written")

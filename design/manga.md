@@ -51,9 +51,9 @@ The only tint is yellow, and it marks the current choice or the main action.
 
 ## Icons
 
-Icons are the Solar set (480 Design, CC BY 4.0), drawn as template images in `App/Assets.xcassets` and shown only through
-`AkiIcon`: `name` is the outline, `name-solid` the bold one (used for the selected tab, saved and read states). To add one,
-put its Solar name in `content/manga/fetch-icons.py` and run it; the credit is in Settings > About.
+Icons are our own set, drawn in `design/icons` (rules in `design/icons/ICONS.md`) and shown only through `AkiIcon`: `name` is the
+outline, `name-solid` the bold one (used for the selected tab, saved and read states). To add one, draw it in
+`design/icons/build.mjs`, run `node build.mjs` there: it writes `data/icons.json`, which both apps draw at run time. The TV app still uses Solar (credit: 480 Design, CC BY 4.0).
 
 ## Colours
 

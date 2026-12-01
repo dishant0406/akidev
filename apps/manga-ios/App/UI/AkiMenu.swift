@@ -9,13 +9,20 @@ struct AkiMenuItem: Identifiable {
     let action: () -> Void
 }
 
+/// A menu row only takes a picture, so the icon is drawn once into one (line only, tinted by the menu).
+@MainActor private func menuImage(_ name: String) -> Image {
+    let renderer = ImageRenderer(content: AkiIcon(name, size: 18, duotone: false))
+    renderer.scale = 3
+    return renderer.uiImage.map { Image(uiImage: $0).renderingMode(.template) } ?? Image(systemName: "circle")
+}
+
 /// One row of a menu: its icon (a tick when it is the chosen one) and its title.
 private struct AkiMenuButton: View {
     let item: AkiMenuItem
 
     var body: some View {
         Button(role: item.destructive ? .destructive : nil, action: item.action) {
-            Label { Text(item.title) } icon: { Image("solar-\(item.isSelected ? "tick" : item.icon)") }
+            Label { Text(item.title) } icon: { menuImage(item.isSelected ? "tick" : item.icon) }
         }
         .accessibilityAddTraits(item.isSelected ? .isSelected : [])
     }

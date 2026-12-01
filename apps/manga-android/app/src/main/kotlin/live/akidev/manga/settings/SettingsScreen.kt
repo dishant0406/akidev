@@ -292,7 +292,7 @@ private fun LazyListScope.aboutSection() {
                         AkiLogo(size = 44.dp)
                         AkiText(Copy.Settings.akidevVersion(app.engine.version()), AkiTextStyle.BodyStrong, tabular = true)
                     }
-                    AkiText(Copy.Settings.aboutCredits + " " + Copy.Settings.aboutFontCredit, AkiTextStyle.Caption, tone = AkiTone.Muted)
+                    AkiText(Copy.Settings.aboutFontCredit, AkiTextStyle.Caption, tone = AkiTone.Muted)
                     AkiText(
                         Copy.Settings.aboutDescription,
                         AkiTextStyle.Caption, tone = AkiTone.Muted,

@@ -38,9 +38,9 @@ struct AkiButton: View {
     }
 
     var body: some View {
-        Button(action: action) {
+        Button { AkiPlays.shared.press(title); action() } label: {
             HStack(spacing: 8) {
-                if let icon { AkiIcon(icon, size: 15, tone: tone) }
+                if let icon { AkiIcon(icon, size: 15, tone: tone, play: AkiPlays.shared.count(title), playOnAppear: AkiPlays.shared.isRecent(title)) }
                 AkiText(title, .bodyStrong, tone: tone, align: .center)
             }
             .padding(.horizontal, 20)

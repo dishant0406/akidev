@@ -513,7 +513,6 @@ object Copy {
         const val restoreFromBackup = "Restore from backup"
         const val openCbzComic = "Open a CBZ comic file"
         fun akidevVersion(version: String): String = "Akidev ${version}"
-        const val aboutCredits = "Icons: Solar by 480 Design, CC BY 4.0."
         const val aboutFontCredit = "Type: Nunito, SIL Open Font License."
         const val aboutDescription = "A reader with no content of its own. Sources come from lists you add. The people who make them, and the sites they read, are not affiliated with Akidev."
         const val glass = "Glass"

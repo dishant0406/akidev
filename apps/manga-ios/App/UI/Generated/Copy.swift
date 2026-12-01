@@ -511,7 +511,6 @@ enum Copy {
         static let restoreFromBackup = "Restore from backup"
         static let openCbzComic = "Open a CBZ comic file"
         static func akidevVersion(_ version: String) -> String { "Akidev \(version)" }
-        static let aboutCredits = "Icons: Solar by 480 Design, CC BY 4.0."
         static let aboutFontCredit = "Type: Nunito, SIL Open Font License."
         static let aboutDescription = "A reader with no content of its own. Sources come from lists you add. The people who make them, and the sites they read, are not affiliated with Akidev."
         static let glass = "Glass"

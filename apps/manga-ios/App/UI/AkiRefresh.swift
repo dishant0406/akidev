@@ -70,7 +70,9 @@ private struct AkiPullToRefresh: ViewModifier {
             Circle().stroke(Aki.secondary, lineWidth: 3)
             ring
             if phase == .done {
-                AkiIcon("tick", size: 17, tone: .text).transition(reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity))
+                AkiIcon("tick", size: 17, tone: .text, play: 1, playOnAppear: true).transition(reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity))
+            } else if phase == .loading {
+                LoadingIcon()
             } else if phase == .idle {
                 AkiIcon("refresh", size: 15, tone: .muted).rotationEffect(.degrees(progress * 180)).opacity(0.4 + 0.6 * progress)
             }
@@ -97,5 +99,20 @@ private struct AkiPullToRefresh: ViewModifier {
         case .done:
             Circle().stroke(Aki.primary, lineWidth: 3)
         }
+    }
+}
+
+/// The refresh icon while a refresh runs: it plays its turn again and again until the refresh is done.
+private struct LoadingIcon: View {
+    @State private var plays = 1
+
+    var body: some View {
+        AkiIcon("refresh", size: 15, tone: .muted, play: plays, playOnAppear: true)
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(800))
+                    plays += 1
+                }
+            }
     }
 }

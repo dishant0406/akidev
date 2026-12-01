@@ -175,7 +175,7 @@ struct SettingsView: View {
                 AkiSection(title: Copy.Settings.yourData, footer: Copy.Settings.yourDataFooter) {
                     VStack(spacing: 12) {
                         if let backupFile {
-                            AkiShare(title: Copy.Settings.shareBackup, icon: "share", file: backupFile)
+                            AkiShare(title: Copy.Settings.shareBackup, icon: "share", file: backupFile, fullWidth: true)
                         } else {
                             AkiButton(Copy.Settings.createBackup, icon: "server", fullWidth: true) { makeBackup() }
                         }
@@ -194,7 +194,6 @@ struct SettingsView: View {
                                 AkiLogo(size: 44)
                                 AkiText(Copy.Settings.akidevVersion(model.engine.version()), .bodyStrong, digits: true)
                             }
-                            AkiText(Copy.Settings.aboutCredits, .caption, tone: .muted)
                             AkiText(Copy.Settings.aboutDescription, .caption, tone: .muted)
                         }
                     }

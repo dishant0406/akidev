@@ -52,7 +52,7 @@ fun <ID> AkiTabBar(
                     },
                     contentAlignment = Alignment.Center,
                 ) {
-                    AkiIcon(if (on) tab.iconSolid else tab.icon, size = 24.dp, tone = if (on) AkiTone.OnPrimary else AkiTone.Muted)
+                    AkiIcon(if (on) tab.iconSolid else tab.icon, size = 24.dp, tone = if (on) AkiTone.OnPrimary else AkiTone.Muted, play = if (on) 1 else 0, playOnAppear = true)
                     if (tab.badge > 0) AkiCount(tab.badge, Modifier.align(Alignment.TopEnd).offset(x = (-2).dp, y = 2.dp), tinted = false)
                 }
             }

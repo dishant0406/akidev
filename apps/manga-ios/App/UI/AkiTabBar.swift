@@ -24,7 +24,7 @@ struct AkiTabBar: View {
                     Button {
                         if on { onReselect(tab) } else { withAnimation(AkiMotion.settle(reduceMotion)) { selection = tab } }
                     } label: {
-                        AkiIcon(tab.symbol(selected: on), size: 24, tone: on ? .onPrimary : .muted)
+                        AkiIcon(tab.symbol(selected: on), size: 24, tone: on ? .onPrimary : .muted, play: on ? 1 : 0, playOnAppear: true)
                             .frame(width: 62, height: 58)
                             .contentShape(RoundedRectangle(cornerRadius: inner, style: .continuous))
                             .overlay(alignment: .topTrailing) {
