@@ -35,11 +35,13 @@ function PlayMark() {
 const BUTTON =
   "inline-flex h-[52px] items-center justify-center gap-2.5 rounded-md bg-ink pl-3 pr-3.5 text-canvas transition-[transform,background-color] duration-150 ease-out active:scale-[0.96] motion-reduce:transition-none sm:gap-3 sm:pl-4 sm:pr-5 [@media(hover:hover)]:hover:bg-ink/85";
 
+const isPaidVisit = () => new URLSearchParams(location.search).get("utm_medium") === "paid";
+
 /** Google Play shows installs by this tag in Play Console. An ad visit keeps its own source and campaign; any other visit is tagged as the site. */
 function playReferrer() {
   const page = new URLSearchParams(location.search);
   const tag = new URLSearchParams(
-    page.get("utm_medium") === "paid"
+    isPaidVisit()
       ? { utm_source: page.get("utm_source") ?? "ad", utm_medium: "paid", utm_campaign: page.get("utm_campaign") ?? "" }
       : { utm_source: "akidev_web", utm_medium: "landing" },
   );
@@ -57,6 +59,8 @@ export function StoreButton({ store, from }: { store: keyof typeof STORES; from:
       onClick={(event) => {
         track("download_clicked", { platform: store, version: null, from });
         if (store === "android") event.currentTarget.href = `${href}&referrer=${encodeURIComponent(playReferrer())}`;
+        // App Store Connect shows installs by this campaign name (Analytics, Campaigns). "pt" is our App Analytics provider token.
+        if (store === "ios") event.currentTarget.href = `${href}?pt=129624645&ct=${isPaidVisit() ? "meta_ads" : "web_landing"}&mt=8`;
       }}
       className={BUTTON}
     >
