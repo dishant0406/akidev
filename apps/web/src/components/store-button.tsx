@@ -35,15 +35,15 @@ function PlayMark() {
 const BUTTON =
   "inline-flex h-[52px] items-center justify-center gap-2.5 rounded-md bg-ink pl-3 pr-3.5 text-canvas transition-[transform,background-color] duration-150 ease-out active:scale-[0.96] motion-reduce:transition-none sm:gap-3 sm:pl-4 sm:pr-5 [@media(hover:hover)]:hover:bg-ink/85";
 
-/** A link to the app in one of its two stores. It tells the site's own counter which store was asked for. */
-export function StoreButton({ store }: { store: keyof typeof STORES }) {
+/** A link to the app in one of its two stores. It tells the site's own counter which store was asked for, and from which part of the page. */
+export function StoreButton({ store, from }: { store: keyof typeof STORES; from: "top" | "bottom" }) {
   const { small, name, href } = STORES[store];
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener"
-      onClick={() => track("download_clicked", { platform: store, version: null })}
+      onClick={() => track("download_clicked", { platform: store, version: null, from })}
       className={BUTTON}
     >
       {store === "ios" ? <AppleMark /> : <PlayMark />}
@@ -58,7 +58,7 @@ export function StoreButton({ store }: { store: keyof typeof STORES }) {
 /** One tap on a phone with Akidev: opens the add page with Akidev's own list of sources filled in. */
 export function SourcesButton() {
   return (
-    <a href={`/add?url=${encodeURIComponent(SOURCES_URL)}`} className={`${BUTTON} w-full`}>
+    <a href={`/add?url=${encodeURIComponent(SOURCES_URL)}`} onClick={() => track("add_sources_clicked")} className={`${BUTTON} w-full`}>
       <Plus aria-hidden className="size-7 shrink-0" strokeWidth={2.25} />
       <span className="flex flex-col text-left leading-none">
         <span className="text-[11px] font-medium opacity-75">One-tap install</span>

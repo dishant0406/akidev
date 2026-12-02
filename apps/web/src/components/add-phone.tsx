@@ -139,6 +139,7 @@ export function AddExperience({ kind, host, openHref, address, list }: Props) {
 
             <a
               href={openHref}
+              onClick={() => track("open_in_app_clicked", { kind })}
               className="flex items-center justify-center rounded-full font-semibold text-[#141414] transition-transform duration-100 ease-out active:scale-[0.97]"
               style={{ marginTop: pt(16), height: pt(56), background: YELLOW, fontSize: pt(17), boxShadow: `0 ${pt(4)} ${pt(14)} rgb(255 210 31 / 0.35)` }}
             >
@@ -154,15 +155,18 @@ export function AddExperience({ kind, host, openHref, address, list }: Props) {
             </button>
             <div className="flex items-center justify-center" style={{ gap: pt(14), fontSize: pt(13), color: MUTED, paddingTop: pt(4) }}>
               <span>Get Akidev</span>
-              <a href={APP_STORE_URL} target="_blank" rel="noopener" onClick={() => track("download_clicked", { platform: "ios", version: null })} className="font-semibold text-[#111] underline decoration-black/25 underline-offset-2">
+              <a href={APP_STORE_URL} target="_blank" rel="noopener" onClick={() => track("download_clicked", { platform: "ios", version: null, from: "add" })} className="font-semibold text-[#111] underline decoration-black/25 underline-offset-2">
                 App Store
               </a>
-              <a href={PLAY_STORE_URL} target="_blank" rel="noopener" onClick={() => track("download_clicked", { platform: "android", version: null })} className="font-semibold text-[#111] underline decoration-black/25 underline-offset-2">
+              <a href={PLAY_STORE_URL} target="_blank" rel="noopener" onClick={() => track("download_clicked", { platform: "android", version: null, from: "add" })} className="font-semibold text-[#111] underline decoration-black/25 underline-offset-2">
                 Google Play
               </a>
               <button
                 type="button"
-                onClick={() => navigator.clipboard.writeText(address).then(() => setCopied(true), () => {})}
+                onClick={() => {
+                  track("add_link_copied", { kind });
+                  navigator.clipboard.writeText(address).then(() => setCopied(true), () => {});
+                }}
                 className="cursor-pointer font-semibold text-[#111] underline decoration-black/25 underline-offset-2"
               >
                 {copied ? "Copied" : "Copy link"}
