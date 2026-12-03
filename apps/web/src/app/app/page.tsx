@@ -183,7 +183,7 @@ export default function AppPage() {
               className="mx-auto mt-4 max-w-[34rem] animate-rise text-pretty text-[16px] leading-[1.55] text-[color:var(--dim)] md:text-[18px]"
               style={{ animationDelay: "160ms" }}
             >
-              Akidev is a reader app for iPhone and Android. It has no content of its own. You add the sources and books you already use.
+              Akidev is a reader app for iPhone and Android. After you install it, tap Add Akidev sources to get started, or add the sources and books you already use.
             </p>
           </>
         }
