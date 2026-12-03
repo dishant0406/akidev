@@ -382,7 +382,7 @@ enum Copy {
         static let modeStrip = "Strip"
         static let modePaged = "Paged"
         static let modeRightToLeft = "Right to left"
-        static let modeLongStrip = "Long strip"
+        static let modeLongStrip = "Strip"
         static let modePagedLeftToRight = "Pages, left to right"
         static let modePagedRightToLeft = "Pages, right to left"
         static func missingChapter(_ number: Int) -> String { "Chapter \(number) is missing from this source" }

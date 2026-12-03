@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,7 +45,8 @@ fun AkiPoster(title: String, cover: String?, modifier: Modifier = Modifier, capt
         if (rank != null) {
             // A screen reader says "Number 3" before the title, not just "3".
             Box(Modifier.width(if (rank >= 10) 70.dp else 46.dp).height(width * 1.5f).padding(end = 4.dp).clearAndSetSemantics { text = AnnotatedString(Copy.Ui.numberRank(rank)) }, contentAlignment = Alignment.BottomEnd) {
-                AkiText("$rank", AkiTextStyle.Numeral, tone = AkiTone.Muted)
+                // Laid out at its own width: a big digit wider than the slot (a larger font size) would otherwise be cut to dots.
+                AkiText("$rank", AkiTextStyle.Numeral, Modifier.wrapContentWidth(Alignment.End, unbounded = true), tone = AkiTone.Muted, lines = 1)
             }
         }
         Column(Modifier.width(width), verticalArrangement = Arrangement.spacedBy(8.dp)) {

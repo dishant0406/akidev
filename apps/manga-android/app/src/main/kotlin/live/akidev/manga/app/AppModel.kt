@@ -30,6 +30,7 @@ import uniffi.akimanga.Engine
 import uniffi.akimanga.LibraryEntry
 import uniffi.akimanga.RepoInfo
 import uniffi.akimanga.ShareCard
+import uniffi.akimanga.SourceState
 import uniffi.akimanga.SourceInfo
 import uniffi.akimanga.UpdateEntry
 import uniffi.akimanga.readLink
@@ -180,6 +181,20 @@ class AppModel(private val context: Context) {
             is AppLink.Repository -> pendingRepo = PendingRepo(link.address, link.source)
             is AppLink.Source -> pendingSource = PendingSource(link.address)
             null -> {}
+        }
+    }
+
+    /** Adds the Akidev source list and installs all its sources in one go. If that fails, the usual add sheet opens so the person sees why. */
+    suspend fun installAkidevSources(link: String) {
+        try {
+            val view = engine.addRepo(link)
+            for (source in view.sources) {
+                if (!source.nsfw && (source.state == SourceState.NOT_INSTALLED || source.state == SourceState.UPDATE_AVAILABLE)) engine.installFromRepo(view.info.base, source.id)
+            }
+            refresh()
+        } catch (failure: Exception) {
+            refresh()
+            propose(link)
         }
     }
 

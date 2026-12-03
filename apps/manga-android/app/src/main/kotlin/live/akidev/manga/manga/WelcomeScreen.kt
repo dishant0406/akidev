@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +25,8 @@ import live.akidev.manga.design.*
 fun WelcomeScreen() {
     val model = LocalApp.current
     var typing by remember { mutableStateOf(false) }
+    var installing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     Column(
         Modifier.fillMaxWidth().heightIn(min = 560.dp).padding(horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -34,7 +38,13 @@ fun WelcomeScreen() {
             AkiText(Copy.Welcome.body, AkiTextStyle.Body, tone = AkiTone.Muted, align = TextAlign.Center)
         }
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AkiButton(Copy.Welcome.akidevSourcesButton, Modifier.fillMaxWidth(), icon = "add", variant = AkiButtonVariant.Primary, fullWidth = true) { model.propose(Copy.Welcome.akidevSourcesLink) }
+            AkiButton(if (installing) Copy.Sources.adding else Copy.Welcome.akidevSourcesButton, Modifier.fillMaxWidth(), icon = "add", variant = AkiButtonVariant.Primary, fullWidth = true, enabled = !installing) {
+                installing = true
+                scope.launch {
+                    model.installAkidevSources(Copy.Welcome.akidevSourcesLink)
+                    installing = false
+                }
+            }
             AkiButton(Copy.Welcome.typeAddressButton, Modifier.fillMaxWidth(), icon = "keyboard", fullWidth = true) { typing = true }
         }
         AkiText(Copy.Welcome.caption, AkiTextStyle.Caption, tone = AkiTone.Muted, align = TextAlign.Center)

@@ -5,6 +5,7 @@ struct WelcomeView: View {
     @Environment(AppModel.self) private var model
     @State private var typing = false
     @State private var typed = ""
+    @State private var installing = false
 
     var body: some View {
         VStack(spacing: 22) {
@@ -16,7 +17,14 @@ struct WelcomeView: View {
                 AkiText(Copy.Welcome.body, .body, tone: .muted, align: .center)
             }
             VStack(spacing: 12) {
-                AkiButton(Copy.Welcome.akidevSourcesButton, icon: "add", variant: .primary, fullWidth: true) { model.propose(link: Copy.Welcome.akidevSourcesLink) }
+                AkiButton(installing ? Copy.Sources.adding : Copy.Welcome.akidevSourcesButton, icon: "add", variant: .primary, fullWidth: true) {
+                    guard !installing else { return }
+                    installing = true
+                    Task {
+                        await model.installAkidevSources(link: Copy.Welcome.akidevSourcesLink)
+                        installing = false
+                    }
+                }
                 AkiButton(Copy.Welcome.typeAddressButton, icon: "keyboard", fullWidth: true) { typing = true }
             }
             .padding(.top, 8)

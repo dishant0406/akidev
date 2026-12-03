@@ -45,7 +45,7 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
 
     var segments by mutableStateOf(emptyList<Segment>())
         private set
-    var mode by mutableStateOf(app.prefs.modeOf(ref.source, ref.id) ?: ReadingMode.Strip)
+    var mode by mutableStateOf(app.prefs.modeOf(ref.source, ref.id) ?: app.prefs.defaultMode)
         private set
     var zoom by mutableStateOf(1f)
     var current by mutableStateOf(start.chapterId)
@@ -142,14 +142,6 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
         try {
             val list = pageList(chapterId)
             val at = page.coerceIn(0, maxOf(list.images.size - 1, 0))
-            if (app.prefs.modeOf(ref.source, ref.id) == null) {
-                mode = when (list.reading) {
-                    Reading.PAGED_RTL -> ReadingMode.RightToLeft
-                    Reading.PAGED -> ReadingMode.Paged
-                    Reading.LONG_STRIP -> ReadingMode.Strip
-                    Reading.UNKNOWN -> app.prefs.defaultMode
-                }
-            }
             current = chapterId
             this.page = at
             pagedIndex = at

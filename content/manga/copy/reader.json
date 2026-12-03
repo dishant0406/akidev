@@ -13,7 +13,7 @@
   "modeStrip": "Strip",
   "modePaged": "Paged",
   "modeRightToLeft": "Right to left",
-  "modeLongStrip": "Long strip",
+  "modeLongStrip": "Strip",
   "modePagedLeftToRight": "Pages, left to right",
   "modePagedRightToLeft": "Pages, right to left",
   "missingChapter": "Chapter {number:int} is missing from this source",

@@ -132,6 +132,20 @@ final class AppModel {
         }
     }
 
+    /// Adds the Akidev source list and installs all its sources in one go. If that fails, the usual add sheet opens so the person sees why.
+    func installAkidevSources(link: String) async {
+        do {
+            let view = try await engine.addRepo(link: link)
+            for source in view.sources where !source.nsfw && (source.state == .notInstalled || source.state == .updateAvailable) {
+                _ = try await engine.installFromRepo(base: view.info.base, source: source.id)
+            }
+            refresh()
+        } catch {
+            refresh()
+            propose(link: link)
+        }
+    }
+
     /// Why a source is not working right now, by source id; cleared when it answers again.
     var sourceProblems: [String: String] = [:]
     /// Series the last refresh could not check, with why.

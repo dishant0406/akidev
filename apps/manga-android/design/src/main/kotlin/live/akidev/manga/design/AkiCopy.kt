@@ -384,7 +384,7 @@ object Copy {
         const val modeStrip = "Strip"
         const val modePaged = "Paged"
         const val modeRightToLeft = "Right to left"
-        const val modeLongStrip = "Long strip"
+        const val modeLongStrip = "Strip"
         const val modePagedLeftToRight = "Pages, left to right"
         const val modePagedRightToLeft = "Pages, right to left"
         fun missingChapter(number: Int): String = "Chapter ${number} is missing from this source"
