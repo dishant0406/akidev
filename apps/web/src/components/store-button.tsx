@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { APP_STORE_URL, PLAY_STORE_URL, SOURCES_URL } from "@/constants/site";
 import { track } from "@/lib/analytics";
@@ -73,15 +74,33 @@ export function StoreButton({ store, from }: { store: keyof typeof STORES; from:
   );
 }
 
-/** One tap on a phone with Akidev: opens the add page with Akidev's own list of sources filled in. */
+/** For a phone that has Akidev already: opens the add page with Akidev's own list of sources filled in. It is a quiet link so the store buttons stay the one main step. */
 export function SourcesButton() {
   return (
-    <a href={`/add?url=${encodeURIComponent(SOURCES_URL)}`} onClick={() => track("add_sources_clicked")} className={`${BUTTON} w-full`}>
-      <Plus aria-hidden className="size-7 shrink-0" strokeWidth={2.25} />
-      <span className="flex flex-col text-left leading-none">
-        <span className="text-[11px] font-medium opacity-75">One-tap install</span>
-        <span className="mt-1 text-[17px] font-semibold tracking-[-0.01em] sm:text-[19px]">Add Akidev sources</span>
-      </span>
+    <a
+      href={`/add?url=${encodeURIComponent(SOURCES_URL)}`}
+      onClick={() => track("add_sources_clicked")}
+      className="mx-auto inline-flex min-h-11 items-center gap-1.5 text-[15px] text-dim underline decoration-ink/30 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
+    >
+      <Plus aria-hidden className="size-4 shrink-0" strokeWidth={2.25} />
+      Already installed? Add Akidev sources
     </a>
+  );
+}
+
+/** Instagram and Facebook open links in their own small browser, where store links can fail. Says so, and how to leave. */
+export function InAppBrowserNotice() {
+  const [app, setApp] = useState<string | null>(null);
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    const found = /Instagram/i.test(ua) ? "Instagram" : /FBAN|FBAV|FB_IAB/i.test(ua) ? "Facebook" : null;
+    setApp(found);
+    if (found) track("in_app_browser_seen", { app: found });
+  }, []);
+  if (!app) return null;
+  return (
+    <p role="note" className="mx-auto mt-3 max-w-[22rem] rounded-md bg-surface px-3 py-2 text-center text-[13px] leading-5 text-dim">
+      You are in the {app} browser. If the store does not open, tap the ⋯ menu, then Open in browser.
+    </p>
   );
 }

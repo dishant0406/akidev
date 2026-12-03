@@ -4,6 +4,8 @@ import { analyticsReady } from "@/lib/analytics";
 // time. Without one, PostHog never starts.
 const token = process.env.NEXT_PUBLIC_POSTHOG_TOKEN;
 
+let lastCountedPath = "";
+
 // PostHog is loaded once the page has finished loading and the browser is idle, so the script is not part of what the first
 // screen waits for. The first page view is counted when it starts, as it was.
 async function start(token: string) {
@@ -21,6 +23,15 @@ async function start(token: string) {
     persistence: "localStorage",
     // Pages are counted as the router moves between them.
     capture_pageview: "history_change",
+    // The router also rewrites the address without leaving the page, which counted the same page
+    // again (one session showed "/" seven times in a row). A page view is dropped when its path is
+    // the one already counted.
+    before_send: (event) => {
+      if (event?.event !== "$pageview") return event;
+      if (location.pathname === lastCountedPath) return null;
+      lastCountedPath = location.pathname;
+      return event;
+    },
     // Uncaught errors and unhandled rejections go to error tracking.
     capture_exceptions: true,
     // Only the events named in src/lib/analytics.ts callers; no click scraping, no recordings.

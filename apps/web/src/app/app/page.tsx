@@ -4,7 +4,7 @@ import type { Metadata, Viewport } from "next";
 
 import { FeatureStory } from "@/components/feature-story";
 import { ScreenGallery, type Slide } from "@/components/screen-gallery";
-import { SourcesButton, StoreButton } from "@/components/store-button";
+import { InAppBrowserNotice, SourcesButton, StoreButton } from "@/components/store-button";
 import { APP_HOST, APP_STORE_ID, APP_STORE_URL, PLAY_STORE_URL, REPO_URL, SITE_DOMAIN } from "@/constants/site";
 
 // The words people search for are: manga reader, comic reader, EPUB reader, read aloud, and no ads / no account.
@@ -197,6 +197,7 @@ export default function AppPage() {
               </div>
               <SourcesButton />
             </div>
+            <InAppBrowserNotice />
             <p className="mt-3 animate-rise text-[13px] leading-5 text-faint" style={{ animationDelay: "320ms" }}>
               Free. iPhone needs iOS 26 or later. Android needs Android 10 or later.
             </p>

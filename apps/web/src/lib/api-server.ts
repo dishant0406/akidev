@@ -28,7 +28,8 @@ let kept: { at: number; screens: Screens } | null = null;
  */
 export async function getScreens(): Promise<Screens | null> {
   if (kept && Date.now() - kept.at < 5 * 60 * 1000) return kept.screens;
-  const screens = await serverGet<Screens>("/v1/screens", 0);
+  // One more try, because a restart of the API after a deploy fails the first ask and not the second.
+  const screens = (await serverGet<Screens>("/v1/screens", 0)) ?? (await serverGet<Screens>("/v1/screens", 0));
   if (screens) kept = { at: Date.now(), screens };
   return screens ?? kept?.screens ?? null;
 }

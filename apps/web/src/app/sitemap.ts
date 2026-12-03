@@ -3,8 +3,11 @@ import { headers } from "next/headers";
 
 import { APP_HOST, SITE_DOMAIN, isAppHost } from "@/constants/site";
 
-/** The landing page's host has one page. On the site this lists only the home page. */
+/** The landing page's host has one page. The site lists its home page and its three catalogue pages. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const host = isAppHost((await headers()).get("host")) ? APP_HOST : SITE_DOMAIN;
-  return [{ url: `https://${host}/`, changeFrequency: "monthly", priority: 1 }];
+  if (isAppHost((await headers()).get("host"))) return [{ url: `https://${APP_HOST}/`, changeFrequency: "monthly", priority: 1 }];
+  return [
+    { url: `https://${SITE_DOMAIN}/`, changeFrequency: "daily", priority: 1 },
+    ...["films", "series", "anime"].map((kind) => ({ url: `https://${SITE_DOMAIN}/${kind}`, changeFrequency: "daily" as const, priority: 0.8 })),
+  ];
 }
