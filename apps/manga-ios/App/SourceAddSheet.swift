@@ -26,7 +26,6 @@ struct SourceAddSheet: View {
                     AkiText(Copy.Sources.addSource, .title).accessibilityAddTraits(.isHeader)
                 }
                 AkiText(Copy.Sources.pasteSourceHint, .caption, tone: .muted)
-                AkiPasteButton { pasted in text = pasted }
 
                 AkiTextArea(text: $text, label: Copy.Sources.sourceText)
                     .onChange(of: text) { if json != checkedJson { preview = nil; error = nil } }

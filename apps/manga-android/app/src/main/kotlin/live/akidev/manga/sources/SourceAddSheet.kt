@@ -90,7 +90,6 @@ fun SourceAddSheet(address: String?, onDismiss: () -> Unit) {
                 AkiText(Copy.Sources.addSource, AkiTextStyle.Title, Modifier.semantics { heading() })
             }
             AkiText(Copy.Sources.pasteSourceHint, AkiTextStyle.Caption, tone = AkiTone.Muted)
-            AkiPasteButton { pasted -> text = pasted; step = PasteStep.Idle }
             AkiTextArea(text, { text = it; step = PasteStep.Idle }, label = Copy.Sources.sourceText)
 
             val state = step

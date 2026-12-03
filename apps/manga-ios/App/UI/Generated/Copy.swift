@@ -715,11 +715,12 @@ enum Copy {
         static let collapsed = "Collapsed"
         static let refreshing = "Refreshing"
         static let refreshed = "Refreshed"
-        static let pasteAddress = "Paste a link"
     }
     enum Welcome {
         static let title = "Welcome to Akidev"
-        static let body = "Akidev has no manga or books of its own. Add a source list to find series to read."
+        static let body = "Akidev has no manga or books of its own. Tap once to add Akidev's own list of sources, or add one you already use."
+        static let akidevSourcesButton = "Add Akidev sources"
+        static let akidevSourcesLink = "https://sources.akidev.live/read/v1/index.json"
         static let typeAddressButton = "Type a link"
         static let caption = "Only add source lists you trust."
         enum AddRepository {

@@ -717,11 +717,12 @@ object Copy {
         const val collapsed = "Collapsed"
         const val refreshing = "Refreshing"
         const val refreshed = "Refreshed"
-        const val pasteAddress = "Paste a link"
     }
     object Welcome {
         const val title = "Welcome to Akidev"
-        const val body = "Akidev has no manga or books of its own. Add a source list to find series to read."
+        const val body = "Akidev has no manga or books of its own. Tap once to add Akidev's own list of sources, or add one you already use."
+        const val akidevSourcesButton = "Add Akidev sources"
+        const val akidevSourcesLink = "https://sources.akidev.live/read/v1/index.json"
         const val typeAddressButton = "Type a link"
         const val caption = "Only add source lists you trust."
         object AddRepository {

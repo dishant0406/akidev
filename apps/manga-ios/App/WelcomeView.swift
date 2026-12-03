@@ -16,7 +16,7 @@ struct WelcomeView: View {
                 AkiText(Copy.Welcome.body, .body, tone: .muted, align: .center)
             }
             VStack(spacing: 12) {
-                AkiPasteButton { model.propose(link: $0) }
+                AkiButton(Copy.Welcome.akidevSourcesButton, icon: "add", variant: .primary, fullWidth: true) { model.propose(link: Copy.Welcome.akidevSourcesLink) }
                 AkiButton(Copy.Welcome.typeAddressButton, icon: "keyboard", fullWidth: true) { typing = true }
             }
             .padding(.top, 8)

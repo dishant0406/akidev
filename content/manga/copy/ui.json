@@ -13,6 +13,5 @@
   "pillChoice": "{title}, {choice}",
   "collapsed": "Collapsed",
   "refreshing": "Refreshing",
-  "refreshed": "Refreshed",
-  "pasteAddress": "Paste a link"
+  "refreshed": "Refreshed"
 }

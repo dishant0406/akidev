@@ -34,7 +34,7 @@ fun WelcomeScreen() {
             AkiText(Copy.Welcome.body, AkiTextStyle.Body, tone = AkiTone.Muted, align = TextAlign.Center)
         }
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AkiPasteButton { model.propose(it) }
+            AkiButton(Copy.Welcome.akidevSourcesButton, Modifier.fillMaxWidth(), icon = "add", variant = AkiButtonVariant.Primary, fullWidth = true) { model.propose(Copy.Welcome.akidevSourcesLink) }
             AkiButton(Copy.Welcome.typeAddressButton, Modifier.fillMaxWidth(), icon = "keyboard", fullWidth = true) { typing = true }
         }
         AkiText(Copy.Welcome.caption, AkiTextStyle.Caption, tone = AkiTone.Muted, align = TextAlign.Center)

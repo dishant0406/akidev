@@ -1,6 +1,8 @@
 {
   "title": "Welcome to Akidev",
-  "body": "Akidev has no manga or books of its own. Add a source list to find series to read.",
+  "body": "Akidev has no manga or books of its own. Tap once to add Akidev's own list of sources, or add one you already use.",
+  "akidevSourcesButton": "Add Akidev sources",
+  "akidevSourcesLink": "https://sources.akidev.live/read/v1/index.json",
   "typeAddressButton": "Type a link",
   "caption": "Only add source lists you trust.",
   "addRepository": {
