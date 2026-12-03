@@ -428,7 +428,7 @@ jobs:
           for route in "/" "/anime" "/series" "/films" "/search?q=naruto" "/search?q=dangal" \
             "/title/anime-16498" "/title/movie-tt0111161" "/title/series-169" \
             "/watch/anime-130003/anime-130003-ep1"; do
-            code=$(curl -sL -A akidev-deploy-check -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 5 --retry-all-errors "$HUB_URL$route")
+            code=$(curl -sL -A akidev-deploy-check -e "$HUB_URL/" -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 5 --retry-all-errors "$HUB_URL$route")
             if [ "$code" != "200" ]; then
               echo "expected 200 from $HUB_URL$route, got $code" >&2
               exit 1
