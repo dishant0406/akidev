@@ -301,6 +301,11 @@ struct SeriesRef: Hashable {
     let id: String
     let title: String
     let cover: String?
+    /// The card this was opened from, so the screen can zoom out of it. It is not part of which series this is.
+    var origin = ""
+
+    static func == (a: SeriesRef, b: SeriesRef) -> Bool { a.source == b.source && a.id == b.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(source); hasher.combine(id) }
 }
 
 extension UpdateEntry {

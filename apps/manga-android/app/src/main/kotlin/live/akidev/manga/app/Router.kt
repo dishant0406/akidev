@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
+import live.akidev.manga.design.AkiZoom
 
 /** A screen pushed over the tabs. */
 sealed interface Route {
@@ -12,7 +14,7 @@ sealed interface Route {
 }
 
 /** A route on the stack. It stays on it, going out of sight, until the animation that takes it away has finished. */
-class Pushed(val route: Route) {
+class Pushed(val route: Route, val origin: Rect? = null) {
     var leaving by mutableStateOf(false)
 }
 
@@ -24,7 +26,8 @@ class Router {
     val top get() = stack.lastOrNull { !it.leaving }?.route
 
     fun push(route: Route) {
-        stack.add(Pushed(route))
+        // A series opened from a card zooms out of it.
+        stack.add(Pushed(route, if (route is SeriesRoute) AkiZoom.take() else null))
     }
 
     fun back() {

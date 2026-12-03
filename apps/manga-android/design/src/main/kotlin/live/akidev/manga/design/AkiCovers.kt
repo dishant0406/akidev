@@ -24,7 +24,7 @@ import androidx.compose.ui.semantics.semantics
 fun AkiCoverCard(title: String, cover: String?, modifier: Modifier = Modifier, subtitle: String? = null, badge: Int? = null) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box {
-            AkiImage(cover, Modifier.fillMaxWidth().clip(RoundedCornerShape(Aki.cardRadius)), placeholder = 1.4f, fill = true)
+            AkiImage(cover, Modifier.akiZoomSource().fillMaxWidth().clip(RoundedCornerShape(Aki.cardRadius)), placeholder = 1.4f, fill = true)
             if (badge != null && badge > 0) AkiCount(badge, Modifier.align(Alignment.TopEnd).padding(8.dp))
         }
         AkiText(title, AkiTextStyle.Heading, lines = 2)
@@ -46,7 +46,7 @@ fun AkiListCard(
     // One thing to a screen reader: the small line, the title, the badges. A button in `trailing` stays a button of its own.
     AkiCard(modifier.semantics(mergeDescendants = true) {}, padding = 10.dp, dimmed = dimmed) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            AkiImage(thumbnail, Modifier.width(66.dp).clip(RoundedCornerShape(Aki.thumbRadius)), placeholder = 1.25f, fill = true)
+            AkiImage(thumbnail, Modifier.akiZoomSource().width(66.dp).clip(RoundedCornerShape(Aki.thumbRadius)), placeholder = 1.25f, fill = true)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 AkiText(label, AkiTextStyle.Caption, tone = AkiTone.Muted, lines = 1)
                 AkiText(title, AkiTextStyle.Heading, lines = 2)

@@ -65,6 +65,7 @@ final class BrowseModel {
 /// Discover: the sources you installed, what is popular or new in one, and search.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
+    @Namespace private var zoom
     @State private var browse = BrowseModel()
     @State private var source = UserDefaults.standard.string(forKey: "source") ?? ""
     @State private var feed = FeedModel()
@@ -123,7 +124,7 @@ struct HomeView: View {
             .underTabBar()
             .background(AkiBackdrop())
             .akiNoNavigationBar()
-            .akiDestination(for: SeriesRef.self) { SeriesView(ref: $0) }
+            .akiDestination(for: SeriesRef.self) { SeriesView(ref: $0).akiZoom(from: $0.origin, in: zoom) }
             .onAppear { covered = false }
             .onDisappear { covered = true }
             // Only the Home tab's own screen reports: the Manga hub shows this view too.
@@ -181,7 +182,7 @@ struct HomeView: View {
         if !continueReading.isEmpty {
             AkiShelf(title: Copy.Home.continueReading) {
                 ForEach(continueReading, id: \.key) { entry in
-                    AkiLink(value: SeriesRef(source: entry.source, id: entry.series, title: entry.title, cover: entry.cover)) {
+                    AkiSeriesLink(source: entry.source, id: entry.series, title: entry.title, cover: entry.cover, place: "continue", in: zoom) {
                         AkiPoster(title: entry.title, cover: entry.cover, caption: chapterName(number: entry.chapterNumber, title: entry.chapterTitle))
                     }
                     .akiContextMenu(continueMenu(for: entry))
@@ -215,7 +216,7 @@ struct HomeView: View {
             AkiEmptyState(title: Copy.Home.nothingToShow, message: Copy.Home.noSourceReturnedSeries).frame(minHeight: 320)
         } else {
             if let lead = feed.shelves.first(where: { $0.id.hasSuffix("popular") })?.items.first, let from = feed.shelves.first(where: { $0.id.hasSuffix("popular") }) {
-                AkiLink(value: SeriesRef(source: from.source, id: lead.id, title: lead.title, cover: lead.cover)) {
+                AkiSeriesLink(source: from.source, id: lead.id, title: lead.title, cover: lead.cover, place: "billboard", in: zoom) {
                     AkiBillboard(title: lead.title, cover: lead.cover, tag: model.name(of: from.source))
                 }
             }
@@ -223,7 +224,7 @@ struct HomeView: View {
             ForEach(feed.shelves) { shelf in
                 AkiShelf(title: shelf.title, subtitle: shelf.subtitle) {
                     ForEach(shelf.items, id: \.id) { card in
-                        AkiLink(value: SeriesRef(source: shelf.source, id: card.id, title: card.title, cover: card.cover)) {
+                        AkiSeriesLink(source: shelf.source, id: card.id, title: card.title, cover: card.cover, place: "shelf-\(shelf.id)", in: zoom) {
                             AkiPoster(title: card.title, cover: card.cover, caption: chaptersLabel(card.chapters))
                         }
                     }
@@ -252,14 +253,14 @@ struct HomeView: View {
     /// One source: its leading title, what you were reading, its top ten, what is new, then everything else.
     @ViewBuilder private var sourceFeed: some View {
         if let first = browse.items.first {
-            AkiLink(value: SeriesRef(source: source, id: first.id, title: first.title, cover: first.cover)) {
+            AkiSeriesLink(source: source, id: first.id, title: first.title, cover: first.cover, place: "billboard", in: zoom) {
                 AkiBillboard(title: first.title, cover: first.cover, tag: Copy.Home.popularOn(info?.name ?? Copy.Home.thisSource))
             }
         }
         continueShelf
         AkiShelf(title: Copy.Home.top10, subtitle: info?.name) {
             ForEach(Array(browse.items.prefix(10).enumerated()), id: \.element.id) { index, card in
-                AkiLink(value: SeriesRef(source: source, id: card.id, title: card.title, cover: card.cover)) {
+                AkiSeriesLink(source: source, id: card.id, title: card.title, cover: card.cover, place: "top10", in: zoom) {
                     AkiPoster(title: card.title, cover: card.cover, caption: chaptersLabel(card.chapters), rank: index + 1, width: 116)
                 }
             }
@@ -267,7 +268,7 @@ struct HomeView: View {
         if !feed.latest.isEmpty {
             AkiShelf(title: Copy.Home.newReleases) {
                 ForEach(feed.latest, id: \.id) { card in
-                    AkiLink(value: SeriesRef(source: source, id: card.id, title: card.title, cover: card.cover)) {
+                    AkiSeriesLink(source: source, id: card.id, title: card.title, cover: card.cover, place: "new", in: zoom) {
                         AkiPoster(title: card.title, cover: card.cover, caption: chaptersLabel(card.chapters))
                     }
                 }
@@ -285,7 +286,7 @@ struct HomeView: View {
     private func grid(_ cards: [Card]) -> some View {
         LazyVGrid(columns: columns, spacing: 22) {
             ForEach(cards, id: \.id) { card in
-                AkiLink(value: SeriesRef(source: source, id: card.id, title: card.title, cover: card.cover)) {
+                AkiSeriesLink(source: source, id: card.id, title: card.title, cover: card.cover, place: "grid", in: zoom) {
                     AkiCoverCard(title: card.title, cover: card.cover, subtitle: chaptersLabel(card.chapters) ?? info?.name)
                 }
             }

@@ -494,3 +494,21 @@ Edge cases:
 - **Named source is missing, installed, needs a newer app, or is adult on iPhone**: the sheet is the plain "Add repository".
 - **The app is still on the first-run screen**: the sheet waits under it and shows when it is done.
 - **Install fails after the repository was added**: the sheet shows the error. The repository stays, and the source can be installed from its page.
+
+## How to measure speed on the apps (2026-12-04)
+
+Basically: put a time mark in the app, run a cold start many times, and compare the middle value. Never trust one run, because the same build can differ by 30 percent between runs.
+
+Android (release build with the baseline profile, emulator or phone):
+1. Build and install: `./gradlew :app:assembleRelease`, then `adb install -r app/build/outputs/apk/release/app-release.apk`.
+2. Compile the way Play does: `adb shell cmd package compile -m speed-profile -f live.akidev.manga`.
+3. Cold start: `adb shell am force-stop live.akidev.manga`, then `adb shell am start -W -n live.akidev.manga/.MainActivity`. Do it 9 times and take the middle `TotalTime`.
+4. Scroll: `adb shell dumpsys gfxinfo live.akidev.manga reset`, swipe with `adb shell input swipe`, then read `dumpsys gfxinfo`. On an emulator this only shows the GPU. To see the app's own cost, record a Perfetto trace and read the `Choreographer#doFrame` slices. If most of the time is `postAndWait`, the app is waiting for the GPU.
+
+iOS (Release build, simulator):
+1. Build the `AkiMangaApp` scheme with `-configuration Release` (the `AkiManga` scheme only builds a library).
+2. Put `NSLog` marks with the time since process start in the code you care about. Remove them afterwards.
+3. Launch with `xcrun simctl launch`, read the marks with `xcrun simctl spawn booted log stream`, and repeat at least five times. Drop the first run.
+4. For a profile: `xcrun xctrace record --template 'Time Profiler' --device <udid> --launch live.akidev.manga --time-limit 4s`, then `xcrun xctrace export` the `time-profile` table.
+
+Edge cases: the simulator's start time includes dyld work that a phone does not do. The emulator's GPU is software, so frame numbers say little about a real phone. A listing kept in the last 10 minutes skips the network, so test a stale one too.

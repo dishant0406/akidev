@@ -6,6 +6,7 @@ enum UpdatesTab: Hashable { case unread, recent }
 /// New chapters across your library, as a list of cards.
 struct UpdatesView: View {
     @Environment(AppModel.self) private var model
+    @Namespace private var zoom
     @State private var tab = UpdatesTab.unread
     @Environment(\.mangaPart) private var part
 
@@ -32,7 +33,7 @@ struct UpdatesView: View {
                     } else {
                         LazyVStack(spacing: 12) {
                             ForEach(list, id: \.key) { row in
-                                AkiLink(value: SeriesRef(source: row.source, id: row.id, title: row.title, cover: row.cover)) {
+                                AkiSeriesLink(source: row.source, id: row.id, title: row.title, cover: row.cover, place: "updates", in: zoom) {
                                     AkiListCard(thumbnail: row.cover,
                                                 label: row.unread == 0 ? Copy.Home.upToDate : Copy.Home.newChapterCount(Int(row.unread)),
                                                 title: row.title,
@@ -49,7 +50,7 @@ struct UpdatesView: View {
             .underTabBar()
             .background(AkiBackdrop())
             .akiNoNavigationBar()
-            .akiDestination(for: SeriesRef.self) { SeriesView(ref: $0) }
+            .akiDestination(for: SeriesRef.self) { SeriesView(ref: $0).akiZoom(from: $0.origin, in: zoom) }
         }
         .onChange(of: part?.wrappedValue, initial: true) { _, now in if now == .recent { tab = .recent } else if now == .unread { tab = .unread } }
         .onAppear { model.refresh() }

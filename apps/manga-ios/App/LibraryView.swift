@@ -10,6 +10,7 @@ extension LibraryEntry {
 /// What you saved, and what you read last.
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
+    @Namespace private var zoom
     @State private var tab = LibraryTab.saved
     @Environment(\.mangaPart) private var part
     @State private var history: [HistoryEntry] = []
@@ -61,7 +62,7 @@ struct LibraryView: View {
             .overlay(alignment: .bottom) { if tab == .saved && selecting && !pickedShown.isEmpty { selectionBar } }
             .background(AkiBackdrop())
             .akiNoNavigationBar()
-            .akiDestination(for: SeriesRef.self) { SeriesView(ref: $0) }
+            .akiDestination(for: SeriesRef.self) { SeriesView(ref: $0).akiZoom(from: $0.origin, in: zoom) }
         }
         // Inside the Manga tab the two lists are chosen in its row of choices.
         .onChange(of: part?.wrappedValue, initial: true) { _, now in if now == .history { tab = .history } else if now == .saved { tab = .saved } }
@@ -151,7 +152,7 @@ struct LibraryView: View {
                         }
                         .accessibilityAddTraits(picked.contains(item.key) ? .isSelected : [])
                     } else {
-                        AkiLink(value: SeriesRef(source: item.source, id: item.id, title: item.title, cover: item.cover)) {
+                        AkiSeriesLink(source: item.source, id: item.id, title: item.title, cover: item.cover, place: "saved", in: zoom) {
                             AkiCoverCard(title: item.title, cover: item.cover, subtitle: item.unread > 0 ? Copy.Library.unreadCount(Int(item.unread)) : Copy.Home.upToDate, badge: Int(item.unread))
                         }
                         .akiContextMenu(menu(for: item))
@@ -231,7 +232,7 @@ struct LibraryView: View {
         } else {
             LazyVStack(spacing: 12) {
                 ForEach(Array(history.enumerated()), id: \.offset) { _, item in
-                    AkiLink(value: SeriesRef(source: item.source, id: item.series, title: item.title, cover: item.cover)) {
+                    AkiSeriesLink(source: item.source, id: item.series, title: item.title, cover: item.cover, place: "history", in: zoom) {
                         AkiListCard(thumbnail: item.cover, label: item.finished ? Copy.Library.finished : Copy.Library.reading, title: item.title,
                                     badges: [chapterName(number: item.chapterNumber, title: item.chapterTitle), shortDate(item.atMs)].compactMap { $0 })
                     }

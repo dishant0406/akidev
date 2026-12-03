@@ -50,7 +50,7 @@ fun AkiPoster(title: String, cover: String?, modifier: Modifier = Modifier, capt
             }
         }
         Column(Modifier.width(width), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            AkiImage(cover, Modifier.fillMaxWidth().clip(RoundedCornerShape(Aki.thumbRadius)), placeholder = 1.5f, fill = true)
+            AkiImage(cover, Modifier.akiZoomSource().fillMaxWidth().clip(RoundedCornerShape(Aki.thumbRadius)), placeholder = 1.5f, fill = true)
             AkiText(title, AkiTextStyle.CaptionStrong, lines = 2, reserves = true)
             if (caption != null) AkiText(caption, AkiTextStyle.Caption, tone = AkiTone.Muted, lines = 1)
         }
@@ -60,7 +60,7 @@ fun AkiPoster(title: String, cover: String?, modifier: Modifier = Modifier, capt
 /** The one title the feed leads with: a tall picture, a glass tag, the title and what tapping does. */
 @Composable
 fun AkiBillboard(title: String, cover: String?, tag: String, modifier: Modifier = Modifier, action: String = Copy.Ui.readNow) {
-    Box(modifier.fillMaxWidth().height(440.dp).clip(RoundedCornerShape(Aki.cardRadius))) {
+    Box(modifier.akiZoomSource().fillMaxWidth().height(440.dp).clip(RoundedCornerShape(Aki.cardRadius))) {
         // The picture is a glass source of its own (between the backdrop and the page), so the badge on it shows the picture, not the page behind.
         Box(Modifier.fillMaxWidth().height(440.dp).akiGlassSource(layer = -0.5f)) {
             AkiImage(cover, Modifier.fillMaxWidth().height(440.dp), placeholder = 1.3f, free = true)

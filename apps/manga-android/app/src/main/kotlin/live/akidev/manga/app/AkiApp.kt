@@ -18,7 +18,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.util.lerp
+import live.akidev.manga.design.Aki
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -138,9 +147,34 @@ private fun PushedScreen(pushed: Pushed, router: Router, isTop: Boolean) {
             router.remove(pushed)
         }
     }
+    // A series opened from a card grows out of it: the whole page is scaled down into the card's place and clipped to it, then both ease to full screen.
+    val origin = pushed.origin.takeIf { !still }
+    val cornerRadius = with(LocalDensity.current) { Aki.thumbRadius.toPx() }
     Box(
         Modifier.fillMaxSize()
-            .graphicsLayer { translationX = if (still) 0f else slide.value * size.width * 0.35f; alpha = 1f - slide.value }
+            .then(
+                if (origin == null) Modifier else Modifier.drawWithContent {
+                    val p = 1f - slide.value
+                    val area = Rect(lerp(origin.left, 0f, p), lerp(origin.top, 0f, p), lerp(origin.right, size.width, p), lerp(origin.bottom, size.height, p))
+                    val corner = CornerRadius(lerp(cornerRadius, 0f, p))
+                    clipPath(Path().apply { addRoundRect(RoundRect(area, corner)) }) { this@drawWithContent.drawContent() }
+                },
+            )
+            .graphicsLayer {
+                if (origin != null) {
+                    val p = 1f - slide.value
+                    val scale = lerp(origin.width / size.width, 1f, p)
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = lerp(origin.left, 0f, p)
+                    translationY = lerp(origin.top, 0f, p)
+                    alpha = (p * 4f).coerceIn(0f, 1f)
+                } else {
+                    translationX = if (still) 0f else slide.value * size.width * 0.35f
+                    alpha = 1f - slide.value
+                }
+            }
             // A screen under the top one is not drawn at all: it only keeps its state.
             .then(if (isTop || pushed.leaving) Modifier else Modifier.drawWithContent {}),
     ) {

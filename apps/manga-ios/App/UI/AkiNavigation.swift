@@ -10,6 +10,27 @@ struct AkiLink<Value: Hashable, Label: View>: View {
     }
 }
 
+/// A tap that opens a series, zooming out of the card that was tapped. `place` tells apart the same series shown twice on one screen.
+struct AkiSeriesLink<Label: View>: View {
+    let source: String
+    let id: String
+    let title: String
+    let cover: String?
+    let place: String
+    let space: Namespace.ID
+    @ViewBuilder var label: () -> Label
+
+    init(source: String, id: String, title: String, cover: String?, place: String, in space: Namespace.ID, @ViewBuilder label: @escaping () -> Label) {
+        (self.source, self.id, self.title, self.cover, self.place, self.space, self.label) = (source, id, title, cover, place, space, label)
+    }
+
+    var body: some View {
+        let tag = "\(place)-\(id)"
+        AkiLink(value: SeriesRef(source: source, id: id, title: title, cover: cover, origin: tag), label: label)
+            .matchedTransitionSource(id: tag, in: space)
+    }
+}
+
 /// A tap that does something: wraps any content (a card, a cover) as a button without the default look.
 struct AkiTap<Label: View>: View {
     let action: () -> Void
@@ -24,6 +45,11 @@ extension View {
     /// The screen a pushed value opens.
     func akiDestination<Value: Hashable, Destination: View>(for type: Value.Type, @ViewBuilder _ destination: @escaping (Value) -> Destination) -> some View {
         navigationDestination(for: type, destination: destination)
+    }
+
+    /// The zoom into a series from the card it was opened from; a series opened from anywhere else slides in as usual.
+    @ViewBuilder func akiZoom(from origin: String, in space: Namespace.ID) -> some View {
+        if origin.isEmpty { self } else { navigationTransition(.zoom(sourceID: origin, in: space)) }
     }
 
     /// The tab bar floats above content: scrolling content leaves room for it.
