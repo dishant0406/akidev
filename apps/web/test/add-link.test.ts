@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { addressOf, appLink, readList } from "../src/lib/add-link.ts";
+import { addressOf, androidLink, appLink, readList } from "../src/lib/add-link.ts";
 
 test("only an https address with no login can be added", () => {
   assert.equal(addressOf(" https://example.org/index.json "), "https://example.org/index.json");
@@ -26,4 +26,11 @@ test("a list's index gives the name, whether it is protected, and its sources", 
   });
   assert.equal(readList({ schema: 1, name: "Open", sources: [] })?.protected, false);
   for (const bad of [null, "text", {}, { schema: 2, name: "x", sources: [] }, { schema: 1, name: "x" }]) assert.equal(readList(bad), null);
+});
+
+test("the Android link opens the app, and falls back to Google Play with an install tag", () => {
+  const link = androidLink("repository", "https://example.org/a.json");
+  assert.ok(link.startsWith("intent://add-repo?url=https%3A%2F%2Fexample.org%2Fa.json#Intent;scheme=akimanga;package=live.akidev.manga;"));
+  const fallback = decodeURIComponent(link.split("S.browser_fallback_url=")[1].replace(";end", ""));
+  assert.equal(fallback, "https://play.google.com/store/apps/details?id=live.akidev.manga&referrer=utm_source%3Dakidev_web%26utm_medium%3Dadd_link");
 });

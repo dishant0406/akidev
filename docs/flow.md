@@ -521,3 +521,14 @@ Edge cases: the simulator's start time includes dyld work that a phone does not 
 4. The ad page (`apps/web/src/app/app/page.tsx`) draws both store buttons. `usePhone()` in `store-button.tsx` reads the user agent after load. An Android phone hides the App Store button, and an iPhone hides the Google Play button. Anything else shows both.
 
 Edge cases: the deploy check in `.github/workflows/deploy.yml` sends its own user agent and a referrer, or the rules would challenge it. An iPad that asks for the desktop site looks like a Mac and sees both buttons. A visitor with scripts off sees both. Recovery: if a rule blocks something it should not, run `scripts/cloudflare-bots.sh` after editing it, or remove the rule in the dashboard under Security → Security rules.
+
+## Add link: app installed or not (2026-12-04)
+
+1. A phone opens `app.akidev.live/add?url=...` (files: `apps/web/src/app/add/page.tsx`, `components/add-link.tsx`).
+2. If the app is installed and the phone trusts the link, the app opens on its add sheet and the page never shows. This is not confirmed on real phones yet.
+3. Otherwise the page shows the phone picture with the add sheet. On iPhone Safari, Apple's banner shows too (`addMetadataFor`).
+4. The user taps "Open in Akidev" (`openApp` in `components/add-phone.tsx`):
+   - Android Chrome: the intent link from `androidLink` in `lib/add-link.ts`. Installed: app opens. Not installed: Google Play with the install tag.
+   - iPhone, Instagram, Facebook: `akimanga://` opens, and after two seconds without the page being hidden, the store opens (`add_app_missing`).
+   - Computer: nothing happens.
+5. Edge cases: a link with no valid `https` address shows "This link is not complete" and no banner argument. In an Instagram or Facebook browser, apps may refuse to open at all, so the user ends in the store.

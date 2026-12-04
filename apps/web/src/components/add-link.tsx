@@ -1,12 +1,20 @@
 import type { Metadata, Viewport } from "next";
 
 import { AddExperience } from "@/components/add-phone";
-import { SOURCES_URL } from "@/constants/site";
-import { type AddKind, type ListPreview, addressOf, appLink, readList } from "@/lib/add-link";
+import { APP_HOST, APP_STORE_ID, SOURCES_URL } from "@/constants/site";
+import { type AddKind, type ListPreview, addressOf, androidLink, appLink, readList } from "@/lib/add-link";
 
 /** The page behind a link that adds a source list or a source: the sheet of the app, in a phone. */
 export const viewport: Viewport = { themeColor: "#ffffff", colorScheme: "light" };
-export const addMetadata: Metadata = { title: "Add to Akidev", robots: { index: false, follow: false } };
+const addMetadata: Metadata = { title: "Add to Akidev", robots: { index: false, follow: false } };
+
+/** On an iPhone, Safari shows Apple's banner: "Open" if the app is installed (it gets this page's link, which the app reads), "Get" if not. */
+export function addMetadataFor(path: "/add" | "/add-source", params: { url?: string | string[]; source?: string | string[] }): Metadata {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) if (value !== undefined) query.set(key, Array.isArray(value) ? value[0] : value);
+  const argument = addressOf(params.url) ? `, app-argument=https://${APP_HOST}${path}?${query}` : "";
+  return { ...addMetadata, other: { "apple-itunes-app": `app-id=${APP_STORE_ID}${argument}` } };
+}
 
 /**
  * What Akidev's own list offers, so the sheet shows its real name and sources. Only that one address is read here: the address in a
@@ -34,6 +42,6 @@ export async function AddLink({ kind, params }: { kind: AddKind; params: { url?:
   const source = typeof params.source === "string" && params.source.trim() ? params.source.trim() : undefined; // goes to the app in the link
   const list = kind === "repository" && address === SOURCES_URL ? await ownList() : null;
   return (
-    <AddExperience kind={kind} host={new URL(address).host} openHref={appLink(kind, address, source)} address={address} list={list} />
+    <AddExperience kind={kind} host={new URL(address).host} openHref={appLink(kind, address, source)} androidHref={androidLink(kind, address, source)} address={address} list={list} />
   );
 }

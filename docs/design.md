@@ -1311,3 +1311,14 @@ Basically, we read PostHog, Cloudflare and both store consoles and fixed what th
 - **`playback_failed` now carries `media_error`**, the browser's own error code, so a failure can be read later.
 
 Not done: Meta changes (no access), the Play "trader status" declaration (it is the owner's legal declaration), and the iOS 26 floor (the owner's choice).
+
+## The add link tries the app, then the store (2026-12-04)
+
+Basically, a web page cannot ask a phone "is this app installed?". So the add link tries to open the app and falls back to the store when that fails.
+
+- **Android Chrome:** the "Open in Akidev" button uses an `intent://` link with `S.browser_fallback_url`. Chrome opens the app if it is there, and goes to Google Play if not. No timer. The Play link carries `referrer=utm_source=akidev_web&utm_medium=add_link`, so Play Console counts those installs.
+- **iPhone Safari:** the `/add` and `/add-source` pages set Apple's own banner (`apple-itunes-app`) with `app-argument` set to the page's link. "Open" lands on the add sheet, and "Get" goes to the store. Rejected: reading the clipboard after install, because iOS shows a paste prompt that looks hostile.
+- **Instagram, Facebook and iPhone Safari buttons:** the page opens `akimanga://`, then waits two seconds. If the page was never hidden, the app did not open, so it goes to the store of this phone (`add_app_missing` is tracked). On an iPhone with no app, Safari may flash its own error first.
+- **A computer** keeps the old behaviour: it has no app to open.
+
+Not done: a deferred deep link after install. Android could read the Play install referrer on first launch and open the add sheet by itself, but it needs the `installreferrer` library and an app release. iPhone has no clean way.

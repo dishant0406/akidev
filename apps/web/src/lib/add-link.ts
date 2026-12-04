@@ -1,5 +1,7 @@
 /** The links that add a repository or a source to the phone app. The engine reads the same links: crates/manga/src/link.rs. */
 
+import { ANDROID_PACKAGE, APP_STORE_URL, PLAY_STORE_URL } from "../constants/site.ts";
+
 export type AddKind = "repository" | "source";
 
 /** The address a link carries, if it is a web address the app could read: `https`, no login. */
@@ -20,6 +22,16 @@ export function appLink(kind: AddKind, address: string, source?: string): string
   if (kind === "repository" && source) query.set("source", source);
   return `akimanga://${kind === "repository" ? "add-repo" : "add-source"}?${query}`;
 }
+
+/** Android Chrome's own link: opens the installed app, or goes to Google Play when the app is missing. The install is tagged so Play Console counts it as coming from an add link. */
+export function androidLink(kind: AddKind, address: string, source?: string): string {
+  const app = appLink(kind, address, source).replace("akimanga://", "intent://");
+  const store = `${PLAY_STORE_URL}&referrer=${encodeURIComponent("utm_source=akidev_web&utm_medium=add_link")}`;
+  return `${app}#Intent;scheme=akimanga;package=${ANDROID_PACKAGE};S.browser_fallback_url=${encodeURIComponent(store)};end`;
+}
+
+/** The App Store page, tagged so App Store Connect counts the install as coming from an add link. */
+export const IOS_STORE_LINK = `${APP_STORE_URL}?pt=129624645&ct=add_link&mt=8`;
 
 /** What the add sheet shows of a source list: enough to look like the app's own sheet. */
 export type ListPreview = {

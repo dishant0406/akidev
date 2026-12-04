@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { APP_STORE_URL, PLAY_STORE_URL } from "@/constants/site";
 import { track } from "@/lib/analytics";
 import { COVERS } from "@/lib/covers";
-import type { AddKind, ListPreview } from "@/lib/add-link";
+import { type AddKind, IOS_STORE_LINK, type ListPreview } from "@/lib/add-link";
 
 /*
  * The page behind a link that adds a source list or a source, drawn as the app draws it: an iPhone with the app behind and the
@@ -33,12 +33,14 @@ type Props = {
   host: string;
   /** The app link: opens the installed app. */
   openHref: string;
+  /** The same link for Android Chrome: it falls back to Google Play by itself. */
+  androidHref: string;
   /** The address the link carries, for "Copy link". */
   address: string;
   list: ListPreview | null;
 };
 
-export function AddExperience({ kind, host, openHref, address, list }: Props) {
+export function AddExperience({ kind, host, openHref, androidHref, address, list }: Props) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -139,7 +141,10 @@ export function AddExperience({ kind, host, openHref, address, list }: Props) {
 
             <a
               href={openHref}
-              onClick={() => track("open_in_app_clicked", { kind })}
+              onClick={(event) => {
+                track("open_in_app_clicked", { kind });
+                openApp(event, openHref, androidHref);
+              }}
               className="flex items-center justify-center rounded-full font-semibold text-[#141414] transition-transform duration-100 ease-out active:scale-[0.97]"
               style={{ marginTop: pt(16), height: pt(56), background: YELLOW, fontSize: pt(17), boxShadow: `0 ${pt(4)} ${pt(14)} rgb(255 210 31 / 0.35)` }}
             >
@@ -180,6 +185,36 @@ export function AddExperience({ kind, host, openHref, address, list }: Props) {
       </div>
     </div>
   );
+}
+
+/**
+ * A page cannot ask the phone whether the app is installed, so it tries to open the app and uses the store if that fails.
+ * Android Chrome does this itself with the intent link. Anywhere else (iPhone, or the Instagram and Facebook browsers), the page
+ * waits two seconds: if it is still showing, the app did not open, so it goes to the store of this phone.
+ */
+function openApp(event: React.MouseEvent, openHref: string, androidHref: string) {
+  const ua = navigator.userAgent;
+  const android = /Android/i.test(ua);
+  const ios = /iPhone|iPad|iPod/i.test(ua);
+  if (!android && !ios) return; // a computer has no app to open
+  event.preventDefault();
+  const inAppBrowser = /Instagram|FBAN|FBAV|FB_IAB/i.test(ua);
+  if (android && !inAppBrowser) {
+    location.href = androidHref;
+    return;
+  }
+  let left = false;
+  const onHide = () => {
+    if (document.hidden) left = true;
+  };
+  document.addEventListener("visibilitychange", onHide);
+  location.href = openHref;
+  setTimeout(() => {
+    document.removeEventListener("visibilitychange", onHide);
+    if (left) return;
+    track("add_app_missing", { platform: android ? "android" : "ios" });
+    location.href = android ? PLAY_STORE_URL : IOS_STORE_LINK;
+  }, 2000);
 }
 
 /** The Discover screen behind the sheet, with made-up art: the app's own screen shows real series. */
