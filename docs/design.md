@@ -1299,3 +1299,15 @@ Basically, the root `CLAUDE.md` used to tell agents how the design should look. 
 We checked what the text was worth. Three fresh runs each, with all text, with only the design docs, and with a 3-line root file, on one task (a "Watch later" button). Every run passed the checks. The blind scores were median 92, 89 and 90 out of 100. No run opened `docs/`, `design/` or any README. Only one run read `CLAUDE.md`.
 
 So `CLAUDE.md` is now 3 lines and `AGENTS.md` points to it. The vendored `vendor/librqbit/webui/CLAUDE.md` is gone. `design/DESIGN_PLAN.md` stays as a document for people, because other docs link to it. One task and three runs is a weak test. A 3-point gap (A over B) is inside the spread, and no document in that gap was opened.
+
+## Bots, the ad page and the cache, after looking at the numbers (2026-12-04)
+
+Basically, we read PostHog, Cloudflare and both store consoles and fixed what the numbers pointed at.
+
+- **One crawler made the bounce rate look bad.** About 20,000 of 24,000 pageviews in November were one headless browser opening `/watch` pages once each. The site now challenges a `/watch` visit with no referrer and command-line scraping tools, and blocks four crawlers (meta-externalagent, SemrushBot, Reflectionbot, ElevenlabsCrawler) that made about half of the zone's requests in a day. `facebookexternalhit` stays allowed, because it makes the link preview for the ad's page. The rules are in `scripts/cloudflare-bots.sh`. Rejected: Bot Fight Mode, because on the free plan it cannot skip the API, and the apps call the API with their own user agent.
+- **A phone is shown only its own store button.** Android sees Google Play, an iPhone sees the App Store, and a computer sees both. The ad page's job is one step. The server draws both buttons and the browser hides the wrong one after load, so the first paint never differs between server and browser.
+- **The first screen is one line.** Taps came within about 20 seconds and most visitors never scrolled, so the "tap Add Akidev sources" sentence moved to the app's own first screen.
+- **Pages stay in the edge cache for two minutes, not 30 seconds.** Crawlers are blocked now, so most of the saving comes from them. We kept it short because a deploy changes the script names a page lists.
+- **`playback_failed` now carries `media_error`**, the browser's own error code, so a failure can be read later.
+
+Not done: Meta changes (no access), the Play "trader status" declaration (it is the owner's legal declaration), and the iOS 26 floor (the owner's choice).

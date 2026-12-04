@@ -10,7 +10,7 @@
 # What is kept, and why each is safe to keep:
 #
 #   pages           /, /anime, /series, /films and /title/*. The same for everyone (a viewer's
-#                   history is read in the browser), and the site says how long: half a minute,
+#                   history is read in the browser), and the site says how long: two minutes,
 #                   then refreshed in the background. Short, because a deploy changes the scripts a
 #                   page names. Not the router's own requests (`_rsc`): those are a different answer
 #                   at the same address, depending on the page the browser is on.

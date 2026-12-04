@@ -1,9 +1,9 @@
 /** @type {import('next').NextConfig} */
 // What the edge may keep of a page. The pages are the same for everyone (what is personal, the
 // viewer's history, is read in the browser), so Cloudflare serves them from near the visitor for
-// half a minute and refreshes them in the background for the minute after. A short life because a
+// two minutes and refreshes them in the background for the minute after. A short life because a
 // deploy changes the scripts a page names, and an old page must not outlive them for long.
-const pageCache = [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=30, stale-while-revalidate=60" }];
+const pageCache = [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=120, stale-while-revalidate=60" }];
 
 const nextConfig = {
   reactStrictMode: true,

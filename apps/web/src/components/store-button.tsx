@@ -49,9 +49,21 @@ function playReferrer() {
   return tag.toString();
 }
 
-/** A link to the app in one of its two stores. It tells the site's own counter which store was asked for, and from which part of the page. */
+/** Which phone this is, known after the page has loaded (until then, and on a computer, null). */
+function usePhone(): keyof typeof STORES | null {
+  const [phone, setPhone] = useState<keyof typeof STORES | null>(null);
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    setPhone(/Android/i.test(ua) ? "android" : /iPhone|iPad|iPod/i.test(ua) ? "ios" : null);
+  }, []);
+  return phone;
+}
+
+/** A link to the app in one of its two stores. A phone is shown only its own store. It tells the site's own counter which store was asked for, and from which part of the page. */
 export function StoreButton({ store, from }: { store: keyof typeof STORES; from: "top" | "bottom" }) {
   const { small, name, href } = STORES[store];
+  const phone = usePhone();
+  if (phone && phone !== store) return null;
   return (
     <a
       href={href}

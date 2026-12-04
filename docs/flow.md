@@ -512,3 +512,12 @@ iOS (Release build, simulator):
 4. For a profile: `xcrun xctrace record --template 'Time Profiler' --device <udid> --launch live.akidev.manga --time-limit 4s`, then `xcrun xctrace export` the `time-profile` table.
 
 Edge cases: the simulator's start time includes dyld work that a phone does not do. The emulator's GPU is software, so frame numbers say little about a real phone. A listing kept in the last 10 minutes skips the network, so test a stale one too.
+
+## Crawler rules and the phone-specific store button (2026-12-04)
+
+1. A request reaches Cloudflare. The custom rules in `scripts/cloudflare-bots.sh` run in this order of meaning: block the four crawlers by user agent, challenge scraping tools on the site's host, challenge a `/watch/` visit with no referrer. A real browser passes a challenge without a click. A verified good crawler (`cf.client.bot`) skips the two challenges but not the block.
+2. The API has one rate limit: 100 requests in 10 seconds per address, pictures left out.
+3. `robots.txt` (`apps/web/src/app/robots.ts`) says the same to polite crawlers, and also keeps `/watch/` and `/search` out of search on the site's host.
+4. The ad page (`apps/web/src/app/app/page.tsx`) draws both store buttons. `usePhone()` in `store-button.tsx` reads the user agent after load. An Android phone hides the App Store button, and an iPhone hides the Google Play button. Anything else shows both.
+
+Edge cases: the deploy check in `.github/workflows/deploy.yml` sends its own user agent and a referrer, or the rules would challenge it. An iPad that asks for the desktop site looks like a Mac and sees both buttons. A visitor with scripts off sees both. Recovery: if a rule blocks something it should not, run `scripts/cloudflare-bots.sh` after editing it, or remove the rule in the dashboard under Security → Security rules.

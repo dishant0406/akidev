@@ -17,6 +17,9 @@
 #   scraper tools   Command-line and library clients (curl, python-requests, and so on) asking for the
 #                   site's pages get the same challenge. The apps are not affected: they call
 #                   api.$ZONE and sources.$ZONE, and these rules are only for the site's own host.
+#   crawlers        Model-training and marketing crawlers (meta-externalagent, SemrushBot, Reflectionbot,
+#                   ElevenlabsCrawler) made about half of the zone's requests in a day. They are blocked.
+#                   facebookexternalhit stays allowed: it makes the link preview of an ad's page.
 #   rate limit      The API answers one address at most 100 requests in 10 seconds. A page makes
 #                   about ten, so a person never meets the limit. Pictures are left out.
 #
@@ -41,6 +44,12 @@ CUSTOM="$(cat <<JSON
     "action": "managed_challenge",
     "description": "Scraping tools asking for the site's pages",
     "expression": "(http.host eq \"$SITE\" and not cf.client.bot and (lower(http.user_agent) contains \"curl/\" or lower(http.user_agent) contains \"python-requests\" or lower(http.user_agent) contains \"python-urllib\" or lower(http.user_agent) contains \"go-http-client\" or lower(http.user_agent) contains \"scrapy\" or lower(http.user_agent) contains \"headlesschrome\" or lower(http.user_agent) contains \"wget/\" or lower(http.user_agent) contains \"aiohttp\" or lower(http.user_agent) contains \"node-fetch\" or lower(http.user_agent) contains \"axios/\"))",
+    "enabled": true
+  },
+  {
+    "action": "block",
+    "description": "Model-training and marketing crawlers",
+    "expression": "(lower(http.user_agent) contains \"meta-externalagent\" or lower(http.user_agent) contains \"semrushbot\" or lower(http.user_agent) contains \"reflectionbot\" or lower(http.user_agent) contains \"elevenlabscrawler\")",
     "enabled": true
   }
 ]

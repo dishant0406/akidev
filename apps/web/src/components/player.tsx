@@ -176,7 +176,7 @@ const started = useRef(false);
       const properties = session.finish(outcome);
 if (properties) {
         track("playback_ended", { ...properties, stream_type: isHls ? "hls" : "file" });
-        if (outcome === "failed") track("playback_failed", { stage: "player", stream_type: isHls ? "hls" : "file" });
+        if (outcome === "failed") track("playback_failed", { stage: "player", stream_type: isHls ? "hls" : "file", media_error: element.error?.code ?? null });
       }
     };
     endTelemetry.current = finish;

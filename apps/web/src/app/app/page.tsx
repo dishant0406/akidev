@@ -183,7 +183,7 @@ export default function AppPage() {
               className="mx-auto mt-4 max-w-[34rem] animate-rise text-pretty text-[16px] leading-[1.55] text-[color:var(--dim)] md:text-[18px]"
               style={{ animationDelay: "160ms" }}
             >
-              Akidev is a reader app for iPhone and Android. After you install it, tap Add Akidev sources to get started, or add the sources and books you already use.
+              A calm reader for manga, comics and books. Free, with no account and no ads.
             </p>
           </>
         }
@@ -191,7 +191,7 @@ export default function AppPage() {
           <>
             {/* The sources button is as wide as the two store buttons together. */}
             <div className="mx-auto mt-6 flex w-full max-w-[22rem] animate-rise flex-col gap-3 sm:w-fit sm:max-w-none" style={{ animationDelay: "240ms" }}>
-              <div className="grid grid-cols-2 gap-3 sm:flex">
+              <div className="flex gap-3 [&>a]:flex-1 sm:[&>a]:flex-none">
                 <StoreButton store="ios" from="top" />
                 <StoreButton store="android" from="top" />
               </div>
@@ -267,7 +267,7 @@ export default function AppPage() {
           />
           <h2 className="mt-8 font-sans text-[clamp(2.25rem,5vw,3.5rem)] font-semibold leading-[1.06] tracking-[-0.02em] text-ink">Get Akidev.</h2>
           <p className="mt-4 max-w-md text-pretty text-[17px] leading-[1.6] text-dim">Free on the App Store and Google Play.</p>
-          <div className="mt-8 grid w-full max-w-[22rem] grid-cols-2 gap-3 sm:flex sm:w-auto sm:max-w-none">
+          <div className="mt-8 flex w-full max-w-[22rem] gap-3 [&>a]:flex-1 sm:w-auto sm:max-w-none sm:[&>a]:flex-none">
             <StoreButton store="ios" from="bottom" />
             <StoreButton store="android" from="bottom" />
           </div>
