@@ -1331,3 +1331,13 @@ Basically, when Chrome sends a phone without the app to Google Play, the Play li
 - It reads the tag once per install (`installReferrerRead` in the `aki` preferences). If Play does not answer, it tries again at the next start. A link that opened the app itself wins over the tag.
 - iPhone still has no equivalent. Rejected: clipboard, because of the paste prompt.
 - Needs a new app release (version 1.9). Until then, the tag is written but nothing reads it. Not tested through the real Play Store, because the install referrer only exists for installs from Play.
+
+## One tap adds the list and every source (2026-12-04)
+
+Basically, the "Add a source list" sheet in both apps now has one yellow button at the top, "Add all sources". It adds the list and installs every source in it, so a new user taps once and can read. Before, the button was under the list and only added the list, and the user had to install sources one by one in Settings.
+
+- Adult (18+) sources are not installed by this button. They stay off until the person turns them on, as with "Add Akidev sources" on the first screen.
+- A link that names one source (`source=`) still installs it. On Android that holds even for an 18+ source. On iPhone the app never lists 18+ sources.
+- The button sits above the list and the disclaimer so it is on screen without scrolling.
+- The old text "Add and install {name}" is no longer used. Files: `RepoAddSheet.swift`, `RepoAddSheet.kt`, `content/manga/copy/sources.json`.
+- Trade-off: if one source fails to install, the loop stops and the sheet shows an error. The list itself is already added then.

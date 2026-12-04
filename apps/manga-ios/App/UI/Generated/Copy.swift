@@ -665,6 +665,7 @@ enum Copy {
         static let addRepositoryMessage = "Paste the link to a source list. It can be a GitHub page or any web link."
         static let previewRepository = "Continue"
         static let addRepositoryButton = "Add source list"
+        static let addAllSources = "Add all sources"
         static func addRepositoryAndInstall(_ name: String) -> String { "Add and install \(name)" }
         static let adding = "Adding…"
         static let repositoryPreviewSigned = "Protected. Akidev will warn you if someone else takes this list over."

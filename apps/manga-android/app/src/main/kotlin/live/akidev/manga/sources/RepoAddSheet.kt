@@ -70,21 +70,16 @@ fun RepoAddSheet(pending: PendingRepo, onDismiss: () -> Unit) {
                 AkiText(loaded.info.name, AkiTextStyle.Heading)
                 AkiText(Copy.Sources.fromHost(pending.address.toUri().host ?: pending.address), AkiTextStyle.Caption, tone = AkiTone.Muted)
                 AkiText(if (loaded.info.signed) Copy.Sources.repositoryPreviewSigned else Copy.Sources.repositoryPreviewNotSigned, AkiTextStyle.Caption, tone = AkiTone.Muted)
-                AkiCard(padding = 4.dp) {
-                    for (source in loaded.sources) {
-                        AkiRow(source.name, subtitle = if (source.nsfw) Copy.Sources.repositoryLanguagesAdult(source.languages.joinToString(", ").uppercase()) else source.languages.joinToString(", ").uppercase())
-                    }
-                }
-                AkiText(Copy.Sources.repositoryDisclaimer, AkiTextStyle.Caption, tone = AkiTone.Muted)
-                // A link may name one source to install along with the repository, if the repository has it and it is not installed yet.
-                val withSource = loaded.sources.find { it.id == pending.source && (it.state == SourceState.NOT_INSTALLED || it.state == SourceState.UPDATE_AVAILABLE) }
-                AkiButton(if (adding) Copy.Sources.adding else if (withSource != null) Copy.Sources.addRepositoryAndInstall(withSource.name) else Copy.Sources.addRepositoryButton, variant = AkiButtonVariant.Primary, size = AkiButtonSize.Large, fullWidth = true, enabled = !adding) {
+                // One tap adds the list and installs every source in it (adult sources stay off until the person turns them on). A link may also
+                // name one source: that one is installed too, whatever it is.
+                val toInstall = loaded.sources.filter { (!it.nsfw || it.id == pending.source) && (it.state == SourceState.NOT_INSTALLED || it.state == SourceState.UPDATE_AVAILABLE) }
+                AkiButton(if (adding) Copy.Sources.adding else Copy.Sources.addAllSources, variant = AkiButtonVariant.Primary, size = AkiButtonSize.Large, fullWidth = true, enabled = !adding) {
                     if (adding) return@AkiButton
                     adding = true
                     scope.launch {
                         try {
                             val added = model.engine.addRepo(pending.address)
-                            if (withSource != null) model.engine.installFromRepo(added.info.base, withSource.id)
+                            for (source in toInstall) model.engine.installFromRepo(added.info.base, source.id)
                             model.refresh()
                             model.tab = AppTab.Sources
                             onDismiss()
@@ -94,6 +89,12 @@ fun RepoAddSheet(pending: PendingRepo, onDismiss: () -> Unit) {
                         adding = false
                     }
                 }
+                AkiCard(padding = 4.dp) {
+                    for (source in loaded.sources) {
+                        AkiRow(source.name, subtitle = if (source.nsfw) Copy.Sources.repositoryLanguagesAdult(source.languages.joinToString(", ").uppercase()) else source.languages.joinToString(", ").uppercase())
+                    }
+                }
+                AkiText(Copy.Sources.repositoryDisclaimer, AkiTextStyle.Caption, tone = AkiTone.Muted)
             } else {
                 Box(Modifier.fillMaxWidth().heightIn(min = 160.dp), contentAlignment = Alignment.Center) { AkiSpinner(label = Copy.Sources.loadingRepository) }
             }

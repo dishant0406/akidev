@@ -667,6 +667,7 @@ object Copy {
         const val addRepositoryMessage = "Paste the link to a source list. It can be a GitHub page or any web link."
         const val previewRepository = "Continue"
         const val addRepositoryButton = "Add source list"
+        const val addAllSources = "Add all sources"
         fun addRepositoryAndInstall(name: String): String = "Add and install ${name}"
         const val adding = "Adding…"
         const val repositoryPreviewSigned = "Protected. Akidev will warn you if someone else takes this list over."

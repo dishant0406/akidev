@@ -33,6 +33,7 @@
   "addRepositoryMessage": "Paste the link to a source list. It can be a GitHub page or any web link.",
   "previewRepository": "Continue",
   "addRepositoryButton": "Add source list",
+  "addAllSources": "Add all sources",
   "addRepositoryAndInstall": "Add and install {name}",
   "adding": "Adding…",
   "repositoryPreviewSigned": "Protected. Akidev will warn you if someone else takes this list over.",

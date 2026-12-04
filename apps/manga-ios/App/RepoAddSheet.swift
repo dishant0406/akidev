@@ -24,6 +24,9 @@ struct RepoAddSheet: View {
                 AkiText(view.info.name, .heading).accessibilityAddTraits(.isHeader)
                 AkiText(Copy.Sources.fromHost(URL(string: pending.address)?.host ?? pending.address), .caption, tone: .muted)
                 AkiText(view.info.signed ? Copy.Sources.repositoryPreviewSigned : Copy.Sources.repositoryPreviewNotSigned, .caption, tone: .muted)
+                // One tap adds the list and installs every source in it. Adult sources are not listed in this app, so they are not installed.
+                let toInstall = view.sources.filter { !$0.nsfw && ($0.state == .notInstalled || $0.state == .updateAvailable) }.map(\.id)
+                AkiButton(adding ? Copy.Sources.adding : Copy.Sources.addAllSources, variant: .primary, size: .large, fullWidth: true) { Task { await add(toInstall) } }
                 AkiCard(padding: 4) {
                     VStack(spacing: 0) {
                         ForEach(view.sources, id: \.id) { source in
@@ -32,9 +35,6 @@ struct RepoAddSheet: View {
                     }
                 }
                 AkiText(Copy.Sources.repositoryDisclaimer, .caption, tone: .muted)
-                // A link may name one source to install along with the repository, if the repository has it, it is not installed yet and it is not an adult source (this app does not list those).
-                let withSource = view.sources.first { $0.id == pending.source && !$0.nsfw && ($0.state == .notInstalled || $0.state == .updateAvailable) }
-                AkiButton(withSource.map { Copy.Sources.addRepositoryAndInstall($0.name) } ?? Copy.Sources.addRepositoryButton, variant: .primary, size: .large, fullWidth: true) { Task { await add(withSource?.id) } }
             } else {
                 AkiSpinner().frame(maxWidth: .infinity, minHeight: 160)
             }
@@ -50,13 +50,13 @@ struct RepoAddSheet: View {
         do { view = try await model.engine.previewRepo(link: pending.address) } catch { self.error = describe(error, Copy.Sources.couldNotReadRepository) }
     }
 
-    private func add(_ install: String?) async {
+    private func add(_ install: [String]) async {
         guard !adding else { return }
         adding = true
         defer { adding = false }
         do {
             let added = try await model.engine.addRepo(link: pending.address)
-            if let install { _ = try await model.engine.installFromRepo(base: added.info.base, source: install) }
+            for source in install { _ = try await model.engine.installFromRepo(base: added.info.base, source: source) }
             model.refresh()
             model.tab = .sources
             dismiss()
