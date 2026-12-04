@@ -1322,3 +1322,12 @@ Basically, a web page cannot ask a phone "is this app installed?". So the add li
 - **A computer** keeps the old behaviour: it has no app to open.
 
 Not done: a deferred deep link after install. Android could read the Play install referrer on first launch and open the add sheet by itself, but it needs the `installreferrer` library and an app release. iPhone has no clean way.
+
+## Android remembers the add link through the install (2026-12-04)
+
+Basically, when Chrome sends a phone without the app to Google Play, the Play link now carries the add link inside its install tag (`add=`). On the first start, the app reads that tag with Google's Install Referrer library (`apps/manga-android/.../InstallLink.kt`) and opens the same add sheet. This is the Android half of a "deferred deep link".
+
+- The app accepts only `https://app.akidev.live/add?...` and `/add-source?...`. Anyone can write an install tag, so any other address is ignored.
+- It reads the tag once per install (`installReferrerRead` in the `aki` preferences). If Play does not answer, it tries again at the next start. A link that opened the app itself wins over the tag.
+- iPhone still has no equivalent. Rejected: clipboard, because of the paste prompt.
+- Needs a new app release (version 1.9). Until then, the tag is written but nothing reads it. Not tested through the real Play Store, because the install referrer only exists for installs from Play.

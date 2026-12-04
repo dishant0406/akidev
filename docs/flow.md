@@ -532,3 +532,5 @@ Edge cases: the deploy check in `.github/workflows/deploy.yml` sends its own use
    - iPhone, Instagram, Facebook: `akimanga://` opens, and after two seconds without the page being hidden, the store opens (`add_app_missing`).
    - Computer: nothing happens.
 5. Edge cases: a link with no valid `https` address shows "This link is not complete" and no banner argument. In an Instagram or Facebook browser, apps may refuse to open at all, so the user ends in the store.
+
+Android install (added 2026-12-04): if the app was missing, Chrome opens Google Play with `referrer=...&add=<add link>`. After install, the first start of `MainActivity` calls `InstallLink.read`, which asks Play for the tag and calls `model.propose` with the add link. The add sheet then opens. Edge cases: no tag, a tag with another address, or an install from outside Play do nothing. Play not answering means a retry at the next start.

@@ -32,5 +32,7 @@ test("the Android link opens the app, and falls back to Google Play with an inst
   const link = androidLink("repository", "https://example.org/a.json");
   assert.ok(link.startsWith("intent://add-repo?url=https%3A%2F%2Fexample.org%2Fa.json#Intent;scheme=akimanga;package=live.akidev.manga;"));
   const fallback = decodeURIComponent(link.split("S.browser_fallback_url=")[1].replace(";end", ""));
-  assert.equal(fallback, "https://play.google.com/store/apps/details?id=live.akidev.manga&referrer=utm_source%3Dakidev_web%26utm_medium%3Dadd_link");
+  const tag = new URL(fallback).searchParams.get("referrer")!;
+  assert.equal(new URLSearchParams(tag).get("utm_medium"), "add_link");
+  assert.equal(new URLSearchParams(tag).get("add"), "https://app.akidev.live/add?url=https%3A%2F%2Fexample.org%2Fa.json");
 });

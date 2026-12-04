@@ -1,6 +1,6 @@
 /** The links that add a repository or a source to the phone app. The engine reads the same links: crates/manga/src/link.rs. */
 
-import { ANDROID_PACKAGE, APP_STORE_URL, PLAY_STORE_URL } from "../constants/site.ts";
+import { ANDROID_PACKAGE, APP_HOST, APP_STORE_URL, PLAY_STORE_URL } from "../constants/site.ts";
 
 export type AddKind = "repository" | "source";
 
@@ -23,10 +23,14 @@ export function appLink(kind: AddKind, address: string, source?: string): string
   return `akimanga://${kind === "repository" ? "add-repo" : "add-source"}?${query}`;
 }
 
-/** Android Chrome's own link: opens the installed app, or goes to Google Play when the app is missing. The install is tagged so Play Console counts it as coming from an add link. */
+/** Android Chrome's own link: opens the installed app, or goes to Google Play when the app is missing. The install tag carries the add link, so the app opens that add sheet on its first start. */
 export function androidLink(kind: AddKind, address: string, source?: string): string {
   const app = appLink(kind, address, source).replace("akimanga://", "intent://");
-  const store = `${PLAY_STORE_URL}&referrer=${encodeURIComponent("utm_source=akidev_web&utm_medium=add_link")}`;
+  const web = new URL(`https://${APP_HOST}/${kind === "repository" ? "add" : "add-source"}`);
+  web.searchParams.set("url", address);
+  if (kind === "repository" && source) web.searchParams.set("source", source);
+  const tag = new URLSearchParams({ utm_source: "akidev_web", utm_medium: "add_link", add: web.toString() });
+  const store = `${PLAY_STORE_URL}&referrer=${encodeURIComponent(tag.toString())}`;
   return `${app}#Intent;scheme=akimanga;package=${ANDROID_PACKAGE};S.browser_fallback_url=${encodeURIComponent(store)};end`;
 }
 

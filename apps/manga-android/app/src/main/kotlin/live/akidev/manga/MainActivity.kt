@@ -21,6 +21,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             intent?.let { opened(it, model) }
             if (intent?.getBooleanExtra(UpdateAlerts.OPEN_UPDATES, false) == true) model.tab = AppTab.Updates
+            // A fresh install that began on an add link opens that add sheet. A link that opened the app itself wins.
+            if (intent?.data == null) InstallLink.read(this) { model.propose(it) }
         }
         setContent { AkiApp(model) }
     }
