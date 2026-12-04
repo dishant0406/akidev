@@ -113,7 +113,7 @@ function Working() {
 function Idle({ tab, setTab, typed, setTyped }: Choice) {
   return (
     <>
-      <div role="tablist" aria-label="Start or join" className="grid grid-cols-2 gap-0.5 rounded-[10px] bg-wash p-0.5">
+      <div role="tablist" aria-label="Start or join" className="grid grid-cols-2 gap-0.5 rounded-lg bg-wash p-0.5">
         {(["start", "join"] as const).map((which) => (
           <button
             key={which}

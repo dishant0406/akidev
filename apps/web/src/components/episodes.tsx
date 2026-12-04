@@ -158,7 +158,7 @@ function EpisodeRow({
       replace={compact}
       aria-current={current ? "true" : undefined}
       className={cn(
-        "group/episode flex items-center rounded-lg border-b border-ink/[0.06] transition-colors hover:bg-wash",
+        "group/episode flex items-center rounded-lg border-b border-wash transition-colors hover:bg-wash",
         compact ? "gap-3 border-b-0 px-3 py-2.5" : "gap-5 px-4 py-3.5",
         current && "bg-wash",
       )}

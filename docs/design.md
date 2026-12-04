@@ -1291,3 +1291,11 @@ What is kept for a repository is that address. A folder ends with `/` and is rea
 - **Not done because no number showed a gain:** the disk-cache `trim()` that lists all files after each download (Android), WorkManager's start (16 ms), reading the certificate files once (Android), and showing disk-cached covers in the very first frame. Each is a guess until a real phone shows it matters.
 
 **Next step if this still feels slow on a phone:** record a Perfetto trace on the real Android phone (or a Time Profiler run on a real iPhone) of one cold start and one Home scroll. The scripts that did this are in the session scratchpad (`cold.sh`, `scroll.sh`, `q5.py`).
+
+## Agent text was cut, and the design rules became a test (2026-12-04)
+
+Basically, the root `CLAUDE.md` used to tell agents how the design should look. Now `apps/web/test/design-rules.test.ts` fails on a hex colour, a Tailwind palette colour, an arbitrary corner radius or an `ink/[0.xx]` fill. `apps/desktop/src/design/mod.rs` has a matching test with a cap of 25 colour literals that can only go down. Both run in CI.
+
+We checked what the text was worth. Three fresh runs each, with all text, with only the design docs, and with a 3-line root file, on one task (a "Watch later" button). Every run passed the checks. The blind scores were median 92, 89 and 90 out of 100. No run opened `docs/`, `design/` or any README. Only one run read `CLAUDE.md`.
+
+So `CLAUDE.md` is now 3 lines and `AGENTS.md` points to it. The vendored `vendor/librqbit/webui/CLAUDE.md` is gone. `design/DESIGN_PLAN.md` stays as a document for people, because other docs link to it. One task and three runs is a weak test. A 3-point gap (A over B) is inside the spread, and no document in that gap was opened.
