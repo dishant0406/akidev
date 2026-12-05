@@ -1341,3 +1341,14 @@ Basically, the "Add a source list" sheet in both apps now has one yellow button 
 - The button sits above the list and the disclaimer so it is on screen without scrolling.
 - The old text "Add and install {name}" is no longer used. Files: `RepoAddSheet.swift`, `RepoAddSheet.kt`, `content/manga/copy/sources.json`.
 - Trade-off: if one source fails to install, the loop stops and the sheet shows an error. The list itself is already added then.
+
+## The iPhone strip returns to the place you left (2026-12-05)
+
+Basically, after a full quit, "Continue" put the long strip about a quarter of a screen above where you stopped (244 points on an iPhone 17). The page and chapter were right. Only the spot inside the page was wrong. The fix is in `StripReader.restore()` and `StripRows` in `ReaderView.swift`.
+
+- Cause 1: `.scrollPosition($position)` had no anchor, so `scrollTo(id:, anchor: .top)` only brought the page into view and left it at the bottom of the screen. The miss was the screen height minus the page height (about 222 points for a 556 point page). It is now `.scrollPosition($position, anchor: .top)`.
+- Cause 2: the restore added the offset to `scroll.y`, but pages above the target were still using a placeholder height and grew when their pictures came in. The strip corrects for that and ends up 62 points (the top safe area) off. Now each row reports where its top is, and the restore adds the offset to where the target page's top really is (`scroll.watchedTop`), not to the old `scroll.y`.
+- Cause 3: the saved offset is rounded down to 40 point steps (`RowSpan.step`). A strip put back at a step comes to rest a fraction of a point short, which rounded down to the step before, so each reopening moved the place up by 40 points. `RowSpan.init(frame:)` now allows 1 point of slack.
+- Result on the simulator (a tall chapter, a real swipe, quit, Continue, twice): the screen came back at the saved place, 27 points above where reading stopped. That is inside the 40 point step. The second reopening did not move it.
+- Not solved: in one test case (the last page, 100 points down) the strip still stopped 62 points short. Scrolling in SwiftUI lands exact, then falls back by the safe area, and sometimes comes back when the strip is shown, sometimes not. I did not find why, so I did not add more code to chase it. The 40 point step stays as it is.
+- Rejected: moving the strip again until it is within a point of the saved place. It overshot by hundreds of points in some cases, because the bounce is not always the same.

@@ -118,6 +118,9 @@ private final class StripScroll {
     var atEnd = false
     /// When auto-scroll got to the end of the rows and found a next chapter that has not come.
     var waitingSince: CFTimeInterval?
+    /// While the strip is put back: the row being waited for, and where its top is (in the scroll view's space).
+    var watched: String?
+    var watchedTop: CGFloat = 0
 }
 
 /// Pages one under another with no gap, the next chapter joined on as the end nears. Pinch to zoom the
@@ -137,12 +140,14 @@ private struct StripReader: View {
             // The rows are a view of their own: auto-scroll moves `position` on every frame and redraws this body, and a
             // child whose inputs have not changed is not rebuilt.
             LazyVStack(spacing: 0) {
-                StripRows(model: model, width: width * model.zoom, shift: keepPlace)
+                StripRows(model: model, width: width * model.zoom, shift: keepPlace, top: { id, y in if id == scroll.watched { scroll.watchedTop = y } })
             }
             .scrollTargetLayout()
             .frame(width: width * model.zoom)
         }
-        .scrollPosition($position)
+        // The anchor is what makes `scrollTo(id:)` put a row at the top: without it the strip only moves until the row is in
+        // view, which leaves a page shorter than the screen well below the top.
+        .scrollPosition($position, anchor: .top)
         // The strip is laid out at once but not shown until it has been moved to where the person was: showing it first made
         // the chapter open at the top and then jump.
         .opacity(model.restoring ? 0 : 1)
@@ -238,7 +243,10 @@ private struct StripReader: View {
         model.restoring = true
         scroll.target = nil
         try? await Task.sleep(for: .milliseconds(120))
-        position.scrollTo(id: "\(target.chapter)|\(target.page)", anchor: .top)
+        let row = "\(target.chapter)|\(target.page)"
+        scroll.watched = row
+        scroll.watchedTop = 0
+        position.scrollTo(id: row, anchor: .top)
         model.restore = nil
         if target.offset > 0.001, segment.pages.images.indices.contains(target.page) {
             let url = segment.pages.images[target.page]
@@ -246,7 +254,9 @@ private struct StripReader: View {
             for _ in 0..<15 where model.aspects[url] == nil { try? await Task.sleep(for: .milliseconds(100)) }
             try? await Task.sleep(for: .milliseconds(150))
             if let aspect = model.aspects[url] {
-                position.scrollTo(y: scroll.y + CGFloat(target.offset) * (width * model.zoom / aspect))
+                let down = CGFloat(target.offset) * (width * model.zoom / aspect)
+                // The page may not be at the top: pages above it that came in taller moved it. Where its top really is comes first.
+                position.scrollTo(y: scroll.y + scroll.watchedTop + down)
                 try? await Task.sleep(for: .milliseconds(150))
             }
         }
@@ -262,6 +272,8 @@ private struct StripRows: View {
     let width: CGFloat
     /// Called with how much a row above the top of the screen grew (negative: shrank) when its picture arrived.
     let shift: (CGFloat) -> Void
+    /// Called with where each row's top is, so the reader can follow one row.
+    let top: (String, CGFloat) -> Void
     @Environment(\.dismiss) private var dismiss
 
     /// Each row has an id the scroll position can name.
@@ -285,7 +297,9 @@ private struct StripRows: View {
         init(bucket: Int, height: Int) { self.bucket = bucket; self.height = height }
         init(frame: CGRect) {
             guard frame.minY <= 1, frame.maxY > 1, frame.height.isFinite else { self = .off; return }
-            self.init(bucket: Int(-frame.minY / Self.step), height: Int(frame.height))
+            // A point of slack: a strip put back at a saved step comes to rest a hair short of it (the screen's pixels), and
+            // without the slack that would count as the step before, so the saved place would creep up at every opening.
+            self.init(bucket: Int((1 - frame.minY) / Self.step), height: Int(frame.height))
         }
         var offset: Double { min(max(Double(CGFloat(bucket) * Self.step) / Double(max(height, 1)), 0), 1) }
     }
@@ -310,6 +324,7 @@ private struct StripRows: View {
                         if span != .off { model.report(chapter: item.chapter, page: index, offset: span.offset) }
                     }
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { old, new in
+                        top(item.id, new.minY)
                         guard old.height > 0, abs(new.height - old.height) > 0.5, old.minY < 0 else { return }
                         // Wholly above the top of the screen: all of the change is above what is read. Across it: the share above.
                         let above = old.maxY <= 0 ? 1 : min(max(-old.minY / old.height, 0), 1)
