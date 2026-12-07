@@ -1,4 +1,4 @@
-// Renders shot.html into PNG files: out/ios (1320 x 2868) and out/play (1080 x 1920).
+// Renders shot.html into PNG files: out/ios (1320 x 2868, 6.9 inch), out/ios63 (1206 x 2622, 6.3 inch) and out/play (1080 x 1920).
 // Run: node build.mjs   (needs Playwright; it is found in a sibling project's node_modules)
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -10,6 +10,7 @@ const { chromium } = require("playwright");
 const here = fileURLToPath(new URL(".", import.meta.url));
 const SETS = [
   { name: "ios", w: 1320, h: 2868 },
+  { name: "ios63", w: 1206, h: 2622 },
   { name: "play", w: 1080, h: 1920 },
 ];
 const COUNT = 7;
