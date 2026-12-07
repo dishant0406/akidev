@@ -1352,3 +1352,12 @@ Basically, after a full quit, "Continue" put the long strip about a quarter of a
 - Result on the simulator (a tall chapter, a real swipe, quit, Continue, twice): the screen came back at the saved place, 27 points above where reading stopped. That is inside the 40 point step. The second reopening did not move it.
 - Not solved: in one test case (the last page, 100 points down) the strip still stopped 62 points short. Scrolling in SwiftUI lands exact, then falls back by the safe area, and sometimes comes back when the strip is shown, sometimes not. I did not find why, so I did not add more code to chase it. The 40 point step stays as it is.
 - Rejected: moving the strip again until it is within a point of the saved place. It overshot by hundreds of points in some cases, because the bounce is not always the same.
+
+## Growth pass: user agent, ad page speed, store text (2026-12-07)
+
+Basically, three small steps from the growth plan. None adds tracking to the apps.
+
+- User agent: the shared Rust client (`crates/manga/src/http.rs`, `user_agent()`) now sends `AkiManga/<engine version> (ios|android|desktop)` instead of `AkiManga/1.0`. The point: the owner's Cloudflare count of `/read/v1/index.json` can then be split by platform and version with no ID of the user. Trade-off: the number is the engine version from `Cargo.toml` (0.1.41), not the store version (1.10). It changes only when someone bumps the workspace version. Rejected: passing the store version from Swift and Kotlin through the FFI. It is more code in three places for one label.
+- Launch count: the count that matters is the `/read/v1/index.json` requests from real visitors (`requestSource: eyeball`). On 5 Dec that was 246 in Cloudflare against 253 in PostHog, so the two agree. The raw Cloudflare total (1,395) also counts the `.sig` file and each source file, so do not use it.
+- Ad page: the heading no longer fades in. It is the largest item on the first screen, so a 0.35 second fade delayed it. The iOS 26 note under the buttons is darker and bigger. PostHog on the web drops the "Java object is gone" error that the Instagram and Facebook browser throws by itself (`instrumentation-client.ts`).
+- Store text: a draft only, in `docs/plans/STORE_TEXT.md`. Not in the consoles.

@@ -534,3 +534,11 @@ Edge cases: the deploy check in `.github/workflows/deploy.yml` sends its own use
 5. Edge cases: a link with no valid `https` address shows "This link is not complete" and no banner argument. In an Instagram or Facebook browser, apps may refuse to open at all, so the user ends in the store.
 
 Android install (added 2026-12-04): if the app was missing, Chrome opens Google Play with `referrer=...&add=<add link>`. After install, the first start of `MainActivity` calls `InstallLink.read`, which asks Play for the tag and calls `model.propose` with the add link. The add sheet then opens. Edge cases: no tag, a tag with another address, or an install from outside Play do nothing. Play not answering means a retry at the next start.
+
+## Launch count by user agent (2026-12-07)
+
+1. An app starts and fetches `sources.akidev.live/read/v1/index.json` with the user agent `AkiManga/<version> (ios|android)`.
+2. The Worker in `workers/sources-analytics` counts the request in PostHog (`sources_index_fetched`, random id per event, country and user agent only).
+3. Cloudflare analytics shows the same request. Filter by host, path `/read/v1/index.json` and `requestSource: eyeball`.
+
+Edge cases: an old app still sends `AkiManga/1.0` and counts as one group. A desktop build says `(desktop)`. Nothing in the user agent names a person or a device.

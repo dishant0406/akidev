@@ -41,11 +41,23 @@ fn android_roots() -> &'static Vec<reqwest::Certificate> {
     })
 }
 
+/// Names the app, its engine version and its platform. No ID of the user or device.
+fn user_agent() -> String {
+    let platform = if cfg!(target_os = "ios") {
+        "ios"
+    } else if cfg!(target_os = "android") {
+        "android"
+    } else {
+        "desktop"
+    };
+    format!("AkiManga/{} ({platform})", env!("CARGO_PKG_VERSION"))
+}
+
 pub fn client() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     CLIENT.get_or_init(|| {
         client_builder()
-            .user_agent("AkiManga/1.0")
+            .user_agent(user_agent())
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30))
             .build()

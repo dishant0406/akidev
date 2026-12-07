@@ -172,10 +172,8 @@ export default function AppPage() {
               height={56}
               className="mx-auto size-14 animate-rise rounded-[22%] shadow-[0_1px_2px_rgb(0_0_0/0.16),0_12px_24px_-8px_rgb(0_0_0/0.3)]"
             />
-            <h1
-              className="mx-auto mt-6 max-w-[16em] animate-rise text-balance font-sans text-[clamp(2.25rem,5.2vw,4.25rem)] font-semibold leading-[1.05] tracking-[-0.02em]"
-              style={{ animationDelay: "80ms" }}
-            >
+            {/* The heading is the largest thing on the first screen, so it shows at once: a fade-in would delay it. */}
+            <h1 className="mx-auto mt-6 max-w-[16em] text-balance font-sans text-[clamp(2.25rem,5.2vw,4.25rem)] font-semibold leading-[1.05] tracking-[-0.02em]">
               Manga, comics and books in one{" "}
               <mark className="bg-[linear-gradient(transparent_16%,rgb(var(--accent))_16%,rgb(var(--accent))_90%,transparent_90%)] px-[0.14em] text-ink [box-decoration-break:clone] [-webkit-box-decoration-break:clone]">calm</mark> reader.
             </h1>
@@ -198,7 +196,7 @@ export default function AppPage() {
               <SourcesButton />
             </div>
             <InAppBrowserNotice />
-            <p className="mt-3 animate-rise text-[13px] leading-5 text-faint" style={{ animationDelay: "320ms" }}>
+            <p className="mt-3 animate-rise text-[14px] font-medium leading-5 text-dim" style={{ animationDelay: "320ms" }}>
               Free. iPhone needs iOS 26 or later. Android needs Android 10 or later.
             </p>
           </>

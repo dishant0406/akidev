@@ -27,6 +27,8 @@ async function start(token: string) {
     // again (one session showed "/" seven times in a row). A page view is dropped when its path is
     // the one already counted.
     before_send: (event) => {
+      // The Instagram and Facebook browser throws "Java object is gone" by itself. It is not a bug in the page.
+      if (event?.event === "$exception" && JSON.stringify(event.properties).includes("Java object is gone")) return null;
       if (event?.event !== "$pageview") return event;
       if (location.pathname === lastCountedPath) return null;
       lastCountedPath = location.pathname;
