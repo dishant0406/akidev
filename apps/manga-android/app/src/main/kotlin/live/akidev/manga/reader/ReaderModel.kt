@@ -80,6 +80,7 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
     private var saveJob: Job? = null
     private var appending = false
     private val warmed = HashSet<String>()
+    private val peeked = HashSet<String>()
 
     /** The width of the screen in pixels, set by the screen, for the size pictures are fetched at ahead of being shown. */
     var screenWidthPx = 1080
@@ -149,6 +150,7 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
             // so reporting waits until the strip has been put back.
             restoring = mode == ReadingMode.Strip
             segments = listOf(Segment(chapterId, list))
+            peekShapes(list, maxOf(at - 3, 0), 18)
             restore = Restore(chapterId, at, offset)
             restoreToken += 1
             latest = Triple(chapterId, at, offset)
@@ -220,6 +222,7 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
         scope.launch {
             val list = runCatching { pageList(next.id) }.getOrNull() ?: return@launch
             warm(list, 0, 3)
+            peekShapes(list, 0, 15)
         }
     }
 
@@ -233,6 +236,18 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
                 val picture = AkiImageLoader.image(url, headers, width.toInt()) ?: return@launch
                 // The shape is noted as soon as it is known, so a row not yet on screen already has the right height.
                 scope.launch { noteAspect(picture.width.toFloat() / picture.height, url) }
+            }
+        }
+    }
+
+    /** Reads the shape of the pages around `index` (a few kilobytes each), so their rows hold the right height before the pictures arrive and the strip does not jump when they do. */
+    private fun peekShapes(list: PageList, index: Int, count: Int) {
+        val headers = list.headers.associate { it.name to it.value }
+        for (url in list.images.drop(maxOf(index, 0)).take(count)) {
+            if (aspects[url] != null || !peeked.add(url)) continue
+            scope.launch {
+                val aspect = AkiImageLoader.shape(url, headers) ?: return@launch
+                noteAspect(aspect, url)
             }
         }
     }
@@ -274,6 +289,7 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
             warm(segment.pages, page + 1, 3)
             // And the pages just above: scrolling back up meets them already loaded and already the right height.
             warm(segment.pages, maxOf(page - 3, 0), minOf(3, page))
+            peekShapes(segment.pages, maxOf(page - 3, 0), 18)
             if (mode == ReadingMode.Strip && page >= segment.pages.images.size - 3) scope.launch { appendNewerIfNeeded() }
         }
     }

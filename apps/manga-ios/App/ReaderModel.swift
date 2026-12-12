@@ -62,7 +62,8 @@ final class ReaderModel {
     var restoreToken = 0
     /// Set while the strip is being put back where it was: the scrolling that does it is not saved, and the strip is not shown.
     var restoring = false
-    @ObservationIgnored private(set) var aspects: [String: CGFloat] = [:]
+    /// Watched, so a row that holds a guessed height takes the real one as soon as a page's shape is read.
+    private(set) var aspects: [String: CGFloat] = [:]
     @ObservationIgnored private var heightRatios: CGFloat = 0
     /// The height, as a multiple of the width, a page is likely to have: the average of those already seen, so a page
     /// that has not arrived holds about the room it will take and the strip does not jump when it does.
@@ -84,6 +85,7 @@ final class ReaderModel {
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var appending = false
     @ObservationIgnored private var warmed: Set<String> = []
+    @ObservationIgnored private var peeked: Set<String> = []
 
     init(engine: Engine, ref: SeriesRef, chapters: [ChapterEntry], start: ReaderTarget) {
         self.engine = engine
@@ -145,6 +147,7 @@ final class ReaderModel {
             // not where the person is, so reporting waits until the strip has been put back.
             restoring = mode == .strip
             segments = [Segment(chapterID: chapterID, pages: list)]
+            peekShapes(list, from: max(at - 3, 0), count: 18)
             restore = Restore(chapter: chapterID, page: at, offset: offset)
             restoreToken += 1
             latest = (chapterID, at, offset)
@@ -212,6 +215,7 @@ final class ReaderModel {
         Task { [weak self] in
             guard let self, let list = try? await pageList(next.id) else { return }
             warm(list, from: 0, count: 3)
+            peekShapes(list, from: 0, count: 15)
         }
     }
 
@@ -226,6 +230,19 @@ final class ReaderModel {
                 guard let picture = await ImageLoader.shared.image(link, headers: headers, widthPx: width) else { return }
                 // The shape is noted as soon as it is known, so a row not yet on screen already has the right height.
                 await self?.noteAspect(picture.size.width / picture.size.height, of: url)
+            }
+        }
+    }
+
+    /// Reads the shape of the pages around `index` (a few kilobytes each), so their rows hold the right height before the
+    /// pictures arrive and the strip does not jump when they do.
+    func peekShapes(_ list: PageList, from index: Int, count: Int) {
+        let headers = Dictionary(list.headers.map { ($0.name, $0.value) }, uniquingKeysWith: { $1 })
+        for url in list.images.dropFirst(max(index, 0)).prefix(count) where aspects[url] == nil && peeked.insert(url).inserted {
+            guard let link = URL(string: url) else { continue }
+            Task.detached(priority: .utility) { [weak self] in
+                guard let aspect = await ImageLoader.shared.shape(link, headers: headers) else { return }
+                await self?.noteAspect(aspect, of: url)
             }
         }
     }
@@ -261,6 +278,7 @@ final class ReaderModel {
             warm(segment.pages, from: page + 1, count: 3)
             // And the pages just above: scrolling back up meets them already loaded and already the right height.
             warm(segment.pages, from: max(page - 3, 0), count: min(3, page))
+            peekShapes(segment.pages, from: max(page - 3, 0), count: 18)
             if mode == .strip, page >= segment.pages.images.count - 3 { Task { await appendNewerIfNeeded() } }
         }
     }

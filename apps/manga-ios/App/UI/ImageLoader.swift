@@ -54,6 +54,25 @@ actor ImageLoader {
         return image
     }
 
+    /// A picture's width over height, read from its first 32 KB, so a reader row can hold the right height before the picture arrives.
+    /// Nothing is kept. A server that ignores the range is cut off after 32 KB. Nil when the head does not say.
+    func shape(_ url: URL, headers: [String: String]) async -> CGFloat? {
+        var request = URLRequest(url: url)
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        request.setValue("bytes=0-32767", forHTTPHeaderField: "Range")
+        guard let (stream, _) = try? await peekSession.bytes(for: request) else { return nil }
+        var head = Data()
+        do { for try await byte in stream { head.append(byte); if head.count >= 32768 { break } } } catch {}
+        guard let source = CGImageSourceCreateWithData(head as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
+              let height = properties[kCGImagePropertyPixelHeight] as? CGFloat, width > 0, height > 0 else { return nil }
+        return width / height
+    }
+
+    /// No cache, so a cut-off body is never kept as the picture.
+    private let peekSession = URLSession(configuration: .ephemeral)
+
     static func downsample(_ data: Data, widthPx: CGFloat) -> UIImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],

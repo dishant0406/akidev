@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withPermit
 import java.io.File
 import java.net.HttpURLConnection
@@ -114,6 +115,37 @@ object AkiImageLoader {
         for ((name, value) in headers) connection.setRequestProperty(name, value)
         if (connection is HttpURLConnection && connection.responseCode !in 200..299) error("HTTP ${connection.responseCode}")
         return connection.getInputStream().use { it.readBytes() }
+    }
+
+    /**
+     * A picture's width over height, read from its first 32 KB, so a reader row can hold the right height before the picture arrives.
+     * Nothing is kept. A server that ignores the range is cut off after 32 KB. Null when the head does not say.
+     */
+    suspend fun shape(url: String, headers: Map<String, String>): Float? = withContext(Dispatchers.IO) {
+        runCatching {
+            val connection = URL(url).openConnection() as java.net.URLConnection
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 10_000
+            for ((name, value) in headers) connection.setRequestProperty(name, value)
+            connection.setRequestProperty("Range", "bytes=0-32767")
+            try {
+                if (connection is HttpURLConnection && connection.responseCode !in 200..299) return@runCatching null
+                val head = ByteArray(32768)
+                var read = 0
+                connection.getInputStream().use { input ->
+                    while (read < head.size) {
+                        val n = input.read(head, read, head.size - read)
+                        if (n < 0) break
+                        read += n
+                    }
+                }
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeByteArray(head, 0, read, bounds)
+                if (bounds.outWidth > 0 && bounds.outHeight > 0) bounds.outWidth.toFloat() / bounds.outHeight else null
+            } finally {
+                (connection as? HttpURLConnection)?.disconnect()
+            }
+        }.getOrNull()
     }
 
     private fun decode(bytes: ByteArray, widthPx: Int): Bitmap =
