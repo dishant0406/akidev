@@ -260,7 +260,7 @@ private fun LazyListScope.sheetItem(content: @Composable () -> Unit) {
 }
 
 private fun LazyListScope.chapterRows(series: SeriesModel, openChapter: (ChapterEntry) -> Unit, scope: kotlinx.coroutines.CoroutineScope) {
-    if (series.chapters.isEmpty() && series.loading) sheetItem { Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { AkiSpinner() } }
+    if (series.chapters.isEmpty() && series.loading) sheetItem { AkiListSkeleton(rows = 4) }
     items(series.chapters.size, key = { series.chapters[it].id }) { index ->
         val chapter = series.chapters[index]
         val download = if (chapter.id in series.kept) AkiMenuItem(Copy.Series.deleteDownload, "trash", destructive = true) { series.removeDownload(chapter) }

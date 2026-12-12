@@ -34,7 +34,7 @@ struct CatalogueView: View {
                 if let failure {
                     AkiEmptyState(title: failure.title, message: failure.message, action: (Copy.Home.tryAgain, { Task { await load(searched == nil ? ref.url : nil) } })).frame(minHeight: 260)
                 } else if feed == nil {
-                    AkiSpinner().frame(maxWidth: .infinity, minHeight: 200)
+                    AkiListSkeleton(rows: 5)
                 } else if items.isEmpty {
                     AkiEmptyState(title: Copy.Library.nothingHere, message: Copy.Books.catalogueEmpty).frame(minHeight: 240)
                 }
@@ -42,7 +42,7 @@ struct CatalogueView: View {
                     ForEach(Array(items.enumerated()), id: \.offset) { _, item in CatalogueItemRow(item: item, search: search) }
                 }
                 if let next {
-                    if loadingMore { AkiSpinner().frame(maxWidth: .infinity) } else { AkiButton(Copy.Home.showMore, fullWidth: true) { Task { await more(next) } } }
+                    if loadingMore { AkiListSkeleton(rows: 2) } else { AkiButton(Copy.Home.showMore, fullWidth: true) { Task { await more(next) } } }
                 }
             }
             .akiPage(narrow: true)

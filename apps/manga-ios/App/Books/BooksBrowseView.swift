@@ -64,7 +64,7 @@ struct BooksBrowseView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     AkiText(group.name, .heading).accessibilityAddTraits(.isHeader)
                     switch group.state {
-                    case .loading: AkiSpinner().frame(maxWidth: .infinity, minHeight: 60)
+                    case .loading: AkiListSkeleton(rows: 2)
                     case .failed(let message): AkiText(message, .caption, tone: .muted)
                     case .done(let items):
                         if items.isEmpty { AkiText(Copy.Books.noBooksFound, .caption, tone: .muted) }

@@ -1361,3 +1361,127 @@ Basically, three small steps from the growth plan. None adds tracking to the app
 - Launch count: the count that matters is the `/read/v1/index.json` requests from real visitors (`requestSource: eyeball`). On 5 Dec that was 246 in Cloudflare against 253 in PostHog, so the two agree. The raw Cloudflare total (1,395) also counts the `.sig` file and each source file, so do not use it.
 - Ad page: the heading no longer fades in. It is the largest item on the first screen, so a 0.35 second fade delayed it. The iOS 26 note under the buttons is darker and bigger. PostHog on the web drops the "Java object is gone" error that the Instagram and Facebook browser throws by itself (`instrumentation-client.ts`).
 - Store text: a draft only, in `docs/plans/STORE_TEXT.md`. Not in the consoles.
+
+## Loading states and layout shift in the apps (2026-12-12)
+
+Basically, I looked at every loading state in the iPhone and Android apps to see what jumps when the real thing arrives. Only one place did: the pages of the long strip.
+
+- What is not a problem. Covers, the billboard and the paged reader all keep one shape before and after the picture (`fill` or `free` in `AkiImage`). Nothing moves there. The spinners (home feed, chapter list, book catalogues) are not skeletons. They show no row shape, so there is nothing to match. I did not replace them with skeletons: that would change how the app looks.
+- What jumped. A strip page holds a guessed height until its picture arrives: the shape of the page if known, else the average of pages seen, else 1.4 times the width. Pages in one chapter have different shapes, so the guess was often wrong. In a test chapter with mixed page heights, 4 of the first 7 pages were wrong on Android (off by 1.6, 0.1, 1.75 and 0.83 page widths) and the same pages were wrong on iPhone.
+- Chosen. Read the shape of the pages around the reader before their pictures come. `AkiImageLoader.shape` (Android) and `ImageLoader.shape` (iPhone) ask for the first 32 KB of a picture and read its width and height from the head (`BitmapFactory` bounds, ImageIO). `ReaderModel.peekShapes` does this for 18 pages around the reader and 15 pages of the next chapter, once per page, and the result goes to `noteAspect` like before. Nothing is kept.
+- iPhone also needed `aspects` in `ReaderModel` to be watched (it was `@ObservationIgnored`). A row that was drawn with a guess now takes the real height as soon as the shape is read. Android already did this, because it is a state map.
+- Rejected: a skeleton with fixed page heights (still a guess). Reading the whole picture early (that is what the warm-up already does for 3 pages, and it costs real data). Asking the engine for sizes (sources do not give them).
+- Trade-off: one more small request per page, about 32 KB. A source that ignores the range sends its whole body, and the app stops reading after 32 KB. A picture whose size is not in its first 32 KB keeps the old guess.
+- Measured with a local test source (`Madara`-shaped, mixed page heights, 300 ms delay, 600 KB/s) on the Android emulator and the iPhone 17 simulator. Android: pages 1 to 6 were exact after the change, where pages 0 to 3 had been off before. Page 0 is read before the strip is shown, so it is not seen. iPhone: before, a page across the top of the screen grew from 1045 to 1608 points when its picture came. After, every row height change happened in the first half second after opening, and none while scrolling. That is one run each, on different chapters.
+
+## Skeletons for the lists that used a spinner (2026-12-12)
+
+Basically, four loading spots showed a spinner and then jumped when the real rows came: the home feed (all sources, and one source), the chapter list on a series, a book catalogue (first load and "Show more"), and each catalogue's answer in book search. They now show a skeleton: a grey shape for each thing that will come.
+
+- Chosen: draw the real component with made-up words and no picture. On iPhone that is `.redacted(reason: .placeholder)` on the real `AkiListCard`, `AkiShelf` and `AkiPoster` (`UI/AkiSkeleton.swift`). On Android a flag (`LocalSkeleton`) makes `AkiText` draw a grey bar the size of its words and no words (`AkiSkeleton.kt`). The real component sets every size, so the skeleton cannot drift from it.
+- The leading picture is one plain block. It has no real component to reuse, because the real one carries glass badges. So its height is one shared number, `AkiBillboard.height` (iPhone) and `AkiBillboardHeight` (Android), used by both the picture and the block.
+- Shape: the feed shows the leading block and two shelves, four posters each. The first shelf of a single source is the Top 10, with its numerals, so it is drawn narrower (116) like the real one. Lists show 2 to 5 cards, as many as fit about one screen.
+- Motion: a slow fade between full and half strength. Still when Reduce Motion is on. No sweeping light, because the reader's page placeholder already has one and a list of cards is not a picture.
+- Not chosen: a skeleton for the other spinners (a small button, the voice download, sharing). Those wait on one action, not on a page, so a ring is the right shape.
+- Rejected: fixed-size grey boxes written by hand for each screen. They need a second place to change whenever a row changes.
+- Measured with the local test source and a 12 to 15 second delay on pages. Feed: the loaded "Top 10" heading and subtitle sat at the same position as the skeleton bars on both apps (Android 1802 to 1863 and 1868 to 1915 px). Chapters: the loaded label and title bars matched the skeleton on Android (1427 and 1490 px), and card height and spacing matched on iPhone (about 300 px with a 337 px step).
+- Not opened: the catalogue and book search screens. They use the same `AkiListCard`, so the same sizes apply, but I did not see them on a screen.
+
+## The presenter ad, first cut (2026-12-12)
+
+Basically, this is a 34 second, 9:16 ad for the manga app. A made person talks to the camera about pop-ups on manga sites, and then the real app shows the fix. It lives in `design/ad-ugc/` and it is a first cut for the owner to judge.
+
+- Chosen: a made presenter, not a filmed one. The owner picked this. The picture, the voice and the two face clips come from ElevenLabs (flow "Akidev presenter ad"). The face is on screen for about 9 seconds in two clips. The other 25 seconds are the app, so only two face clips cost money.
+- The presenter says "you", never "I". A made person cannot say "I use this app" as a true statement, and ad rules for made people (FTC, ASCI) say so. Each face clip also carries a small "AI presenter" line. The AI label of TikTok and Instagram must be turned on at upload.
+- Chosen: a real recording of the real app, not drawn screens. The owner asked for it. It was recorded on a clean iPhone 17 simulator named "Akidev Ad", after "Add Akidev sources". This means real covers and real pages are in the ad. That is a new choice: the store screenshots use made-up art. An ad review can still object to real covers, so the made-up art in `design/store-screenshots/` stays the fallback.
+- The source name is never shown. Discover and Settings are not in the ad. The series page shows a source chip, and `cut.sh` blurs it.
+- The problem scene is made up: a browser called `manga-site.example`, grey panels, four pop-ups marked "AD". No real site and no real ad brand.
+- Every claim is in `docs/plans/STORE_TEXT.md` or is true of the reader: no ads in the reader, it keeps your place, chapters download, no account, no tracking.
+- Cut: "It even reads your books aloud". The simulator had no book and no voice installed, so there was nothing true to show. Without that line the film is 34 seconds, not 36.
+- Cut: an airplane mode shot. The simulator has none, and a faked one is a lie. The download shot shows the long press, "Download", and the "Downloaded" mark.
+- A simulator recording shows no finger. So a yellow ring marks each tap. One ring (the second reader tap) sits 144 px above the real touch point, because the words covered it.
+- The voice lines over the app play 7% faster. The two face lines play at their own speed, so the mouth still matches.
+- Words stay inside x 110 to 830 and y 290 to 1245 on the 1080 by 1920 frame. That is the part TikTok, Reels and Shorts leave free. HyperFrames `check` reports no layout error.
+- Rejected: one long face clip for the whole ad (about four times the cost, and less app). The ready-made "UGC" apps in ElevenLabs (they want a product photo, and this product is a phone app). Music in the first cut (there is no file for it yet, only small sounds on the pop-ups).
+- Trade-off: the face clips are draft quality (the "turbo" avatar model). The owner decides on the face and the voice first. Then a better model can make the two clips again.
+- Not verified: I cannot hear sound. I picked voice takes by length and clean pauses. The owner must listen, most of all to how "Akidev" is said.
+
+## The presenter ad, second cut: real phone, real browser (2026-12-12)
+
+The owner saw the first cut and said the parts made in code looked made in code. The face clips were fine to leave. So everything drawn by hand in `design/ad-ugc/video/index.html` was thrown away and done again. The file is `out/akidev-ugc-v2.mp4`.
+
+- Chosen: the pop-up scene is now a real recording of the simulator's own Safari. Basically, a browser drawn in HTML can never look like Safari, so the real one is used. A small made-up manga site lives in `design/ad-ugc/site/`. Each tap on it opens a new tab with an ad page, like the real sites do. The tab view at the end shows Safari's own "20 Tabs" label. Nothing in that scene is drawn by the film.
+- The made-up site copies the look of real ones. I looked at pictures of real manga sites and their pop-ups first: a dark header with "Chapter 80/214", an "Attention, install the VPN app" sheet over a fake video bar, a "press Allow to prove you are not a robot" page, a "Congratulations" gift page, an "update your browser" page, a "your file is ready" page. No real site name and no real ad brand is on it.
+- Left out on purpose: the "confirm you are over 18" page, the "your phone has 3 viruses" page and gambling ads. They are the most common ones on real sites, but they are the ones an ad review refuses first.
+- The address bar shows `mangaroom.localhost`. `cut.sh` blurs that text in each page clip. People who post screen recordings blur site names too, so it reads as normal.
+- Chosen: every recording sits in the real iPhone 17 frame (`design/launch-video/video/assets/frame/iphone17-flat.png`, the same one the website uses). The screen box uses the same numbers as `design/store-screenshots/shot.html`: left 3.95%, top 1.6%, width 92.2%, height 96.8%. The recording already shows the Dynamic Island, and it lines up with the one in the frame.
+- Chosen: the words, chips and the last scene use the look of the store pictures, not a new one. Katagami Sans for big words, Allo for small text, the one yellow, soft yellow balls and a white ring behind, white chips with a yellow check. The point is that the ad and the store page now look like one product.
+- Words: black text on a white box, one yellow box behind the word that matters. Before, it was white capital letters on a black pill, which is the default look of every generated ad.
+- The three claims are now three check chips under the tilted app icon, one on each spoken beat. Before, they were three black full-screen cards. The last card is "Tired of pop-ups?", the icon, "Akidev" and the two store buttons. The line "No account. No ads. No tracking." is gone from it, because the chips said it two seconds earlier.
+- A tap is a soft grey dot, like the touch dot of a screen recording. Before, it was a thick yellow ring with a black edge.
+- The phone moves up two times (tab view, Continue button). The thing to see is at the foot of the screen there, and the apps cover that part of the picture.
+- The old way plays on a dark stage and the app plays on the yellow one. That is the only "before and after" signal, and it needs no words.
+- Rejected: a second Dynamic Island or a status bar drawn by the film (the recording has both). A swipe mark for opening the tab view (I do not know which gesture the recording used, so no mark is shown). New fonts from the web (the two brand fonts are already in the repo).
+- Still open for the owner: the pages on the made-up site are the panel pictures from `design/launch-video/`, and they look like real series pages. That is the same rights question as the real covers in the app shots. The ad pages also have button shapes ("ALLOW", "CLAIM NOW"), and Meta has a rule about fake buttons in ads.
+- Checked: `hyperframes check` gives 0 errors, with layout, motion, contrast, craft and sound all ok. One warning is left: the box of the "You tap the page" words is reported at the right edge for TikTok, and the words themselves are inside. I looked at stills of every scene and at a frame sheet of the final file. The address text cannot be read at full size.
+- Not verified: sound (I cannot hear it), and the film on a real phone inside TikTok or Instagram.
+
+## The presenter ad, third cut: light music (2026-12-12)
+
+The owner said the film felt bland with only a voice, and asked for light music made with ElevenLabs. The file is `design/ad-ugc/out/akidev-ugc-v3.mp4`. The picture is the same as the second cut.
+
+- Chosen: one made track, `design/ad-ugc/eleven/music.mp3`, 34 seconds, no singing. It was asked for in three parts: a thin, curious start, then a happy groove, then an ending on one clear chord. So the track ends with the film and needs no cut.
+- What came back, as the waveform shows it (I did not hear it): long soft sounds from the start, and short hits like light drums only from 22 seconds. I asked for the drums at 11 seconds, where the presenter says "Okay. Stop." The model did not follow that time. I kept the track as it is, because a splice made without hearing it is a bigger risk than a late drum.
+- Level: the music sits about 11 dB under the voice (music near -28 LUFS, voice at -17). Basically, it must be heard on a phone speaker but never fight a word. It is one fixed level. A level that ducks on each word pumps, and that sounds cheap.
+- A limiter at the end of the mix stops the voice plus the music from clipping. The whole film still measures -17.1 LUFS, with a peak of -1.2 dBFS.
+- Rejected: a stock track from the web (a download and a licence to check). A second take to fix the drum time (it costs credits again, and the owner has not heard the first one).
+- Not verified: I cannot hear sound. I only measured it: length, loudness of each part, no silent gaps, and the waveform. The owner must listen for the mood, and for any sung sound, which the plan forbids but which I cannot test.
+- Phone speaker check: with everything under 300 Hz removed, the first 22 seconds lose only 3.5 dB. So the music does not vanish on a small speaker, and the level stays.
+- Cost: 468 ElevenLabs credits for the one track (the count went from 69,734 to 70,202).
+- Rights: check the ElevenLabs music terms of the plan before a paid placement.
+
+## The presenter ad, fourth cut: no tag, lively music (2026-12-12)
+
+The owner heard the third cut and asked for two changes. The file is `design/ad-ugc/out/akidev-ugc-v4.mp4`.
+
+- Removed: the small "AI presenter" line on the two face clips. The owner decided this, and said the note that the person is made goes in the post description. So the earlier entries that say "each face clip carries an AI presenter line" are no longer true for this cut.
+- Still the owner's job at upload: the description note, and the AI label switch of TikTok and Instagram. Basically, the film itself now says nothing about it.
+- Changed: the music. The first track was too calm. The new one (`eleven/music.mp3`) was asked for with drums and claps from the first beat, a bouncy bass and a bright hook, at about 120 BPM. The waveform shows a steady beat from 0 seconds to about 32.3 seconds, then one sound that rings out to the end of the film. I did not hear it.
+- This time I gave one plain text and a length, not a plan of three parts. The plan was the thing the model did not follow last time, and one steady groove needs no parts.
+- Level: 8 dB under the voice, not 11. A lively track that is too quiet just sounds like noise in the next room. The whole film still measures -17.0 LUFS with a peak of -1.2 dBFS.
+- Changed after the owner listened: 8 dB under the voice was too loud. The music went to 13 dB under (`out/akidev-ugc-v5.mp4`), and the owner said that was still too loud. It is now 20 dB under (`volume=-24.5dB` in `cut.sh`), and the file is `out/akidev-ugc-v6.mp4`. Nothing else changed.
+- The first track is kept as `eleven/music-soft.mp3`. To go back, name it `music.mp3` and set `volume=-13.5dB` in `cut.sh`.
+- Cost: 468 ElevenLabs credits (the count went from 70,202 to 70,670).
+- Not verified: sound. The owner must listen for the mood, for any sung sound, and for whether the voice is still easy to follow over the drums.
+
+## The presenter ad, final face clips (2026-12-12)
+
+The owner said the face and the voice are good, so the two face clips were made again at full quality. The file is `design/ad-ugc/out/akidev-ugc-v7.mp4`.
+
+- Chosen: HeyGen Avatar 6, the full model of the same family as the draft ("Avatar 6 Turbo"). Same picture, same two voice files, same motion text, 1080p. Basically, the draft was the cheap preview of this exact model, so the final looks like the draft the owner approved, only cleaner.
+- What changed in the picture: finer hair and sharper eyes, seen in a side by side crop of the same frame. The acting is close to the draft but not the same, because each run moves a little differently.
+- What did not change: the length of each clip (5.48 s and 3.96 s) and its sound (-18.4 and -17.8 LUFS, the same as the drafts). So no time in `index.html` and no gain in `cut.sh` had to move.
+- Rejected: 2K. The film is 1080 by 1920, so 2K costs about 1.45 times more for pixels the film throws away. A different avatar model: it would change the look the owner just approved.
+- The drafts are kept as `eleven/face1-draft.mp4` and `eleven/face2-draft.mp4`. In the flow, the new nodes are "Face 1 hook (final)" and "Face 2 turn (final)", next to the draft ones.
+- Cost: 3,333 ElevenLabs credits (1,818 and 1,515), after the 50% launch discount. Full price would be 6,665.
+- Checked: the film check gives 0 errors, the file is 33.6 s at -17.1 LUFS, and I looked at ten frames around both face clips and their joins.
+- Not verified: sound, and how the mouth matches the words in motion. I only see still frames.
+
+## The presenter ad, raw selfie look and the owner's own voice (2026-12-12)
+
+The owner looked at `v7` and said the face clips look generated: the camera angle is too perfect and the acting is too big. They asked for something like a raw phone recording with small expressions. In the middle of that work they also asked for the voice to be made again with their own cloned voice (voice id `ZSdV2txqYI1DPJ2m7Dki`, "Dishant Instant"), in the most natural style. The draft is `design/ad-ugc/out/akidev-ugc-v8.mp4`.
+
+- What real creator videos look like (frames from six TikTok videos): the phone is held low so the ceiling shows, the head is off centre or cut by the top edge, the light is dim and uneven, the room is messy, the eyes look at the screen and not the lens, and the face barely moves. The old picture was the opposite on every point: centred, tidy room, soft daylight, blurred background.
+- Chosen picture: a new still, `eleven/presenter-raw.png`. Same man, but a low front-camera selfie in a messy bedroom under one ceiling bulb, hoodie, tired face, microphone pinched in his fingers. The old still was used as the reference so the face stays the same.
+- Chosen video model: Creatify Aurora 2. I ran the hook line on two models with the same picture. HeyGen Avatar 6 keeps the camera locked (the background corner does not move in 8 frames) and the face came out half smiling. Aurora 2 moves the whole frame like a hand-held phone (the ceiling bulb drifts) and the frown fits the annoyed voice. A locked camera was the main thing the owner complained about, so Aurora won even though it costs about twice as much per second.
+- Rejected: adding fake shake on top of the HeyGen clip in ffmpeg. Fake shake moves the whole picture as one flat sheet, and that reads as an effect.
+- Chosen voice: Eleven v4 with the owner's voice, with small style tags like "casual, a little annoyed, talking to a friend" instead of "annoyed, fast" and "excited, smiling". Two takes per line. I cannot hear, so I picked the take whose pauses sit closest to the film's scene cuts (`vo1b`, `vo2b`, `vo3b`, `vo4a` in `eleven/own/`).
+- The script lost one line that was already cut from the film: "It even reads your books aloud." So the app lines are now one clean take with one pause to split on.
+- The film keeps every scene cut where it was. The voice is fitted to the scenes: the hook 2% faster, the problem line 5% faster, the turn at its own speed, the app lines 4.4% faster. The old voice ran 7% faster, so this one is closer to natural speed. Only caption times, the three promise chips and the end card moved (by up to 0.2 s).
+- The smooth push-in on the face is gone. A slow zoom looks edited. Now there is one hard punch-in cut on "Again?!" and one on "That is why", like a phone edit. The punch-in now grows from lower in the frame (`transform-origin: 50% 55%`), because the head sits lower in the new picture and the old point pushed the mouth into the caption.
+- The clips are 720p drafts (the film is 1080 wide, so they are scaled up). The soft look fits a phone recording, so 720p may be good enough for the final. That is the owner's call after they see it.
+- Cost of this round: 1,036 credits for four pictures, 909 and 1,781 for the two-model test, 694 for the eight voice takes, 1,781 and 1,188 for the two face clips. That is 7,389 ElevenLabs credits. The 1,781 Aurora test clip was made on the old voice, so the voice change threw it away. The TikTok lookups cost about $0.006.
+- Checked: both clips carry the take I expected (same pause times as `vo1b` and `vo3b`), each voice part measures -17 LUFS within 0.3, the film check gives 0 errors and 2 layout warnings (the boxes of `c2` and `c15` reach the right edge that TikTok keeps free, the words are inside), and I looked at stills of every face caption and every changed caption.
+- Still too big, by my own stills: the brows and eyes on "Again?!" (about 4.6 to 5.3 s) and the full grin on "That is why Akidev exists" (about 12.7 to 14.9 s). The owner asked for small expressions, so these two moments are the first thing to judge.
+- After the render, two captions were trimmed in `video/index.html` so they end on their scene cut (`c13` and `c15`). `v8` was rendered before that, so the next render shows it.
+- Not verified: sound. Nobody has heard the new voice in the film yet: the read, how "Akidev" is said, and how the mouth matches the words in motion.

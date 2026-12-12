@@ -211,7 +211,7 @@ struct HomeView: View {
     /// Every source at once: one big title, what you were reading, then a popular and a new shelf per source.
     @ViewBuilder private var allSourcesFeed: some View {
         if feed.shelves.isEmpty && feed.loading {
-            AkiSpinner().frame(maxWidth: .infinity, minHeight: 280)
+            AkiFeedSkeleton()
         } else if feed.shelves.isEmpty {
             AkiEmptyState(title: Copy.Home.nothingToShow, message: Copy.Home.noSourceReturnedSeries).frame(minHeight: 320)
         } else {
@@ -239,7 +239,7 @@ struct HomeView: View {
         } else if browse.items.isEmpty && !browse.loading {
             AkiEmptyState(title: submitted.isEmpty ? Copy.Home.nothingToShow : Copy.Home.noResults, message: submitted.isEmpty ? Copy.Home.sourceReturnedNoSeries : Copy.Home.nothingMatched(submitted, info?.name ?? source)).frame(minHeight: 320)
         } else if browse.items.isEmpty {
-            AkiSpinner().frame(maxWidth: .infinity, minHeight: 240)
+            AkiFeedSkeleton(ranked: true)
         } else if submitted.isEmpty && choices.isEmpty {
             sourceFeed
         } else {

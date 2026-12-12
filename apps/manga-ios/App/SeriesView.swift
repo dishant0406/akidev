@@ -187,7 +187,7 @@ struct SeriesView: View {
 
     private var chapterList: some View {
         LazyVStack(spacing: 12) {
-            if chapters.isEmpty && loading { AkiSpinner().padding(40) }
+            if chapters.isEmpty && loading { AkiListSkeleton(rows: 4) }
             ForEach(chapters, id: \.id) { chapter in
                 AkiTap(action: { open(chapter) }) {
                     AkiListCard(thumbnail: cover, label: label(chapter),

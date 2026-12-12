@@ -57,14 +57,17 @@ fun AkiPoster(title: String, cover: String?, modifier: Modifier = Modifier, capt
     }
 }
 
+/** The height of the leading picture. The feed's loading block uses it too, so the two match. */
+internal val AkiBillboardHeight = 440.dp
+
 /** The one title the feed leads with: a tall picture, a glass tag, the title and what tapping does. */
 @Composable
 fun AkiBillboard(title: String, cover: String?, tag: String, modifier: Modifier = Modifier, action: String = Copy.Ui.readNow) {
-    Box(modifier.akiZoomSource().fillMaxWidth().height(440.dp).clip(RoundedCornerShape(Aki.cardRadius))) {
+    Box(modifier.akiZoomSource().fillMaxWidth().height(AkiBillboardHeight).clip(RoundedCornerShape(Aki.cardRadius))) {
         // The picture is a glass source of its own (between the backdrop and the page), so the badge on it shows the picture, not the page behind.
-        Box(Modifier.fillMaxWidth().height(440.dp).akiGlassSource(layer = -0.5f)) {
-            AkiImage(cover, Modifier.fillMaxWidth().height(440.dp), placeholder = 1.3f, free = true)
-            Box(Modifier.fillMaxWidth().height(440.dp).background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Aki.colors.scrimBottom)))
+        Box(Modifier.fillMaxWidth().height(AkiBillboardHeight).akiGlassSource(layer = -0.5f)) {
+            AkiImage(cover, Modifier.fillMaxWidth().height(AkiBillboardHeight), placeholder = 1.3f, free = true)
+            Box(Modifier.fillMaxWidth().height(AkiBillboardHeight).background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Aki.colors.scrimBottom)))
         }
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AkiBadge(tag, icon = "sparkles", style = AkiBadgeStyle.Glass)

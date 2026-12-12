@@ -1,5 +1,7 @@
 package live.akidev.manga.design
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -14,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 enum class AkiTextStyle { Display, Title, Heading, Body, BodyStrong, Caption, CaptionStrong, Eyebrow, Numeral }
@@ -73,10 +76,13 @@ fun AkiText(
     /** A title that names the part of the screen under it: a screen reader can jump from one to the next. */
     isHeading: Boolean = false,
 ) {
+    // In a skeleton the words are not drawn: a grey bar the size they would take stands in.
+    val skeleton = LocalSkeleton.current
+    val box = if (isHeading) modifier.semantics { heading() } else modifier
     BasicText(
         text = if (style == AkiTextStyle.Eyebrow) text.uppercase() else text,
-        modifier = if (isHeading) modifier.semantics { heading() } else modifier,
-        style = akiTextStyle(style, tone.color, tabular).copy(textAlign = align),
+        modifier = if (skeleton) box.background(Aki.colors.secondary, RoundedCornerShape(6.dp)) else box,
+        style = akiTextStyle(style, if (skeleton) Color.Transparent else tone.color, tabular).copy(textAlign = align),
         maxLines = lines ?: Int.MAX_VALUE,
         minLines = if (reserves && lines != null) lines else 1,
         overflow = TextOverflow.Ellipsis,

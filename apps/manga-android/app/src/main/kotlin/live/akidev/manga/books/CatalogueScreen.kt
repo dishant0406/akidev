@@ -79,12 +79,12 @@ fun CatalogueScreen(ref: CatalogueRef) {
         if (search != null) item { AkiInput(Copy.Books.searchThisCatalogue, term, { term = it }, icon = "search", onSubmit = { scope.launch { run() } }, onClear = { searched = null; scope.launch { load(ref.url) } }) }
         val error = failure
         if (error != null) item { AkiEmptyState(error.title, error.message, Modifier.heightIn(min = 260.dp), action = AkiAction(Copy.Home.tryAgain) { scope.launch { load(if (searched == null) ref.url else null) } }) }
-        else if (feed == null) item { Box(Modifier.fillMaxWidth().heightIn(min = 200.dp), contentAlignment = Alignment.Center) { AkiSpinner() } }
+        else if (feed == null) item { AkiListSkeleton(rows = 5) }
         else if (items.isEmpty()) item { AkiEmptyState(Copy.Library.nothingHere, Copy.Books.catalogueEmpty, Modifier.heightIn(min = 240.dp)) }
         items(items.size) { index -> CatalogueItemRow(items[index], search) }
         next?.let { address ->
             item {
-                if (loadingMore) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { AkiSpinner() }
+                if (loadingMore) AkiListSkeleton(rows = 2)
                 else AkiButton(Copy.Home.showMore, fullWidth = true) {
                     scope.launch {
                         loadingMore = true

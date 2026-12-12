@@ -121,7 +121,7 @@ private fun LazyListScope.everySource(model: AppModel, open: (String, Card) -> U
     if (model.discover.submitted.isNotEmpty()) {
         searchResults(model.discover.global, open)
     } else if (feed.shelves.isEmpty() && feed.loading) {
-        item { Box(Modifier.fillMaxWidth().heightIn(min = 280.dp), contentAlignment = Alignment.Center) { AkiSpinner() } }
+        item { AkiFeedSkeleton() }
     } else if (feed.shelves.isEmpty()) {
         item { AkiEmptyState(Copy.Home.nothingToShow, Copy.Home.noSourceReturnedSeries, Modifier.heightIn(min = 320.dp)) }
     } else {
@@ -183,7 +183,7 @@ private fun LazyListScope.oneSource(model: AppModel, columns: Int, open: (String
             )
         }
     } else if (browse.items.isEmpty()) {
-        item { Box(Modifier.fillMaxWidth().heightIn(min = 240.dp), contentAlignment = Alignment.Center) { AkiSpinner() } }
+        item { AkiFeedSkeleton(ranked = true) }
     } else if (discover.submitted.isEmpty() && discover.choices.isEmpty()) {
         sourceFeed(model, columns, open)
     } else {

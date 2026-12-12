@@ -145,7 +145,7 @@ private fun LazyListScope.results(across: BookSearchAcross) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             AkiText(group.name, AkiTextStyle.Heading, isHeading = true)
             when (val answer = group.answer) {
-                CatalogueAnswer.Loading -> Box(Modifier.fillMaxWidth().heightIn(min = 60.dp), contentAlignment = Alignment.Center) { AkiSpinner() }
+                CatalogueAnswer.Loading -> AkiListSkeleton(rows = 2)
                 is CatalogueAnswer.Failed -> AkiText(answer.message, AkiTextStyle.Caption, tone = AkiTone.Muted)
                 is CatalogueAnswer.Done -> {
                     if (answer.items.isEmpty()) AkiText(Copy.Books.noBooksFound, AkiTextStyle.Caption, tone = AkiTone.Muted)

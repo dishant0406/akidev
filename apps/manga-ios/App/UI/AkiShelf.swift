@@ -53,6 +53,8 @@ struct AkiPoster: View {
 
 /// The one title the feed leads with: a tall picture, a glass tag, the title and what tapping does.
 struct AkiBillboard: View {
+    /// Also the height of the feed's loading block, which has to match.
+    static let height: CGFloat = 440
     let title: String
     let cover: String?
     let tag: String
@@ -69,7 +71,7 @@ struct AkiBillboard: View {
             }
             .padding(20)
         }
-        .frame(height: 440)
+        .frame(height: Self.height)
         .clipShape(RoundedRectangle(cornerRadius: Aki.cardRadius, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: Aki.cardRadius, style: .continuous))
         // One element that reads the tag, the title and the action together.
