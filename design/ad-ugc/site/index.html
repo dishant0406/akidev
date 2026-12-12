@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#141d2b">
+<title>Chapter 80 - Read Manga Online</title>
+<style>
+  /* A made-up manga site for the ad. It copies the pattern of real reader sites (dark header, chapter and page
+     counter, long strip, ad slots), and no real site's name or logo. */
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #0b111b; color: #c9d3e0; font: 14px/1.3 -apple-system, "Helvetica Neue", sans-serif; -webkit-tap-highlight-color: transparent; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 12px; background: #141d2b; border-bottom: 1px solid #222e42; }
+  header svg { width: 22px; height: 22px; fill: none; stroke: #9fb0c8; stroke-width: 2; stroke-linecap: round; }
+  .mark { width: 30px; height: 30px; }
+  .count { font-size: 11px; color: #6f8099; line-height: 1.15; }
+  .count b { display: block; font-size: 15px; color: #dfe7f2; font-weight: 600; }
+  .gap { flex: 1; }
+  .user { width: 30px; height: 30px; border-radius: 50%; background: #2f7fd1; display: grid; place-items: center; }
+  .user svg { stroke: #fff; width: 16px; height: 16px; }
+  .grid { width: 30px; height: 30px; border-radius: 6px; background: #2f7fd1; display: grid; place-items: center; }
+  .grid svg { stroke: none; fill: #fff; width: 14px; height: 14px; }
+  .crumb { padding: 9px 12px; font-size: 12px; color: #6f8099; background: #0f1724; }
+  .crumb a { color: #5b9ee6; text-decoration: none; }
+  .nav { display: flex; gap: 8px; padding: 0 12px 10px; background: #0f1724; }
+  .nav span { flex: 1; text-align: center; padding: 8px 0; border-radius: 4px; background: #1b2638; color: #b8c5d8; font-size: 13px; }
+  .nav .sel { flex: 2; border: 1px solid #2b3a52; background: #121b29; }
+  img.pg { display: block; width: 100%; }
+
+  /* ad slots: the loud, cheap look of real ad network banners */
+  .slot { position: relative; margin: 0 auto; background: #fff; color: #111; overflow: hidden; }
+  .slot .by { position: absolute; top: 0; right: 0; padding: 1px 4px; font-size: 9px; color: #777; background: rgba(255,255,255,.85); }
+  .b320 { width: 320px; height: 50px; display: flex; align-items: center; gap: 8px; padding: 0 8px; margin: 8px auto; background: linear-gradient(#ffe45c, #ffb300); }
+  .b320 i { width: 36px; height: 36px; border-radius: 8px; background: #7a1fd1; display: grid; place-items: center; font-style: normal; font-size: 20px; }
+  .b320 b { font-size: 13px; line-height: 1.1; flex: 1; }
+  .b320 u { text-decoration: none; background: #18a63a; color: #fff; font-weight: 700; padding: 7px 10px; border-radius: 3px; font-size: 12px; }
+  .b300 { width: 300px; height: 250px; margin: 10px auto; background: #0d47a1; color: #fff; text-align: center; padding-top: 26px; }
+  .b300 h3 { font: 800 30px/1 "Arial Black", Arial, sans-serif; color: #ffeb3b; }
+  .b300 p { font-size: 15px; margin: 10px 20px; }
+  .b300 u { display: inline-block; margin-top: 12px; text-decoration: none; background: #ff3d00; padding: 12px 26px; font: 700 17px Arial, sans-serif; border-radius: 4px; }
+  .anchor { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: #fff; border-top: 1px solid #ccc; padding: 4px 0 calc(4px + env(safe-area-inset-bottom)); }
+  .anchor .x { position: absolute; top: -18px; right: 6px; width: 30px; height: 18px; background: #fff; border: 1px solid #ccc; border-bottom: 0; border-radius: 4px 4px 0 0; text-align: center; font-size: 12px; color: #555; }
+  .anchor .b320 { margin: 0 auto; background: #111; color: #fff; }
+  .anchor .b320 i { background: #e53935; }
+
+  /* the "install the app" sheet: these sites draw it to look like a system alert */
+  .dim { position: fixed; inset: 0; z-index: 8; background: rgba(0,0,0,.45); display: none; }
+  .dim.on { display: block; }
+  .vid { position: absolute; left: 0; right: 0; top: 34%; height: 230px; background: #000; }
+  .vid .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 10px; color: #fff; font-size: 12px; }
+  .vid .cls { position: absolute; top: 6px; right: 10px; color: #777; font-size: 18px; }
+  .alert { position: absolute; left: 50%; top: 50%; width: 272px; margin: -84px 0 0 -136px; border-radius: 14px; background: rgba(242,242,247,.97); color: #000; text-align: center; overflow: hidden; }
+  .alert h2 { font-size: 17px; font-weight: 600; padding: 19px 16px 3px; }
+  .alert p { font-size: 13px; padding: 0 16px 18px; line-height: 1.3; }
+  .alert a { display: block; border-top: .5px solid rgba(60,60,67,.36); padding: 11px; font-size: 17px; color: #007aff; text-decoration: none; }
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  <svg class="mark" viewBox="0 0 30 30" style="stroke:none"><path fill="#fff" d="M4 23V9l5 4 6-9 6 9 5-4v14z"/><path fill="#141d2b" d="M11 23v-6h8v6z"/></svg>
+  <div class="count">Chapter<b>80/214</b></div>
+  <div class="count">Page<b>12/31</b></div>
+  <div class="gap"></div>
+  <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+  <div class="user"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6 8-6s7 1.5 8 6"/></svg></div>
+  <div class="grid"><svg viewBox="0 0 14 14"><path d="M0 0h6v6H0zM8 0h6v6H8zM0 8h6v6H0zM8 8h6v6H8z"/></svg></div>
+</header>
+<div class="crumb"><a>Home</a> / <a>Manhwa</a> / Chapter 80</div>
+<div class="nav"><span>‹ Prev</span><span class="sel">Chapter 80 ▾</span><span>Next ›</span></div>
+
+<div class="slot b320"><span class="by">Ads ⓘ ✕</span><i>🐉</i><b>Idle Dragon Kingdom<br>Play free now!</b><u>INSTALL</u></div>
+<img class="pg" src="p/1.jpg" alt="">
+<img class="pg" src="p/2.jpg" alt="">
+<div class="slot b300"><span class="by">Ads ⓘ ✕</span><h3>VPN -83%</h3><p>Only today. Read without limits in your country.</p><u>GET THE DEAL</u></div>
+<img class="pg" src="p/3.jpg" alt="">
+<img class="pg" src="p/4.jpg" alt="">
+<div class="slot b320"><span class="by">Ads ⓘ ✕</span><i>🎁</i><b>Your reward is waiting<br>Tap to claim</b><u>OPEN</u></div>
+<img class="pg" src="p/5.jpg" alt="">
+<img class="pg" src="p/6.jpg" alt="">
+<img class="pg" src="p/7.jpg" alt="">
+
+<div class="anchor"><span class="x">✕</span><div class="slot b320"><span class="by">Ads ⓘ</span><i>▶</i><b>Download Manager HD<br>Fast &amp; free video saver</b><u>DOWNLOAD</u></div></div>
+
+<div class="dim" id="dim">
+  <div class="vid"><span class="cls">✕</span><div class="bar">▶&nbsp; 🔊&nbsp; 00:00 / 1:37:43 <span style="flex:1"></span> CC&nbsp; ⚙&nbsp; ⤢</div></div>
+  <div class="alert"><h2>Attention</h2><p>Please install the VPN App to continue reading in safe mode.</p><a>Install VPN App</a></div>
+</div>
+
+<script>
+  // Every tap opens an ad in a new tab, as on the real sites. ?sheet=1 also shows the "install" sheet.
+  const pages = ["verify", "reward", "vpn", "update", "download"];
+  let n = Number(new URLSearchParams(location.search).get("n") || 0);
+  document.addEventListener("click", () => window.open("go.html?k=" + pages[n++ % pages.length], "_blank"));
+  if (location.hash) scrollTo(0, Number(location.hash.slice(1)));
+  // the sheet jumps up a moment after the reader starts to scroll
+  const sheet = () => setTimeout(() => document.getElementById("dim").classList.add("on"), 500);
+  if (location.search.includes("sheet")) setTimeout(() => addEventListener("scroll", sheet, { once: true }), 800);
+</script>
+</body>
+</html>

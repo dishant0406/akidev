@@ -4,14 +4,32 @@
     {
       "name": "web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
       "port": 3000
     },
     {
       "name": "manga-demo-server",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["content/manga/demo-server.py", "8770"],
+      "runtimeArgs": [
+        "content/manga/demo-server.py",
+        "8770"
+      ],
       "port": 8770
+    },
+    {
+      "name": "ad-site",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8791",
+        "--directory",
+        "design/ad-ugc/site"
+      ],
+      "port": 8791
     }
   ]
 }

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loading…</title>
+<style>
+  /* The pages a tap on the made-up site opens. They copy the look of real redirect pages: plain, loud, one big button. */
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 16px/1.35 -apple-system, "Helvetica Neue", Arial, sans-serif; min-height: 100vh; text-align: center; }
+  section { display: none; min-height: 100vh; padding: 90px 22px 40px; }
+  section.on { display: block; }
+  .btn { display: block; margin: 22px auto 0; padding: 15px; max-width: 300px; border-radius: 6px; color: #fff; font: 700 19px Arial, sans-serif; }
+  small { display: block; margin-top: 18px; font-size: 11px; color: #999; }
+
+  #verify { background: #fff; color: #222; }
+  #verify .box { margin: 30px auto 0; width: 300px; height: 76px; border: 1px solid #d3d3d3; background: #f9f9f9; border-radius: 3px; display: flex; align-items: center; gap: 14px; padding: 0 14px; text-align: left; box-shadow: 0 0 4px rgba(0,0,0,.08); }
+  #verify .box i { width: 28px; height: 28px; border: 2px solid #c1c1c1; border-radius: 2px; background: #fff; }
+  #verify h1 { font-size: 24px; font-weight: 600; }
+  #verify p { margin-top: 12px; color: #555; }
+  #verify .btn { background: #1a73e8; }
+  #verify .arrow { font-size: 54px; color: #e53935; line-height: 1; margin-top: 14px; }
+
+  #reward { background: #0a7d28; color: #fff; padding-top: 70px; }
+  #reward .card { background: #fff; color: #222; border-radius: 8px; padding: 20px 16px 24px; }
+  #reward h1 { font: 800 26px Arial, sans-serif; color: #e53935; }
+  #reward p { margin-top: 10px; font-size: 15px; }
+  #reward .boxes { display: flex; justify-content: center; gap: 10px; margin-top: 18px; font-size: 54px; }
+  #reward .btn { background: #ff9800; }
+  #reward .t { margin-top: 14px; font-weight: 700; color: #e53935; }
+
+  #vpn { background: #101522; color: #fff; }
+  #vpn .sh { width: 96px; height: 110px; margin: 0 auto 22px; }
+  #vpn h1 { font-size: 23px; }
+  #vpn p { margin-top: 12px; color: #aab3c5; }
+  #vpn .btn { background: #00c853; }
+
+  #update { background: #f2f2f2; color: #222; }
+  #update .win { background: #fff; border: 1px solid #ccc; border-radius: 6px; text-align: left; overflow: hidden; }
+  #update .top { background: #e9e9e9; padding: 8px 12px; font-size: 13px; color: #555; border-bottom: 1px solid #ccc; }
+  #update .in { padding: 18px 16px 22px; }
+  #update h1 { font-size: 19px; }
+  #update p { margin-top: 10px; font-size: 14px; color: #444; }
+  #update .bar { height: 8px; background: #ddd; border-radius: 4px; margin-top: 16px; }
+  #update .bar i { display: block; width: 37%; height: 8px; background: #e53935; border-radius: 4px; }
+  #update .btn { background: #e53935; }
+
+  #download { background: #fff; color: #222; }
+  #download h1 { font-size: 22px; }
+  #download .f { margin: 20px auto 0; max-width: 300px; border: 1px dashed #bbb; padding: 14px; font-size: 14px; color: #555; }
+  #download .btn { background: #2e7d32; font-size: 24px; padding: 18px; }
+  #download .btn + .btn { background: #1565c0; font-size: 17px; padding: 13px; }
+</style>
+</head>
+<body>
+<section id="verify" data-title="Human verification" data-color="#ffffff">
+  <h1>Press “Allow” to verify<br>that you are not a robot</h1>
+  <div class="arrow">⬇</div>
+  <div class="box"><i></i><span>I'm not a robot</span></div>
+  <p>To access the page, tap <b>Allow</b> on the notification request.</p>
+  <span class="btn">ALLOW</span>
+</section>
+<section id="reward" data-title="(1) Reward pending" data-color="#0a7d28">
+  <div class="card">
+    <h1>Congratulations!</h1>
+    <p>Dear visitor, today <b>12 December 2026</b> you were chosen to take a short survey. Pick a box to see your gift.</p>
+    <div class="boxes">🎁🎁🎁</div>
+    <p class="t">Offer ends in 01:47</p>
+    <span class="btn">CLAIM NOW</span>
+  </div>
+</section>
+<section id="vpn" data-title="Secure VPN - Install" data-color="#101522">
+  <svg class="sh" viewBox="0 0 96 110"><path d="M48 4l40 14v30c0 28-17 48-40 58C25 96 8 76 8 48V18z" fill="#00c853"/><path d="M30 54l13 13 24-28" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h1>Your connection is not protected</h1>
+  <p>Install the VPN app to keep reading in safe mode. It takes 10 seconds.</p>
+  <span class="btn">INSTALL VPN APP</span>
+  <small>Advertisement</small>
+</section>
+<section id="update" data-title="Update required" data-color="#f2f2f2">
+  <div class="win"><div class="top">⚠ Browser message</div><div class="in">
+    <h1>Your browser is out of date</h1>
+    <p>Some pages may not load. Install the latest update to continue.</p>
+    <div class="bar"><i></i></div>
+    <span class="btn">UPDATE NOW</span>
+  </div></div>
+</section>
+<section id="download" data-title="Your file is ready" data-color="#ffffff">
+  <h1>Your file is ready</h1>
+  <div class="f">chapter_80_HD.zip · 48.2 MB</div>
+  <span class="btn">▼ DOWNLOAD</span>
+  <span class="btn">Download (mirror 2)</span>
+  <small>Advertisement</small>
+</section>
+<script>
+  // ?k= picks the page. A tap here opens the next one, so the tabs pile up.
+  const ids = [...document.querySelectorAll("section")].map((s) => s.id);
+  const k = new URLSearchParams(location.search).get("k") || "verify";
+  const s = document.getElementById(k);
+  s.classList.add("on");
+  document.title = s.dataset.title;
+  const m = document.createElement("meta"); m.name = "theme-color"; m.content = s.dataset.color; document.head.append(m);
+  document.addEventListener("click", () => window.open("go.html?k=" + ids[(ids.indexOf(k) + 1) % ids.length], "_blank"));
+</script>
+</body>
+</html>

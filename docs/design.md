@@ -1485,3 +1485,21 @@ The owner looked at `v7` and said the face clips look generated: the camera angl
 - Still too big, by my own stills: the brows and eyes on "Again?!" (about 4.6 to 5.3 s) and the full grin on "That is why Akidev exists" (about 12.7 to 14.9 s). The owner asked for small expressions, so these two moments are the first thing to judge.
 - After the render, two captions were trimmed in `video/index.html` so they end on their scene cut (`c13` and `c15`). `v8` was rendered before that, so the next render shows it.
 - Not verified: sound. Nobody has heard the new voice in the film yet: the read, how "Akidev" is said, and how the mouth matches the words in motion.
+
+## Book search keeps the book's text (2026-12-12)
+
+Searching a book was slow because every search did the whole job again. It opened the EPUB (a zip file), unzipped each chapter, read the HTML, worked out the styles, and only then looked for the words. The search itself was the small part. On War and Peace (Project Gutenberg, 1.7 MB EPUB) that was 70 to 180 ms for each search on a fast Mac. A phone is several times slower, and the search sheet runs a search each time you press search.
+
+What I chose: `crates/manga/src/book/search.rs` now reads the text of the book once and keeps it. A search after that only scans plain text. The call the apps make is the same as before (`book::search(path, query, limit)`), so the iOS and Android apps and `search_book` in the engine did not change.
+
+- The text of each block is kept three ways: the original, a folded copy (lower case, one character for each original character, so places still line up) and the word positions. One long string with a NUL between blocks lets one scan cover the whole book, and a find can never cross a block.
+- For the "nearest words" search, every different word (or run of words) is matched once, not once for each time it is written. "the" is written thousands of times in a novel and is judged once. The list of different words is kept for each word count the user asked for (the last three). A run of one word is the common case.
+- The fuzzy matcher judges each text on its own, so the list is shared out over threads. The answers are the same.
+- The kept text is let go when a minute passes without a search (a small thread watches for that), and only one book is kept at a time.
+- Chapters are read two for each thread, only as far as the search needs. A common word still stops after the first few chapters, like before.
+
+Measured (frozen benchmark, same books, same queries, before and after; the code is `crates/manga/examples/bench_search.rs`, the books and golden output are in `~/bench-book-search`): the output of 1,612 searches (7 books, four limits, accents, emoji, other scripts, overlapping letters, typos) is byte for byte the same, hash `e49a7e4aa3f602f5`. Search after the first one on War and Peace: median 100x or faster for most queries (53x for a typo in two words, 317x for "the"). Sum of the twelve timed queries: 1,682 ms to 14.4 ms (117x) on War and Peace, 144 ms to 1.8 ms (80x) on Alice, 2,584 ms to 11.4 ms on Alice repeated 30 times (derived book, so it is not a fair figure for words). The first search of a book is only 1.0x to 1.8x faster (War and Peace 178 ms to 100 ms), because reading the book is most of its cost and is still done once.
+
+Costs: about 30 MB more memory for War and Peace while the text is kept (peak 43 MB to 74 MB in the test, with a two-word typo search, which is the biggest part). A second search on the same book waits for the first to finish (before, two could run at once). Not measured on a phone, only on a Mac.
+
+Rejected: keeping a search index file on disk next to each book. It would make the first search fast too, but it needs a file format, a version, cleaning up when a book is removed, and it moves work to import. Rejected: remembering answers for a query. The kept text is not an answer, and each new query is still really searched.

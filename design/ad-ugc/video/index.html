@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      /* The look is the one of the store pictures (design/store-screenshots): one yellow, soft orbs, Katagami Sans
+         for big words with a white box behind them, Allo for small text, white chips with a yellow check. */
+      @font-face { font-family: "Title"; src: url("assets/fonts/katagami-sans-wght.woff2"); font-weight: 400 600; }
+      @font-face { font-family: "App"; src: url("assets/fonts/allo-wght.woff2"); font-weight: 400 600; }
+      :root { --ink: #111111; --yellow: #ffd21f; --white: #ffffff; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--yellow); }
+      #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: "App", sans-serif; color: var(--ink); }
+
+      .yellow { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(120% 70% at 20% 0%, #fff3a6 0%, #ffdf3d 38%, #ffd21f 100%); }
+      .orb { position: absolute; border-radius: 50%; background: radial-gradient(circle at 32% 28%, #fffbe0 0%, #ffe45c 35%, #f5b800 100%); box-shadow: 0 50px 100px -25px rgba(160, 100, 0, .45); }
+      .halo { position: absolute; border-radius: 50%; border: 11px solid rgba(255, 255, 255, .55); }
+      #bg { z-index: 1; }
+      #dark { position: absolute; inset: 0; z-index: 2; background: #101014; }
+
+      /* The phone: the recordings play in the screen, the real iPhone 17 frame lies over it. */
+      #rig { position: absolute; left: 160px; top: 150px; width: 760px; height: 1570px; z-index: 3; }
+      #floor { position: absolute; z-index: 1; left: 240px; top: 1620px; width: 600px; height: 170px; border-radius: 50%; background: rgba(90, 55, 0, .5); filter: blur(60px); }
+      #screen { position: absolute; left: 3.95%; top: 1.6%; width: 92.2%; height: 96.8%; border-radius: 12.6% / 6.1%; overflow: hidden; background: #000; }
+      #screen video, #screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      #frame { position: absolute; inset: 0; width: 100%; height: 100%; }
+      /* Where the finger is. A simulator recording shows no finger, so this is the grey dot of a screen recording. */
+      .touch { position: absolute; width: 92px; height: 92px; margin: -46px 0 0 -46px; border-radius: 50%; background: rgba(255, 255, 255, .55); border: 3px solid rgba(17, 17, 17, .3); box-shadow: 0 4px 14px rgba(0, 0, 0, .3); opacity: 0; z-index: 3; }
+
+      .chip { position: absolute; z-index: 6; display: flex; align-items: center; gap: 16px; padding: 18px 30px 18px 20px; border-radius: 60px; background: rgba(255, 255, 255, .94); border: 3px solid var(--white); box-shadow: 0 30px 50px -16px rgba(90, 55, 0, .45); font-weight: 600; font-size: 38px; line-height: 48px; white-space: nowrap; }
+      .chip i { width: 50px; height: 50px; border-radius: 50%; background: var(--yellow); display: grid; place-items: center; flex: none; }
+      .chip svg { width: 28px; height: 28px; fill: none; stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+      .chip.big { font-size: 62px; line-height: 76px; gap: 24px; padding: 28px 50px 28px 30px; border-radius: 90px; }
+      .chip.big i { width: 78px; height: 78px; }
+      .chip.big svg { width: 44px; height: 44px; }
+
+      /* The presenter. Each wrap is scaled for a push in; the video inside it is the timed clip. */
+      .face { position: absolute; inset: 0; z-index: 5; transform-origin: 50% 55%; }
+      .face video { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+
+      /* The words: a white box behind each line, a yellow box behind the word that matters. */
+      .cap { position: absolute; left: 260px; top: 1070px; width: 560px; white-space: nowrap; z-index: 8; text-align: center; }
+      .cap p { font-family: "Title", sans-serif; font-weight: 600; font-size: 62px; line-height: 86px; letter-spacing: -0.02em; }
+      .cap span { background: var(--white); padding: 6px 20px 10px; border-radius: 14px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+      .cap b { font-weight: 600; background: var(--yellow); padding: 0 10px 4px; margin: 0 -4px; border-radius: 10px; }
+      .cap.big p { font-size: 124px; line-height: 160px; }
+      .cap.big span { background: var(--yellow); padding: 4px 34px 14px; border-radius: 24px; }
+
+      /* The last scene: the icon and three promises, then where to get the app. */
+      #brand { position: absolute; inset: 0; z-index: 6; }
+      #icon { position: absolute; left: 375px; top: 360px; width: 330px; height: 330px; border-radius: 22%; box-shadow: 0 60px 70px -20px rgba(90, 55, 0, .6), 0 0 0 2px rgba(0, 0, 0, .08); }
+      #q { position: absolute; left: 250px; top: 296px; width: 580px; text-align: center; font-family: "Title", sans-serif; font-weight: 600; font-size: 110px; line-height: 118px; letter-spacing: -0.025em; }
+      #q mark { background: linear-gradient(transparent 14%, #fff 14%, #fff 92%, transparent 92%); color: var(--ink); padding: 0 .12em; }
+      #name { position: absolute; left: 250px; top: 770px; width: 580px; text-align: center; font-family: "Title", sans-serif; font-weight: 600; font-size: 130px; line-height: 150px; letter-spacing: -0.03em; }
+      .store { position: absolute; left: 300px; width: 480px; height: 116px; border-radius: 28px; background: var(--ink); color: var(--white); display: flex; align-items: center; justify-content: center; gap: 22px; text-align: left; }
+      .store svg { width: 60px; height: 60px; flex: none; }
+      .store small { display: block; font-size: 28px; font-weight: 400; opacity: .75; }
+      .store span { display: block; font-size: 40px; font-weight: 600; line-height: 46px; }
+      #apple { top: 950px; }
+      #play { top: 1086px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="33.6" data-width="1080" data-height="1920">
+      <audio id="sound" class="clip" data-start="0" data-duration="33.6" data-track-index="0" data-volume="1" src="assets/sound.wav"></audio>
+
+      <div id="bg" class="yellow">
+        <div class="orb" data-layout-allow-overflow style="left:-196px;top:837px;width:622px;height:622px"></div>
+        <div class="orb" data-layout-allow-overflow style="right:40px;top:560px;width:180px;height:180px"></div>
+        <div class="orb" data-layout-allow-overflow style="left:70px;top:1674px;width:98px;height:98px"></div>
+        <div class="halo" data-layout-allow-overflow style="right:-139px;top:1138px;width:425px;height:425px"></div>
+      </div>
+      <div id="floor"></div>
+      <!-- 5.3 to 11.05: the old way is on a dark stage -->
+      <div id="dark" class="clip" data-start="5.3" data-duration="5.75" data-track-index="1"></div>
+
+      <div id="rig">
+        <div id="screen">
+          <!-- the made-up site in the simulator's Safari -->
+          <video id="v-site" class="clip" data-start="5.3" data-duration="0.75" data-track-index="2" src="assets/site.mp4" muted playsinline></video>
+          <video id="v-ad1" class="clip" data-start="6.05" data-duration="0.45" data-track-index="2" src="assets/ad1.mp4" muted playsinline></video>
+          <video id="v-ad2" class="clip" data-start="6.5" data-duration="0.4" data-track-index="2" src="assets/ad2.mp4" muted playsinline></video>
+          <video id="v-ad3" class="clip" data-start="6.9" data-duration="0.4" data-track-index="2" src="assets/ad3.mp4" muted playsinline></video>
+          <video id="v-tabs" class="clip" data-start="7.3" data-duration="2.3" data-track-index="2" src="assets/tabs.mp4" muted playsinline></video>
+          <video id="v-tabs2" class="clip" data-start="9.6" data-duration="1.45" data-track-index="2" src="assets/tabs2.mp4" muted playsinline></video>
+          <!-- the real app -->
+          <video id="v-reader" class="clip" data-start="14.9" data-duration="5.2" data-track-index="2" src="assets/reader.mp4" muted playsinline></video>
+          <video id="v-scroll" class="clip" data-start="20.1" data-duration="1.2" data-track-index="2" src="assets/lib-scroll.mp4" muted playsinline></video>
+          <video id="v-tap" class="clip" data-start="21.3" data-duration="0.9" data-track-index="2" src="assets/lib-tap.mp4" muted playsinline></video>
+          <video id="v-series" class="clip" data-start="22.2" data-duration="0.9" data-track-index="2" src="assets/series.mp4" muted playsinline></video>
+          <video id="v-place" class="clip" data-start="23.1" data-duration="1" data-track-index="2" src="assets/place.mp4" muted playsinline></video>
+          <video id="v-dl" class="clip" data-start="24.1" data-duration="1.86" data-track-index="2" src="assets/dl.mp4" muted playsinline></video>
+          <img id="v-done" class="clip" data-start="25.96" data-duration="1.6" data-track-index="2" src="assets/downloaded.png" alt="" />
+          <div id="s0" class="touch" style="left:366px;top:976px"></div>
+          <div id="s1" class="touch" style="left:673px;top:587px"></div>
+          <div id="s2" class="touch" style="left:575px;top:261px"></div>
+          <div id="s3" class="touch" style="left:593px;top:1081px"></div>
+          <div id="r1" class="touch" style="left:244px;top:575px"></div>
+          <div id="r2" class="touch" style="left:506px;top:907px"></div>
+          <div id="r3" class="touch" style="left:349px;top:732px"></div>
+          <div id="r4" class="touch" style="left:183px;top:575px"></div>
+          <div id="r5" class="touch" style="left:350px;top:1395px"></div>
+          <div id="r6" class="touch" style="left:314px;top:462px"></div>
+          <div id="r7" class="touch" style="left:311px;top:635px"></div>
+        </div>
+        <img id="frame" src="assets/frame.png" alt="" />
+      </div>
+
+      <div id="chip-page" class="chip clip" data-start="23.15" data-duration="0.95" data-track-index="3" data-layout-allow-overlap style="left:610px;top:1250px"><i><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></i>Page 21</div>
+      <div id="chip-done" class="chip clip" data-start="26.05" data-duration="1.51" data-track-index="3" data-layout-allow-overlap style="left:560px;top:585px"><i><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></i>Downloaded</div>
+
+      <!-- 0 to 5.3: the hook -->
+      <div id="f1" class="face"><video id="face1" class="clip" data-start="0" data-duration="5.3" data-track-index="4" src="assets/face1.mp4" muted playsinline></video></div>
+
+      <!-- 11.05 to 14.9: the turn -->
+      <div id="f2" class="face"><video id="face2" class="clip" data-start="11.05" data-duration="3.85" data-track-index="4" src="assets/face2.mp4" muted playsinline></video></div>
+
+      <!-- 27.56 to the end: three promises, then where to get it -->
+      <div id="brand" class="clip" data-start="27.56" data-duration="6.04" data-track-index="4">
+        <div class="yellow">
+          <div class="orb" data-layout-allow-overflow style="right:-210px;top:900px;width:600px;height:600px"></div>
+          <div class="orb" data-layout-allow-overflow style="left:60px;top:470px;width:150px;height:150px"></div>
+          <div class="orb" data-layout-allow-overflow style="left:110px;top:1560px;width:90px;height:90px"></div>
+          <div class="halo" data-layout-allow-overflow style="left:-150px;top:1180px;width:400px;height:400px"></div>
+        </div>
+        <img id="icon" src="assets/icon.png" alt="Akidev" />
+        <div id="k1" class="chip big" style="left:180px;top:770px"><i><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></i>No account</div>
+        <div id="k2" class="chip big" style="left:430px;top:930px"><i><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></i>No ads</div>
+        <div id="k3" class="chip big" style="left:240px;top:1090px"><i><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></i>No tracking</div>
+        <div id="q" data-layout-allow-overlap>Tired of<br /><mark>pop-ups?</mark></div>
+        <div id="name" data-layout-allow-overlap>Akidev</div>
+        <div id="apple" class="store" data-layout-allow-overlap>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" /></svg>
+          <div><small>Download on the</small><span>App Store</span></div>
+        </div>
+        <div id="play" class="store" data-layout-allow-overlap>
+          <svg viewBox="0 0 24 24"><path fill="currentColor" d="M5.2 2.6c-.5.3-.8.8-.8 1.5v15.8c0 .7.3 1.2.8 1.5.5.3 1.1.2 1.7-.1l13.6-7.9c.5-.3.8-.8.8-1.3s-.3-1-.8-1.3L6.9 2.7c-.6-.3-1.2-.4-1.7-.1z" /><path d="M4.5 3.4 13.1 12l-8.6 8.6M13.1 12l2.9-2.9M13.1 12l2.9 2.9" fill="none" stroke="#111111" stroke-width=".7" stroke-linejoin="round" /></svg>
+          <div><small>Get it on</small><span>Google Play</span></div>
+        </div>
+      </div>
+
+      <!-- The words. One group at a time. -->
+      <div id="c1" class="cap clip" data-start="0" data-duration="1.3" data-track-index="6"><p><span>Manga readers.</span></p></div>
+      <div id="c2" class="cap clip" data-start="1.4" data-duration="1.5" data-track-index="6"><p><span>You <b>tap</b> the page</span></p></div>
+      <div id="c3" class="cap clip" data-start="2.95" data-duration="1.6" data-track-index="6"><p><span>A random site<br />opens</span></p></div>
+      <div id="c4" class="cap big clip" data-start="4.6" data-duration="0.7" data-track-index="6"><p><span>Again?!</span></p></div>
+      <div id="c5" class="cap clip" data-start="5.45" data-duration="1.8" data-track-index="6"><p><span>A <b>pop-up</b><br />on every page</span></p></div>
+      <div id="c6" class="cap clip" data-start="7.3" data-duration="2.1" data-track-index="6"><p><span><b>20 tabs</b> open</span></p></div>
+      <div id="c7" class="cap clip" data-start="9.6" data-duration="1.45" data-track-index="6"><p><span>Your chapter<br />is <b>lost</b></span></p></div>
+      <div id="c8" class="cap clip" data-start="11.05" data-duration="1.6" data-track-index="6"><p><span>Okay. <b>Stop.</b></span></p></div>
+      <div id="c9" class="cap clip" data-start="12.7" data-duration="2.2" data-track-index="6"><p><span>That is why<br /><b>Akidev</b> exists</span></p></div>
+      <div id="c10" class="cap clip" data-start="14.9" data-duration="1.42" data-track-index="6"><p><span>Tap <b>anywhere</b></span></p></div>
+      <div id="c11" class="cap clip" data-start="16.35" data-duration="1.32" data-track-index="6"><p><span>Nothing jumps<br />at you</span></p></div>
+      <div id="c12" class="cap clip" data-start="17.7" data-duration="1.9" data-track-index="6"><p><span>The reader has<br /><b>no ads</b></span></p></div>
+      <div id="c13" class="cap big clip" data-start="19.64" data-duration="0.46" data-track-index="6"><p><span>None.</span></p></div>
+      <div id="c14" class="cap clip" data-start="20.25" data-duration="1.65" data-track-index="6"><p><span>Stop hunting for<br />your chapter</span></p></div>
+      <div id="c15" class="cap clip" data-start="21.92" data-duration="2.18" data-track-index="6"><p><span>It keeps <b>your place</b><br />in every series</span></p></div>
+      <div id="c16" class="cap clip" data-start="24.38" data-duration="1.5" data-track-index="6"><p><span>Keep reading<br />with <b>no signal</b></span></p></div>
+      <div id="c17" class="cap clip" data-start="25.9" data-duration="1.66" data-track-index="6"><p><span>Chapters <b>download</b><br />to your phone</span></p></div>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const out = "expo.out";
+
+      // Each group of words comes up a little at its own start.
+      document.querySelectorAll(".cap").forEach((cap) => {
+        if (cap.id === "c1") return; // the first words are on the first frame, because that frame is the thumbnail
+        tl.fromTo(cap.firstElementChild, { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.16, ease: out }, Number(cap.dataset.start));
+      });
+
+      // The grey dot shows a tap. With `drag` it moves that many pixels while it is down.
+      const tap = (id, at, hold = 0.06, drag = 0) => {
+        tl.fromTo(id, { scale: 1.3, y: 0, opacity: 0 }, { keyframes: [
+          { scale: 1, opacity: 1, duration: 0.08, ease: "power2.out" },
+          { y: drag, duration: hold, ease: "power1.inOut" },
+          { scale: 1.2, opacity: 0, duration: 0.18, ease: "power1.out" },
+        ] }, at);
+      };
+      // The camera: the phone moves up when the thing to see is at the foot of the screen.
+      const look = (at, from, to, time) => tl.fromTo("#rig, #floor", { y: from }, { y: to, duration: time, ease: "power3.inOut", immediateRender: false }, at);
+      // A chip comes in with a small turn and stays to the end of its clip.
+      const chip = (id, at, turn) => tl.fromTo(id, { y: 26, rotation: turn - 5, opacity: 0 }, { y: 0, rotation: turn, opacity: 1, duration: 0.3, ease: out }, at);
+
+      // The hook and the turn: one hard punch-in cut on the strong words, the way a phone edit does it.
+      tl.set("#f1", { scale: 1.14 }, 4.6);
+      tl.set("#f2", { scale: 1.12 }, 12.7);
+
+      // The old way: scroll, the sheet, three ad tabs, then the tab view with its real "20 Tabs" count.
+      tap("#s0", 5.32, 0.3, -314);
+      tap("#s1", 6.0);
+      tap("#s2", 6.46);
+      tap("#s3", 6.86);
+      look(7.5, 0, -330, 0.5);
+      look(11.1, -330, 0, 0.01); // the presenter covers the phone here
+
+      // The app: where the finger goes in each shot.
+      tap("#r1", 15.57);
+      tap("#r2", 16.11);
+      tap("#r3", 16.84);
+      tap("#r4", 21.85);
+      look(22.2, 0, -260, 0.4);
+      tap("#r5", 22.75);
+      chip("#chip-page", 23.15, 3);
+      look(24.1, -260, 0, 0.35);
+      tap("#r6", 24.3, 0.4);
+      tap("#r7", 25.45);
+      chip("#chip-done", 26.05, -4);
+
+      // The promises come one on each spoken beat. Then they leave, the icon goes up, and the store buttons come.
+      tl.fromTo("#icon", { scale: 0.86, rotationX: 14, rotationY: -18, rotation: 4, transformPerspective: 2100 }, { scale: 1, duration: 0.5, ease: out }, 27.56);
+      chip("#k1", 27.56, -4);
+      chip("#k2", 28.45, 3);
+      chip("#k3", 29.35, -2);
+      tl.fromTo("#brand .chip", { x: 0 }, { x: -60, opacity: 0, duration: 0.22, ease: "power2.in", stagger: 0.04, immediateRender: false }, 30.15);
+      tl.fromTo("#icon", { y: 0, scale: 1 }, { y: 130, scale: 0.6, rotationX: 0, rotationY: 0, rotation: 0, duration: 0.6, ease: out, immediateRender: false }, 30.3);
+      tl.fromTo("#q", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: out }, 30.37);
+      tl.fromTo("#name", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: out }, 30.57);
+      tl.fromTo(".store", { y: 30, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: out, stagger: 0.1 }, 30.92);
+
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

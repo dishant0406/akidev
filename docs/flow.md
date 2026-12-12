@@ -629,3 +629,14 @@ Edge cases:
 - A new voice take has new pause times. Then the `atrim` windows, the gains, the caption times `c1` to `c17`, the chips `k1` to `k3` and the end card times all need a new look. The face clips must also be made again, because they are locked to the take they were made from.
 - The speech-to-text node in the flow is no help for caption times. It gave back the prompt with the style tags in it, and its word times were up to 0.4 s late.
 - To get `v7` back: `design/ad-ugc/v7/` holds the `cut.sh` and `index.html` that built it. Copy them over the current ones, copy `eleven/face1-v7.mp4` and `eleven/face2-v7.mp4` back to `face1.mp4` and `face2.mp4`, then run steps 5 and 6 with `v7` as the name.
+
+## Searching inside a book (2026-12-12)
+
+1. In the reader the user opens search and sends words (`BookSheets.swift` on iOS, `BookSheets.kt` on Android). Both call `BookModel.search`, which calls `search_book` in the engine (`crates/manga-ffi/src/lib.rs`) off the main thread.
+2. `search_book` calls `book::search(path, words, 300)` in `crates/manga/src/book/search.rs`.
+3. `book_at` gives the kept text of that book, or starts one. The kept text is for one file (its path, size and change time). A different book replaces it.
+4. `Book::exact` scans the folded text for the words. If the text read so far has no more finds, it reads the next chapters (`read_more`, two for each thread) and goes on. It stops at 300 finds or the end of the book.
+5. If there is no exact find and the words are four characters or more, `Book::similar` reads the rest of the book and `near` looks for the nearest words, a typo or two away. These come back marked `similar`, best first inside one block.
+6. The hits (chapter, place in UTF-16 units, length, a line of words around it) go back to the app, which shows them and jumps there on a tap.
+
+Edge cases: empty words give an empty list. A chapter that cannot be read is skipped, the search goes on. A book that cannot be opened gives the error the old code gave. Words that hold a NUL character are searched block by block (`exact_each`). After a minute with no search the kept text is dropped, so the next search reads the book again (the same cost as the first search). Two searches on one book at the same time run one after the other.

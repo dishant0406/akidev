@@ -1,0 +1,1760 @@
+{
+  "ok": false,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": false,
+    "errorCount": 1,
+    "warningCount": 23,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"0\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"1.4\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"3\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"4.58\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"5.45\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"7.3\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"9.6\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"11.05\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"12.5\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"14.9\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"16.25\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"17.6\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"19.48\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"20.2\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"21.7\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"24.2\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "studio_missing_editable_id",
+        "severity": "warning",
+        "message": "<div class=\"cap\" data-start=\"25.8\" data-track-index=\"4\"> has no id, so Studio cannot use a stable edit target for its timeline and canvas controls.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add a stable, human-readable id such as id=\"hero-title\" or id=\"scene-1-card\" to every timeline-visible element you want agents or Studio to edit."
+      },
+      {
+        "code": "timeline_track_too_dense",
+        "severity": "warning",
+        "message": "This HTML file has 25 timed elements. Smaller sub-compositions keep timelines easier to read, iterate on, and diff.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move coherent scene groups into separate .html files under compositions/ and mount them from the parent with data-composition-src so the timeline stays easier to inspect, revise, and validate."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"pop\"> is a timeline element that contains nested <div id=\"browser\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#pop",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"pop\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"no1\"> is a timeline element that contains nested <div>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#no1",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"no1\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"no2\"> is a timeline element that contains nested <div>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#no2",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"no2\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"no3\"> is a timeline element that contains nested <div>. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#no3",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"no3\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"end\"> is a timeline element that contains nested <div id=\"end-q\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#end",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"end\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "missing_local_asset",
+        "severity": "error",
+        "message": "<img> element references local file(s) not found in the project: assets/downloaded.png. The renderer will silently skip these and produce a video with missing visuals.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/dishants/projects/akidev/design/ad-ugc/video/index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Add \"assets/downloaded.png\" to the project directory, or update the src attribute to point to an existing file. Common cause: captured asset filenames are unreliable (heygen-logo.svg often contains Google, nvidia-logo.svg may contain Autodesk, etc.). Open the contact sheets and verify the file actually exists at this path before referencing it."
+      }
+    ],
+    "filesScanned": 1
+  },
+  "runtime": {
+    "ok": false,
+    "errorCount": 1,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "http_error",
+        "severity": "error",
+        "message": "404 loading assets/downloaded.png",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "main",
+          "data-start": "0",
+          "data-duration": "33.6",
+          "data-width": "1080",
+          "data-height": "1920"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1080,
+          "height": 1920
+        },
+        "time": 0,
+        "url": "http://127.0.0.1:58850/assets/downloaded.png"
+      }
+    ]
+  },
+  "layout": {
+    "ok": false,
+    "errorCount": 5,
+    "warningCount": 20,
+    "infoCount": 3,
+    "findings": [
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 9.333,
+        "selector": "#p3 > u:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 377.44,
+          "top": 1172.12,
+          "right": 523.45,
+          "bottom": 1220.6,
+          "width": 146.01,
+          "height": 48.48
+        },
+        "containerSelector": "[data-start=\"7.3\"] > span:nth-of-type(1) > b:nth-of-type(1)",
+        "text": "INSTALL",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 377.44,
+          "y": 1172.12,
+          "width": 146.01,
+          "height": 48.48
+        },
+        "firstSeen": 6.57,
+        "lastSeen": 10.887,
+        "occurrences": 23,
+        "heldMs": 4317,
+        "times": [
+          6.57,
+          6.758,
+          6.945,
+          7.133,
+          7.508,
+          7.696,
+          7.884,
+          8.072,
+          8.259,
+          8.447,
+          8.635,
+          8.822,
+          9.01,
+          9.198,
+          9.333,
+          9.385,
+          9.761,
+          9.949,
+          10.136,
+          10.324,
+          10.512,
+          10.699,
+          10.887
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 9.761,
+        "selector": "#p4 > i:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 632.35,
+          "top": 1256.22,
+          "right": 686.17,
+          "bottom": 1297.28,
+          "width": 53.82,
+          "height": 41.06
+        },
+        "containerSelector": "[data-start=\"9.6\"] > span:nth-of-type(1) > b:nth-of-type(1)",
+        "text": "AD",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 632.35,
+          "y": 1256.22,
+          "width": 53.82,
+          "height": 41.06
+        },
+        "firstSeen": 6.758,
+        "lastSeen": 10.887,
+        "occurrences": 10,
+        "heldMs": 1126.0000000000011,
+        "times": [
+          6.758,
+          6.945,
+          7.133,
+          9.761,
+          9.949,
+          10.136,
+          10.324,
+          10.512,
+          10.699,
+          10.887
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 9.761,
+        "selector": "#p2 > p:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 501.65,
+          "top": 703.8,
+          "right": 774.91,
+          "bottom": 847.35,
+          "width": 273.26,
+          "height": 143.55
+        },
+        "containerSelector": "#lost",
+        "text": "HOT SALE -90%",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 501.65,
+          "y": 703.8,
+          "width": 273.26,
+          "height": 143.55
+        },
+        "firstSeen": 9.761,
+        "lastSeen": 10.887,
+        "occurrences": 7,
+        "heldMs": 1126.0000000000011,
+        "times": [
+          9.761,
+          9.949,
+          10.136,
+          10.324,
+          10.512,
+          10.699,
+          10.887
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 9.761,
+        "selector": "#p2 > u:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 578.59,
+          "top": 872.46,
+          "right": 676.9,
+          "bottom": 920.03,
+          "width": 98.31,
+          "height": 47.57
+        },
+        "containerSelector": "#lost",
+        "text": "OPEN",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 578.59,
+          "y": 872.46,
+          "width": 98.31,
+          "height": 47.57
+        },
+        "firstSeen": 9.761,
+        "lastSeen": 10.887,
+        "occurrences": 7,
+        "heldMs": 1126.0000000000011,
+        "times": [
+          9.761,
+          9.949,
+          10.136,
+          10.324,
+          10.512,
+          10.699,
+          10.887
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "error",
+        "time": 9.761,
+        "selector": "#p3 > i:nth-of-type(1)",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 411.78,
+          "top": 936.9,
+          "right": 463.92,
+          "bottom": 975.48,
+          "width": 52.14,
+          "height": 38.58
+        },
+        "containerSelector": "#lost",
+        "text": "AD",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply. Decoration nobody needs to read can take data-layout-ignore.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 411.78,
+          "y": 936.9,
+          "width": 52.14,
+          "height": 38.58
+        },
+        "firstSeen": 9.761,
+        "lastSeen": 10.887,
+        "occurrences": 7,
+        "heldMs": 1126.0000000000011,
+        "times": [
+          9.761,
+          9.949,
+          10.136,
+          10.324,
+          10.512,
+          10.699,
+          10.887
+        ]
+      },
+      {
+        "selector": "#ai1",
+        "dataAttributes": {
+          "data-start": "0",
+          "data-duration": "5.3",
+          "data-track-index": "3"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 62,
+          "y": 194,
+          "width": 168.31,
+          "height": 34
+        },
+        "time": 1.867,
+        "rect": {
+          "left": 62,
+          "top": 194,
+          "right": 230.31,
+          "bottom": 228,
+          "width": 168.31,
+          "height": 34
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "AI presenter",
+        "message": "<div> \"AI presenter\" is outside the safe area: TikTok (top edge), Instagram Reels (top edge), YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 1.867,
+        "lastSeen": 1.867,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          1.867
+        ]
+      },
+      {
+        "selector": "[data-start=\"1.4\"] > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 184.7,
+          "y": 1149,
+          "width": 710.58,
+          "height": 72
+        },
+        "time": 1.867,
+        "rect": {
+          "left": 184.7,
+          "top": 1149,
+          "right": 895.28,
+          "bottom": 1221,
+          "width": 710.58,
+          "height": 72
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "YOU THE PAGE TAP",
+        "message": "<span> \"YOU THE PAGE TAP\" is outside the safe area: TikTok (right edge), YouTube Shorts (right edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 1.867,
+        "lastSeen": 1.867,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          1.867
+        ]
+      },
+      {
+        "selector": "#url",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 199,
+          "y": 186,
+          "width": 288.09,
+          "height": 36
+        },
+        "time": 5.6,
+        "rect": {
+          "left": 199,
+          "top": 186,
+          "right": 487.09,
+          "bottom": 222,
+          "width": 288.09,
+          "height": 36
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "manga-site.example",
+        "message": "<div> \"manga-site.example\" is outside the safe area: TikTok (top edge), Instagram Reels (top edge), YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 5.6,
+        "lastSeen": 9.333,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          5.6,
+          9.333
+        ]
+      },
+      {
+        "selector": "#tabs",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 853.95,
+          "y": 179,
+          "width": 18.1,
+          "height": 49
+        },
+        "time": 5.6,
+        "rect": {
+          "left": 853.95,
+          "top": 179,
+          "right": 872.05,
+          "bottom": 228,
+          "width": 18.1,
+          "height": 49
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "1",
+        "message": "<div> \"1\" is outside the safe area: TikTok (top edge), Instagram Reels (top edge), YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 5.6,
+        "lastSeen": 9.333,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          5.6,
+          9.333
+        ]
+      },
+      {
+        "selector": "[data-start=\"5.45\"] > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 242.36,
+          "y": 1149,
+          "width": 595.27,
+          "height": 150
+        },
+        "time": 5.6,
+        "rect": {
+          "left": 242.36,
+          "top": 1149,
+          "right": 837.63,
+          "bottom": 1299,
+          "width": 595.27,
+          "height": 150
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "A ON EVERY PAGE POP-UP",
+        "message": "<span> \"A ON EVERY PAGE POP-UP\" is outside the safe area: TikTok (right and bottom edges), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 5.6,
+        "lastSeen": 5.6,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          5.6
+        ]
+      },
+      {
+        "selector": "#p4 > i:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 632.35,
+          "y": 1256.22,
+          "width": 53.82,
+          "height": 41.06
+        },
+        "time": 9.333,
+        "rect": {
+          "left": 632.35,
+          "top": 1256.22,
+          "right": 686.17,
+          "bottom": 1297.28,
+          "width": 53.82,
+          "height": 41.06
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "AD",
+        "message": "<i> \"AD\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 9.333,
+        "lastSeen": 9.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          9.333
+        ]
+      },
+      {
+        "selector": "#p4 > p:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 505.94,
+          "y": 1324.64,
+          "width": 274.57,
+          "height": 151.16
+        },
+        "time": 9.333,
+        "rect": {
+          "left": 505.94,
+          "top": 1324.64,
+          "right": 780.51,
+          "bottom": 1475.8,
+          "width": 274.57,
+          "height": 151.16
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "1 NEWMESSAGE",
+        "message": "<p> \"1 NEWMESSAGE\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 9.333,
+        "lastSeen": 9.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          9.333
+        ]
+      },
+      {
+        "selector": "#p4",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 584.67,
+          "y": 1490.57,
+          "width": 98.92,
+          "height": 50.72
+        },
+        "time": 9.333,
+        "rect": {
+          "left": 584.67,
+          "top": 1490.57,
+          "right": 683.59,
+          "bottom": 1541.29,
+          "width": 98.92,
+          "height": 50.72
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "READ",
+        "message": "<div> \"READ\" is outside the safe area: TikTok (bottom edge), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 9.333,
+        "lastSeen": 9.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          9.333
+        ]
+      },
+      {
+        "selector": "[data-start=\"7.3\"] > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 274.59,
+          "y": 1149,
+          "width": 530.8,
+          "height": 72
+        },
+        "time": 9.333,
+        "rect": {
+          "left": 274.59,
+          "top": 1149,
+          "right": 805.39,
+          "bottom": 1221,
+          "width": 530.8,
+          "height": 72
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "OPEN 20 TABS",
+        "message": "<span> \"OPEN 20 TABS\" is outside the safe area: TikTok (right edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 9.333,
+        "lastSeen": 9.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          9.333
+        ]
+      },
+      {
+        "selector": "#ai2",
+        "dataAttributes": {
+          "data-start": "11.05",
+          "data-duration": "3.85",
+          "data-track-index": "3"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 62,
+          "y": 194,
+          "width": 168.31,
+          "height": 34
+        },
+        "time": 13.067,
+        "rect": {
+          "left": 62,
+          "top": 194,
+          "right": 230.31,
+          "bottom": 228,
+          "width": 168.31,
+          "height": 34
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "AI presenter",
+        "message": "<div> \"AI presenter\" is outside the safe area: TikTok (top edge), Instagram Reels (top edge), YouTube Shorts (top edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 13.067,
+        "lastSeen": 13.067,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          13.067
+        ]
+      },
+      {
+        "selector": "[data-start=\"12.5\"] > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 254.02,
+          "y": 1149,
+          "width": 571.96,
+          "height": 150
+        },
+        "time": 13.067,
+        "rect": {
+          "left": 254.02,
+          "top": 1149,
+          "right": 825.98,
+          "bottom": 1299,
+          "width": 571.96,
+          "height": 150
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "THAT IS WHY EXISTS AKIDEV",
+        "message": "<span> \"THAT IS WHY EXISTS AKIDEV\" is outside the safe area: TikTok (right and bottom edges), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 13.067,
+        "lastSeen": 13.067,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          13.067
+        ]
+      },
+      {
+        "selector": "[data-start=\"16.25\"] > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 227.45,
+          "y": 1149,
+          "width": 625.1,
+          "height": 150
+        },
+        "time": 16.8,
+        "rect": {
+          "left": 227.45,
+          "top": 1149,
+          "right": 852.55,
+          "bottom": 1299,
+          "width": 625.1,
+          "height": 150
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "NOTHING JUMPSAT YOU",
+        "message": "<span> \"NOTHING JUMPSAT YOU\" is outside the safe area: TikTok (right and bottom edges), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 16.8,
+        "lastSeen": 16.8,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          16.8
+        ]
+      },
+      {
+        "selector": "[data-start=\"20.2\"] > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 170.89,
+          "y": 1149,
+          "width": 738.22,
+          "height": 150
+        },
+        "time": 20.533,
+        "rect": {
+          "left": 170.89,
+          "top": 1149,
+          "right": 909.11,
+          "bottom": 1299,
+          "width": 738.22,
+          "height": 150
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "STOP HUNTING FORYOUR CHAPTER",
+        "message": "<span> \"STOP HUNTING FORYOUR CHAPTER\" is outside the safe area: TikTok (right and bottom edges), Instagram Reels (bottom edge), YouTube Shorts (right and bottom edges).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 20.533,
+        "lastSeen": 20.533,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          20.533
+        ]
+      },
+      {
+        "selector": "[data-start=\"24.2\"] > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 219.52,
+          "y": 1147.19,
+          "width": 640.95,
+          "height": 153.53
+        },
+        "time": 24.267,
+        "rect": {
+          "left": 219.52,
+          "top": 1147.19,
+          "right": 860.47,
+          "bottom": 1300.72,
+          "width": 640.95,
+          "height": 153.53
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "KEEP READINGWITH NO SIGNAL",
+        "message": "<span> \"KEEP READINGWITH NO SIGNAL\" is outside the safe area: TikTok (right and bottom edges), Instagram Reels (bottom edge), YouTube Shorts (bottom edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 24.267,
+        "lastSeen": 24.267,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          24.267
+        ]
+      },
+      {
+        "selector": "#no1 > div:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 13.98,
+          "y": 516,
+          "width": 1052.04,
+          "height": 407
+        },
+        "time": 28,
+        "rect": {
+          "left": 13.98,
+          "top": 516,
+          "right": 1066.02,
+          "bottom": 923,
+          "width": 1052.04,
+          "height": 407
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "NOACCOUNT",
+        "message": "<div> \"NOACCOUNT\" is outside the safe area: TikTok (left and right edges), Instagram Reels (left and right edges), YouTube Shorts (left and right edges).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 28,
+        "lastSeen": 28,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          28
+        ]
+      },
+      {
+        "selector": "#end-q",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 159.23,
+          "y": 271,
+          "width": 761.54,
+          "height": 87
+        },
+        "time": 31.733,
+        "rect": {
+          "left": 159.23,
+          "top": 271,
+          "right": 920.77,
+          "bottom": 358,
+          "width": 761.54,
+          "height": 87
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Tired of pop-ups?",
+        "message": "<div> \"Tired of pop-ups?\" is outside the safe area: YouTube Shorts (top and right edges).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 31.733,
+        "lastSeen": 33.567,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          31.733,
+          33.567
+        ]
+      },
+      {
+        "selector": "#end-name",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 254.86,
+          "y": 722,
+          "width": 570.27,
+          "height": 206
+        },
+        "time": 31.733,
+        "rect": {
+          "left": 254.86,
+          "top": 722,
+          "right": 825.13,
+          "bottom": 928,
+          "width": 570.27,
+          "height": 206
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Akidev",
+        "message": "<div> \"Akidev\" is outside the safe area: TikTok (right edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 31.733,
+        "lastSeen": 33.567,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          31.733,
+          33.567
+        ]
+      },
+      {
+        "selector": "#end-play > div:nth-of-type(1) > small:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 702.06,
+          "y": 1006.5,
+          "width": 95.49,
+          "height": 29
+        },
+        "time": 33.567,
+        "rect": {
+          "left": 702.06,
+          "top": 1006.5,
+          "right": 797.55,
+          "bottom": 1035.5,
+          "width": 95.49,
+          "height": 29
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Get it on",
+        "message": "<small> \"Get it on\" is outside the safe area: TikTok (right edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 33.567,
+        "lastSeen": 33.567,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          33.567
+        ]
+      },
+      {
+        "selector": "#end-play > div:nth-of-type(1) > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 702.06,
+          "y": 1034.5,
+          "width": 231.88,
+          "height": 49
+        },
+        "time": 33.567,
+        "rect": {
+          "left": 702.06,
+          "top": 1034.5,
+          "right": 933.94,
+          "bottom": 1083.5,
+          "width": 231.88,
+          "height": 49
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "Google Play",
+        "message": "<span> \"Google Play\" is outside the safe area: TikTok (right edge), YouTube Shorts (right edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 33.567,
+        "lastSeen": 33.567,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          33.567
+        ]
+      },
+      {
+        "selector": "#end-line",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 231.45,
+          "y": 1170,
+          "width": 617.1,
+          "height": 46
+        },
+        "time": 33.567,
+        "rect": {
+          "left": 231.45,
+          "top": 1170,
+          "right": 848.55,
+          "bottom": 1216,
+          "width": 617.1,
+          "height": 46
+        },
+        "code": "outside_safe_zone",
+        "severity": "warning",
+        "text": "No account · No ads · No tracking",
+        "message": "<div> \"No account · No ads · No tracking\" is outside the safe area: TikTok (right edge).",
+        "fixHint": "Move the text inside the safe area, or mark text meant to sit there with data-layout-allow-safe-zone.",
+        "firstSeen": 33.567,
+        "lastSeen": 33.567,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          33.567
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 9.333,
+        "selector": "#p2 > u:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 578.59,
+          "top": 872.46,
+          "right": 676.9,
+          "bottom": 920.03,
+          "width": 98.31,
+          "height": 47.57
+        },
+        "containerSelector": "#p3",
+        "text": "OPEN",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 0.22,
+        "lifetime": {
+          "start": 5.3,
+          "end": 11.05
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 578.59,
+          "y": 872.46,
+          "width": 98.31,
+          "height": 47.57
+        },
+        "firstSeen": 9.333,
+        "lastSeen": 9.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          9.333
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 9.333,
+        "selector": "#p3 > p:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 304.66,
+          "top": 1007.12,
+          "right": 587.1,
+          "bottom": 1149.24,
+          "width": 282.44,
+          "height": 142.12
+        },
+        "containerSelector": "[data-start=\"7.3\"] > span:nth-of-type(1)",
+        "text": "INSTALLTHIS NOW",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 0.17,
+        "lifetime": {
+          "start": 5.3,
+          "end": 11.05
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 304.66,
+          "y": 1007.12,
+          "width": 282.44,
+          "height": 142.12
+        },
+        "firstSeen": 9.333,
+        "lastSeen": 9.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          9.333
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 9.333,
+        "selector": "#p3 > u:nth-of-type(1)",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 377.44,
+          "top": 1172.12,
+          "right": 523.45,
+          "bottom": 1220.6,
+          "width": 146.01,
+          "height": 48.48
+        },
+        "containerSelector": "[data-start=\"7.3\"] > span:nth-of-type(1)",
+        "text": "INSTALL",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "lifetime": {
+          "start": 5.3,
+          "end": 11.05
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 377.44,
+          "y": 1172.12,
+          "width": 146.01,
+          "height": 48.48
+        },
+        "firstSeen": 9.333,
+        "lastSeen": 9.333,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          9.333
+        ]
+      }
+    ],
+    "duration": 33.6,
+    "samples": [
+      1.867,
+      5.6,
+      9.333,
+      13.067,
+      16.8,
+      20.533,
+      24.267,
+      28,
+      31.733,
+      33.567
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 28,
+    "truncated": false,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 10,
+      "faces": 2
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "samples": [
+      1.867,
+      9.333,
+      16.8,
+      24.267,
+      31.733
+    ],
+    "checked": 26,
+    "passed": 26
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 4,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "The film's last line \"App Store\" (2 words) is on screen 1.93 s (±0.01 s), under the 2.00 s a closing line needs: hold it about 0.5 s + 0.3 s a word and at least 2 s before the film ends; see references/motion.md.",
+        "text": "App Store",
+        "selector": "#end-apple > div:nth-of-type(1) > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 251.05,
+          "y": 1039.68,
+          "width": 193.89,
+          "height": 49
+        },
+        "time": 31.671,
+        "words": 2,
+        "seconds": 1.933,
+        "floorSeconds": 2,
+        "measured": [
+          {
+            "time": 31.352,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 31.477,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 31.601,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 31.726,
+            "opacity": 0.87,
+            "heightPx": 49
+          },
+          {
+            "time": 31.851,
+            "opacity": 1,
+            "heightPx": 49
+          },
+          {
+            "time": 31.976,
+            "opacity": 1,
+            "heightPx": 49
+          },
+          {
+            "time": 32.101,
+            "opacity": 1,
+            "heightPx": 49
+          },
+          {
+            "time": 33.1,
+            "opacity": 1,
+            "heightPx": 49
+          },
+          {
+            "time": 33.225,
+            "opacity": 1,
+            "heightPx": 49
+          },
+          {
+            "time": 33.35,
+            "opacity": 1,
+            "heightPx": 49
+          },
+          {
+            "time": 33.475,
+            "opacity": 1,
+            "heightPx": 49
+          }
+        ]
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 2 text elements stay under it for 0.5 s or more, the smallest \"Download on the\" at 24 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "Download on the",
+        "selector": "#end-apple > div:nth-of-type(1) > small:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 251.05,
+          "y": 1011.68,
+          "width": 191.81,
+          "height": 29
+        },
+        "time": 31.726,
+        "times": [
+          31.726,
+          31.851
+        ],
+        "fontPx": 24,
+        "floorPx": 28,
+        "seconds": 1.874,
+        "elements": [
+          {
+            "selector": "#end-apple > div:nth-of-type(1) > small:nth-of-type(1)",
+            "text": "Download on the",
+            "fontPx": 24,
+            "time": 31.726,
+            "seconds": 1.874
+          },
+          {
+            "selector": "#end-play > div:nth-of-type(1) > small:nth-of-type(1)",
+            "text": "Get it on",
+            "fontPx": 24,
+            "time": 31.851,
+            "seconds": 1.749
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "The film's last line \"Google Play\" (2 words) is on screen 1.83 s (±0.01 s), under the 2.00 s a closing line needs: hold it about 0.5 s + 0.3 s a word and at least 2 s before the film ends; see references/motion.md.",
+        "text": "Google Play",
+        "selector": "#end-play > div:nth-of-type(1) > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 702.06,
+          "y": 1036.4,
+          "width": 231.88,
+          "height": 49
+        },
+        "time": 31.773,
+        "words": 2,
+        "seconds": 1.831,
+        "floorSeconds": 2,
+        "measured": [
+          {
+            "time": 31.477,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 31.601,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 31.726,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 31.851,
+            "opacity": 0.95,
+            "heightPx": 49
+          },
+          {
+            "time": 31.976,
+            "opacity": 1,
+            "heightPx": 49
+          },
+          {
+            "time": 32.101,
+            "opacity": 1,
+            "heightPx": 49
+          },
+          {
+            "time": 32.226,
+            "opacity": 1,
+            "heightPx": 49
+          },
+          {
+            "time": 33.1,
+            "opacity": 1,
+            "heightPx": 49
+          },
+          {
+            "time": 33.225,
+            "opacity": 1,
+            "heightPx": 49
+          },
+          {
+            "time": 33.35,
+            "opacity": 1,
+            "heightPx": 49
+          },
+          {
+            "time": 33.475,
+            "opacity": 1,
+            "heightPx": 49
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "The film's last line \"No account · No ads · No tracking\" (6 words) is on screen 1.40 s (±0.01 s), under the 2.00 s a closing line needs: hold it about 0.5 s + 0.3 s a word and at least 2 s before the film ends; see references/motion.md.",
+        "text": "No account · No ads · No tracking",
+        "selector": "#end-line",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 231.45,
+          "y": 1170,
+          "width": 617.0999999999999,
+          "height": 46
+        },
+        "time": 32.203,
+        "words": 6,
+        "seconds": 1.401,
+        "floorSeconds": 2,
+        "measured": [
+          {
+            "time": 31.851,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 31.976,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 32.101,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 32.226,
+            "opacity": 0.56,
+            "heightPx": 46
+          },
+          {
+            "time": 32.351,
+            "opacity": 0.95,
+            "heightPx": 46
+          },
+          {
+            "time": 32.476,
+            "opacity": 1,
+            "heightPx": 46
+          },
+          {
+            "time": 32.601,
+            "opacity": 1,
+            "heightPx": 46
+          },
+          {
+            "time": 33.1,
+            "opacity": 1,
+            "heightPx": 46
+          },
+          {
+            "time": 33.225,
+            "opacity": 1,
+            "heightPx": 46
+          },
+          {
+            "time": 33.35,
+            "opacity": 1,
+            "heightPx": 46
+          },
+          {
+            "time": 33.475,
+            "opacity": 1,
+            "heightPx": 46
+          }
+        ]
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 269
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}
