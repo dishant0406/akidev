@@ -90,16 +90,27 @@ pub fn parse_kept(text: &str) -> anyhow::Result<Picks> {
 
 fn clean(picks: &mut Picks) {
     for list in &mut picks.lists {
-        list.picks.retain(|p| !p.title.trim().is_empty() && p.title.len() <= 200);
+        list.picks
+            .retain(|p| !p.title.trim().is_empty() && p.title.len() <= 200);
         for pick in &mut list.picks {
-            pick.summary = pick.summary.take().map(|text| text.chars().take(400).collect::<String>()).filter(|text| !text.trim().is_empty());
-            pick.names.retain(|n| !n.trim().is_empty() && n.len() <= 200);
+            pick.summary = pick
+                .summary
+                .take()
+                .map(|text| text.chars().take(400).collect::<String>())
+                .filter(|text| !text.trim().is_empty());
+            pick.names
+                .retain(|n| !n.trim().is_empty() && n.len() <= 200);
             pick.names.truncate(6);
             pick.tags.truncate(6);
-            if !pick.cover.as_deref().is_some_and(|url| host_ok(url, &["anilist.co"])) {
+            if !pick
+                .cover
+                .as_deref()
+                .is_some_and(|url| host_ok(url, &["anilist.co"]))
+            {
                 pick.cover = None;
             }
-            pick.sources.retain(|s| host_ok(&s.url, &["reddit.com", "instagram.com"]));
+            pick.sources
+                .retain(|s| host_ok(&s.url, &["reddit.com", "instagram.com"]));
             pick.sources.truncate(3);
         }
     }
@@ -110,12 +121,21 @@ fn clean(picks: &mut Picks) {
 pub fn from_line(sources: &[PickSource]) -> String {
     let mut places: Vec<String> = Vec::new();
     for source in sources {
-        let place = if source.kind == "instagram" { "Instagram".to_string() } else { source.label.clone() };
+        let place = if source.kind == "instagram" {
+            "Instagram".to_string()
+        } else {
+            source.label.clone()
+        };
         if !places.contains(&place) {
             places.push(place);
         }
     }
-    let mut line = places.iter().take(2).cloned().collect::<Vec<_>>().join(" · ");
+    let mut line = places
+        .iter()
+        .take(2)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(" · ");
     if places.len() > 2 {
         line.push_str(&format!(" +{}", places.len() - 2));
     }
@@ -124,9 +144,15 @@ pub fn from_line(sources: &[PickSource]) -> String {
 
 /// An https address on one of the sites (or a part of one of them).
 fn host_ok(url: &str, sites: &[&str]) -> bool {
-    let Ok(url) = Url::parse(url) else { return false };
+    let Ok(url) = Url::parse(url) else {
+        return false;
+    };
     url.scheme() == "https"
-        && url.host_str().is_some_and(|host| sites.iter().any(|s| host == *s || host.ends_with(&format!(".{s}"))))
+        && url.host_str().is_some_and(|host| {
+            sites
+                .iter()
+                .any(|s| host == *s || host.ends_with(&format!(".{s}")))
+        })
 }
 
 /// Reads and checks the picks next to a source list. `base` is the list's address, which ends in `/`.
@@ -140,7 +166,11 @@ pub async fn fetch(base: &str) -> anyhow::Result<(String, Picks)> {
 }
 
 async fn get(url: &str, max: usize) -> anyhow::Result<Vec<u8>> {
-    let response = client().get(url).send().await.with_context(|| format!("could not reach {url}"))?;
+    let response = client()
+        .get(url)
+        .send()
+        .await
+        .with_context(|| format!("could not reach {url}"))?;
     if !response.status().is_success() {
         bail!("{url} answered {}", response.status());
     }
@@ -149,7 +179,12 @@ async fn get(url: &str, max: usize) -> anyhow::Result<Vec<u8>> {
 
 /// How alike two names are, 0 to 1 (Dice coefficient on pairs of letters). The job uses the same test.
 fn similarity(a: &str, b: &str) -> f64 {
-    let letters = |text: &str| -> Vec<char> { text.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect() };
+    let letters = |text: &str| -> Vec<char> {
+        text.to_lowercase()
+            .chars()
+            .filter(|c| c.is_alphanumeric())
+            .collect()
+    };
     let (a, b) = (letters(a), letters(b));
     if a.is_empty() || b.is_empty() {
         return 0.0;
@@ -186,13 +221,27 @@ pub struct Match {
 
 /// Bracket words that are shown as a label and taken out of the title. Other bracket text stays in the title.
 const LABELS: &[(&str, &str)] = &[
-    ("volume", "Volumes"), ("volumes", "Volumes"), ("vol", "Volumes"), ("tankobon", "Volumes"),
-    ("novel", "Novel"), ("light novel", "Novel"),
-    ("official", "Official"), ("licensed", "Official"),
-    ("colored", "Colour"), ("colour", "Colour"), ("color", "Colour"), ("full color", "Colour"), ("full colour", "Colour"),
+    ("volume", "Volumes"),
+    ("volumes", "Volumes"),
+    ("vol", "Volumes"),
+    ("tankobon", "Volumes"),
+    ("novel", "Novel"),
+    ("light novel", "Novel"),
+    ("official", "Official"),
+    ("licensed", "Official"),
+    ("colored", "Colour"),
+    ("colour", "Colour"),
+    ("color", "Colour"),
+    ("full color", "Colour"),
+    ("full colour", "Colour"),
     ("uncensored", "Uncensored"),
-    ("en", "English"), ("english", "English"), ("spanish", "Spanish"), ("portuguese", "Portuguese"), ("french", "French"),
-    ("indonesian", "Indonesian"), ("raw", "Raw"),
+    ("en", "English"),
+    ("english", "English"),
+    ("spanish", "Spanish"),
+    ("portuguese", "Portuguese"),
+    ("french", "French"),
+    ("indonesian", "Indonesian"),
+    ("raw", "Raw"),
 ];
 
 /// Takes known bracket words out of a title. Returns the clean title and the labels.
@@ -201,8 +250,14 @@ fn split_labels(title: &str) -> (String, Vec<String>) {
     let mut labels: Vec<String> = Vec::new();
     let mut rest = title;
     while let Some(open) = rest.find(['(', '[']) {
-        let closer = if rest[open..].starts_with('(') { ')' } else { ']' };
-        let Some(close) = rest[open..].find(closer).map(|at| open + at) else { break };
+        let closer = if rest[open..].starts_with('(') {
+            ')'
+        } else {
+            ']'
+        };
+        let Some(close) = rest[open..].find(closer).map(|at| open + at) else {
+            break;
+        };
         let inside = rest[open + 1..close].trim().to_lowercase().replace('.', "");
         clean.push_str(&rest[..open]);
         match LABELS.iter().find(|(word, _)| *word == inside) {
@@ -216,18 +271,30 @@ fn split_labels(title: &str) -> (String, Vec<String>) {
         rest = &rest[close + 1..];
     }
     clean.push_str(rest);
-    (clean.split_whitespace().collect::<Vec<_>>().join(" "), labels)
+    (
+        clean.split_whitespace().collect::<Vec<_>>().join(" "),
+        labels,
+    )
 }
 
 /// Lower case, no apostrophes, only letters and digits with single spaces.
 fn normal(text: &str) -> String {
-    let text: String = text.to_lowercase().chars().filter(|c| !matches!(c, '\'' | '\u{2019}')).collect();
-    text.split(|c: char| !c.is_alphanumeric()).filter(|word| !word.is_empty()).collect::<Vec<_>>().join(" ")
+    let text: String = text
+        .to_lowercase()
+        .chars()
+        .filter(|c| !matches!(c, '\'' | '\u{2019}'))
+        .collect();
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The last word, when it is a number: `doom breaker 2` is another work than `doom breaker`.
 fn trailing_number(text: &str) -> Option<&str> {
-    text.rsplit(' ').next().filter(|word| !word.is_empty() && word.chars().all(|c| c.is_ascii_digit()))
+    text.rsplit(' ')
+        .next()
+        .filter(|word| !word.is_empty() && word.chars().all(|c| c.is_ascii_digit()))
 }
 
 /// Whether a title a source returned is the title we look for (or one of its other names), and how sure.
@@ -246,14 +313,24 @@ pub fn classify(wanted: &[String], found: &str) -> Option<Match> {
         .filter(|(name, _)| !name.is_empty())
         .collect();
     if names.iter().any(|(name, _)| *name == seen) {
-        return Some(Match { title, exact: true, labels });
+        return Some(Match {
+            title,
+            exact: true,
+            labels,
+        });
     }
     let close = names.iter().any(|(name, colon)| {
         trailing_number(name) == trailing_number(&seen)
             && (*colon || !title.contains(':'))
-            && (similarity(name, &seen) >= 0.8 || seen.starts_with(&format!("{name} ")) || seen.starts_with(&format!("{name}s ")))
+            && (similarity(name, &seen) >= 0.8
+                || seen.starts_with(&format!("{name} "))
+                || seen.starts_with(&format!("{name}s ")))
     });
-    close.then_some(Match { title, exact: false, labels })
+    close.then_some(Match {
+        title,
+        exact: false,
+        labels,
+    })
 }
 
 #[cfg(test)]
@@ -282,7 +359,11 @@ mod tests {
 
     fn signed(text: &str) -> (Vec<u8>, String, String) {
         let (secret, public) = repo::generate_key().unwrap();
-        (text.as_bytes().to_vec(), repo::sign(text.as_bytes(), &secret).unwrap(), public)
+        (
+            text.as_bytes().to_vec(),
+            repo::sign(text.as_bytes(), &secret).unwrap(),
+            public,
+        )
     }
 
     #[test]
@@ -292,8 +373,15 @@ mod tests {
         assert_eq!(picks.lists.len(), 1, "a list with no picks is dropped");
         let pick = &picks.lists[0].picks;
         assert_eq!(pick.len(), 1, "a pick with no title is dropped");
-        assert_eq!(pick[0].sources.len(), 1, "only an https link on Reddit or Instagram stays");
-        assert_eq!(pick[0].cover.as_deref(), Some("https://s4.anilist.co/a.jpg"));
+        assert_eq!(
+            pick[0].sources.len(),
+            1,
+            "only an https link on Reddit or Instagram stays"
+        );
+        assert_eq!(
+            pick[0].cover.as_deref(),
+            Some("https://s4.anilist.co/a.jpg")
+        );
         assert!(picks.generated_ms().unwrap() > 1_700_000_000_000);
     }
 
@@ -319,19 +407,40 @@ mod tests {
     #[test]
     fn a_cover_off_anilist_is_dropped() {
         let (bytes, signature, key) = signed(&file().replace("s4.anilist.co", "tracker.example"));
-        assert_eq!(parse(&bytes, &signature, &key).unwrap().lists[0].picks[0].cover, None);
+        assert_eq!(
+            parse(&bytes, &signature, &key).unwrap().lists[0].picks[0].cover,
+            None
+        );
     }
 
     fn source(kind: &str, label: &str) -> PickSource {
-        PickSource { kind: kind.to_string(), label: label.to_string(), url: "https://www.reddit.com/r/x".to_string() }
+        PickSource {
+            kind: kind.to_string(),
+            label: label.to_string(),
+            url: "https://www.reddit.com/r/x".to_string(),
+        }
     }
 
     #[test]
     fn the_from_line_names_two_places_and_counts_the_rest() {
         assert_eq!(from_line(&[]), "");
         assert_eq!(from_line(&[source("reddit", "r/manhwa")]), "r/manhwa");
-        assert_eq!(from_line(&[source("reddit", "r/manhwa"), source("instagram", "Instagram reel"), source("instagram", "Instagram reel")]), "r/manhwa · Instagram");
-        assert_eq!(from_line(&[source("reddit", "r/a"), source("reddit", "r/b"), source("instagram", "Instagram reel")]), "r/a · r/b +1");
+        assert_eq!(
+            from_line(&[
+                source("reddit", "r/manhwa"),
+                source("instagram", "Instagram reel"),
+                source("instagram", "Instagram reel")
+            ]),
+            "r/manhwa · Instagram"
+        );
+        assert_eq!(
+            from_line(&[
+                source("reddit", "r/a"),
+                source("reddit", "r/b"),
+                source("instagram", "Instagram reel")
+            ]),
+            "r/a · r/b +1"
+        );
     }
 
     fn wanted() -> Vec<String> {
@@ -343,14 +452,32 @@ mod tests {
         let found = classify(&wanted(), "DOOM-BREAKER!").unwrap();
         assert!(found.exact);
         let found = classify(&wanted(), "Doom Breaker (Volume)").unwrap();
-        assert_eq!((found.title.as_str(), found.exact, found.labels), ("Doom Breaker", true, vec!["Volumes".to_string()]));
-        let found = classify(&["Tower of God".to_string()], "Tower of God [Official] (EN)").unwrap();
-        assert_eq!((found.title.as_str(), found.exact, found.labels), ("Tower of God", true, vec!["Official".to_string(), "English".to_string()]));
+        assert_eq!(
+            (found.title.as_str(), found.exact, found.labels),
+            ("Doom Breaker", true, vec!["Volumes".to_string()])
+        );
+        let found = classify(
+            &["Tower of God".to_string()],
+            "Tower of God [Official] (EN)",
+        )
+        .unwrap();
+        assert_eq!(
+            (found.title.as_str(), found.exact, found.labels),
+            (
+                "Tower of God",
+                true,
+                vec!["Official".to_string(), "English".to_string()]
+            )
+        );
     }
 
     #[test]
     fn a_title_with_more_words_is_close() {
-        let found = classify(&["Omniscient Reader".to_string()], "Omniscient Reader's Viewpoint").unwrap();
+        let found = classify(
+            &["Omniscient Reader".to_string()],
+            "Omniscient Reader's Viewpoint",
+        )
+        .unwrap();
         assert!(!found.exact);
         assert!(classify(&wanted(), "Doom Breaker Reborn").is_some());
         assert!(classify(&wanted(), "Doom Breakr").is_some_and(|m| !m.exact));
@@ -358,19 +485,37 @@ mod tests {
 
     #[test]
     fn another_work_is_not_a_match() {
-        assert_eq!(classify(&wanted(), "Doom Breaker 2"), None, "a different number is another series");
-        assert_eq!(classify(&["Solo Leveling".to_string()], "Solo Leveling: Ragnarok"), None, "a subtitle after a colon is a spin-off");
+        assert_eq!(
+            classify(&wanted(), "Doom Breaker 2"),
+            None,
+            "a different number is another series"
+        );
+        assert_eq!(
+            classify(&["Solo Leveling".to_string()], "Solo Leveling: Ragnarok"),
+            None,
+            "a subtitle after a colon is a spin-off"
+        );
         assert_eq!(classify(&wanted(), "Solo Leveling"), None);
         assert_eq!(classify(&wanted(), "  "), None);
-        assert!(classify(&["Mob Psycho 100".to_string()], "Mob Psycho 100").is_some(), "a number that is part of the title");
-        assert!(classify(&["Re: Zero".to_string()], "Re: Zero Chapter").is_some(), "the wanted title has the colon too");
+        assert!(
+            classify(&["Mob Psycho 100".to_string()], "Mob Psycho 100").is_some(),
+            "a number that is part of the title"
+        );
+        assert!(
+            classify(&["Re: Zero".to_string()], "Re: Zero Chapter").is_some(),
+            "the wanted title has the colon too"
+        );
     }
 
     #[test]
     fn unknown_bracket_words_stay_in_the_title() {
         let found = classify(&wanted(), "Doom Breaker (Remastered)");
         assert!(found.is_some_and(|m| m.title == "Doom Breaker (Remastered)" && !m.exact));
-        assert_eq!(classify(&wanted(), "Doom Breaker (Season 2)"), None, "a season is another entry in a source");
+        assert_eq!(
+            classify(&wanted(), "Doom Breaker (Season 2)"),
+            None,
+            "a season is another entry in a source"
+        );
     }
 
     #[test]

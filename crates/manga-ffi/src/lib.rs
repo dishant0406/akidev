@@ -929,7 +929,10 @@ impl Engine {
     /// The address of Akidev's own source list, when it was added.
     fn akidev_list(&self) -> Option<String> {
         let repos = self.store.repos().ok()?;
-        repos.into_iter().map(|(base, ..)| base).find(|base| base.starts_with(picks::AKIDEV_LIST))
+        repos
+            .into_iter()
+            .map(|(base, ..)| base)
+            .find(|base| base.starts_with(picks::AKIDEV_LIST))
     }
 }
 
@@ -957,12 +960,24 @@ fn picks_view(picks: picks::Picks, offline: bool) -> PicksView {
                     cover: p.cover,
                     mentions: p.mentions,
                     from: picks::from_line(&p.sources),
-                    sources: p.sources.into_iter().map(|s| PickSourceView { kind: s.kind, label: s.label, url: s.url }).collect(),
+                    sources: p
+                        .sources
+                        .into_iter()
+                        .map(|s| PickSourceView {
+                            kind: s.kind,
+                            label: s.label,
+                            url: s.url,
+                        })
+                        .collect(),
                 })
                 .collect(),
         })
         .collect();
-    PicksView { lists, generated_ms, offline }
+    PicksView {
+        lists,
+        generated_ms,
+        offline,
+    }
 }
 
 #[uniffi::export(async_runtime = "tokio")]
@@ -1173,10 +1188,15 @@ impl Engine {
     /// network. `force` skips the kept copy: a pull to refresh asks the network at once. `None`: Akidev's list is not added.
     /// A failed network gives the last kept copy, if there is one.
     pub async fn picks(&self, force: bool) -> Result<Option<PicksView>> {
-        let Some(base) = self.akidev_list() else { return Ok(None) };
+        let Some(base) = self.akidev_list() else {
+            return Ok(None);
+        };
         let now = now_ms();
         if !force {
-            if let Some(text) = self.store.listing_since(PICKS_KEPT, "v1", now - 6 * 3_600_000)? {
+            if let Some(text) = self
+                .store
+                .listing_since(PICKS_KEPT, "v1", now - 6 * 3_600_000)?
+            {
                 if let Ok(picks) = picks::parse_kept(&text) {
                     return Ok(Some(picks_view(picks, false)));
                 }
@@ -1187,7 +1207,11 @@ impl Engine {
                 self.store.keep_listing(PICKS_KEPT, "v1", &text, now)?;
                 Ok(Some(picks_view(picks, false)))
             }
-            Err(error) => match self.store.listing(PICKS_KEPT, "v1")?.and_then(|text| picks::parse_kept(&text).ok()) {
+            Err(error) => match self
+                .store
+                .listing(PICKS_KEPT, "v1")?
+                .and_then(|text| picks::parse_kept(&text).ok())
+            {
                 Some(picks) => Ok(Some(picks_view(picks, true))),
                 None => Err(error.into()),
             },
@@ -1196,7 +1220,11 @@ impl Engine {
 
     /// Whether a title a source gave is the title of a pick (or one of its other names), and how sure. `None`: not a match.
     pub fn pick_match(&self, wanted: Vec<String>, found: String) -> Option<PickMatchView> {
-        picks::classify(&wanted, &found).map(|m| PickMatchView { title: m.title, exact: m.exact, labels: m.labels })
+        picks::classify(&wanted, &found).map(|m| PickMatchView {
+            title: m.title,
+            exact: m.exact,
+            labels: m.labels,
+        })
     }
 
     pub fn repos(&self) -> Result<Vec<RepoInfo>> {
