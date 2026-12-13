@@ -259,6 +259,66 @@ enum Copy {
         static let mangaChoice = "Follow series from your sources and get alerts for new chapters."
         static let booksChoice = "Read EPUB books from your files or a catalogue. Akidev keeps your place."
         static let changeLaterHint = "You can change this at any time in Settings."
+        static let picksButton = "People are talking about"
+        static let picksTitle = "People are talking about"
+        static let picksAll = "All"
+        static let picksManhwa = "Manhwa"
+        static let picksManga = "Manga"
+        static let picksManhua = "Manhua"
+        static func picksThreads(_ count: Int) -> String { count == 1 ? "\(count) thread" : "\(count) threads" }
+        static func picksUpdated(_ ago: String) -> String { "Updated \(ago)" }
+        static let picksOffline = "You are offline. This is the last list that was saved."
+        static let picksUnavailable = "The list is not available now. Try again later."
+        static let picksTryAgain = "Try again"
+        static let picksWhy = "Why people talk about it"
+        static let picksWhere = "Where you can read it"
+        static let picksNotHere = "None of your sources has it yet."
+        static let picksOpenSources = "Open Sources"
+        static let picksReddit = "Reddit thread"
+        static let picksInstagram = "Instagram reel"
+        static let picksOngoing = "Ongoing"
+        static let picksFinished = "Finished"
+        static let picksOnHiatus = "On hiatus"
+        static let picksCancelled = "Cancelled"
+        static let picksSoon = "Not out yet"
+        static func picksRating(_ score: Int) -> String { "\(score) / 100" }
+        static let picksNothing = "Nothing in this group yet."
+        static func picksReadOn(_ source: String) -> String { "Read on \(source)" }
+        static let picksAddSource = "Add a source"
+        static func picksLooking(_ count: Int) -> String { count == 1 ? "Looking in \(count) source" : "Looking in \(count) sources" }
+        static func picksSearched(_ done: Int, _ total: Int) -> String { "Searched \(done) of \(total) sources" }
+        static func picksFoundIn(_ found: Int, _ total: Int) -> String { "Found in \(found) of \(total) sources" }
+        static func picksNotInSources(_ count: Int) -> String { count == 1 ? "Not in \(count) source" : "Not in \(count) sources" }
+        static func picksCouldNotSearch(_ count: Int) -> String { count == 1 ? "Could not search \(count) source" : "Could not search \(count) sources" }
+        static func picksCannotSearch(_ count: Int) -> String { count == 1 ? "\(count) source cannot search" : "\(count) sources cannot search" }
+        static let picksNotInYours = "Not in your sources"
+        static func picksSearchedFor(_ count: Int, _ title: String) -> String { "Searched \(count) sources for \(title)." }
+        static let picksSearchAgain = "Search again"
+        static let picksNoSources = "No sources yet"
+        static let picksNoSourcesBody = "Add a source and Akidev looks for this title in it."
+        static let picksSimilar = "Similar title"
+        static func picksMoreVersions(_ count: Int) -> String { count == 1 ? "+\(count) more version" : "+\(count) more versions" }
+        static func picksChapters(_ count: Int) -> String { count == 1 ? "\(count) chapter" : "\(count) chapters" }
+        static let picksMore = "More"
+        static let picksFactKind = "Kind"
+        static let picksFactStatus = "Status"
+        static let picksFactYear = "Year"
+        static let picksFactRating = "Rating"
+        static let picksFactThreads = "Threads"
+        static let picksNoAnswer = "No answer in 10 s"
+        static let picksHintNew = "Started in the last 14 months. Not finished."
+        static let picksHintNow = "Ongoing titles that people discussed in the last 2 days."
+        static let picksHintWeek = "Ongoing titles with the most talk in the last 7 days."
+        static let picksHintGems = "Good ratings, a small audience, and more than one thread."
+        static let picksFromWhere = "From Reddit and Instagram"
+        static func picksCounter(_ n: Int, _ total: Int) -> String { "\(n) / \(total)" }
+        static func picksShowAll(_ total: Int) -> String { "Show all \(total)" }
+        static let picksShowLess = "Show less"
+        static func picksNothingForKind(_ kind: String) -> String { "No \(kind) picks today" }
+        static let picksShowAllKinds = "Show all kinds"
+        static let picksBadgeNew = "New"
+        static func picksOpenTitle(_ title: String) -> String { "Open \(title)" }
+        static let picksEmptyTitle = "No picks right now"
     }
     enum Library {
         static let categories = "Categories"

@@ -4,6 +4,7 @@
 
 use akidev_manga::fetch::{Challenge, Unreachable};
 use akidev_manga::model as m;
+use akidev_manga::picks;
 use akidev_manga::repo;
 use akidev_manga::source::{Info, Source};
 use akidev_manga::store::{BookMarkRow, BookRow, Export, Progress, Store};
@@ -278,6 +279,62 @@ pub struct RepoSource {
     pub languages: Vec<String>,
     pub nsfw: bool,
     pub state: SourceState,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct PickSourceView {
+    /// `reddit` or `instagram`.
+    pub kind: String,
+    pub label: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct PickView {
+    pub anilist: u64,
+    pub title: String,
+    /// Other names of the same series, for finding it in a source.
+    pub names: Vec<String>,
+    /// `manga`, `manhwa` or `manhua`.
+    pub kind: String,
+    /// A short plain-text synopsis, when the list has one.
+    pub summary: Option<String>,
+    pub status: Option<String>,
+    pub year: Option<u32>,
+    pub rating: Option<u32>,
+    pub tags: Vec<String>,
+    pub cover: Option<String>,
+    pub mentions: u32,
+    /// Where people talk about it, in one line: `r/manhwa · Instagram`.
+    pub from: String,
+    pub sources: Vec<PickSourceView>,
+}
+
+/// What a source's title says about a pick (see `picks::classify`).
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct PickMatchView {
+    /// The source's title with the bracket labels taken out.
+    pub title: String,
+    pub exact: bool,
+    /// `Volumes`, `Novel`, `Official`, a language, ...
+    pub labels: Vec<String>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct PickListView {
+    /// `new`, `now`, `week` or `gems`.
+    pub id: String,
+    pub title: String,
+    pub picks: Vec<PickView>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct PicksView {
+    pub lists: Vec<PickListView>,
+    /// When the job made the lists; 0 when the file does not say.
+    pub generated_ms: i64,
+    /// The network failed, so this is the last copy that was kept.
+    pub offline: bool,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -866,6 +923,63 @@ impl Engine {
     }
 }
 
+const PICKS_KEPT: &str = "akidev-picks";
+
+impl Engine {
+    /// The address of Akidev's own source list, when it was added.
+    fn akidev_list(&self) -> Option<String> {
+        let repos = self.store.repos().ok()?;
+        repos
+            .into_iter()
+            .map(|(base, ..)| base)
+            .find(|base| base.starts_with(picks::AKIDEV_LIST))
+    }
+}
+
+fn picks_view(picks: picks::Picks, offline: bool) -> PicksView {
+    let generated_ms = picks.generated_ms().unwrap_or(0);
+    let lists = picks
+        .lists
+        .into_iter()
+        .map(|list| PickListView {
+            id: list.id,
+            title: list.title,
+            picks: list
+                .picks
+                .into_iter()
+                .map(|p| PickView {
+                    anilist: p.anilist,
+                    title: p.title,
+                    names: p.names,
+                    kind: p.kind,
+                    summary: p.summary,
+                    status: p.status,
+                    year: p.year,
+                    rating: p.rating,
+                    tags: p.tags,
+                    cover: p.cover,
+                    mentions: p.mentions,
+                    from: picks::from_line(&p.sources),
+                    sources: p
+                        .sources
+                        .into_iter()
+                        .map(|s| PickSourceView {
+                            kind: s.kind,
+                            label: s.label,
+                            url: s.url,
+                        })
+                        .collect(),
+                })
+                .collect(),
+        })
+        .collect();
+    PicksView {
+        lists,
+        generated_ms,
+        offline,
+    }
+}
+
 #[uniffi::export(async_runtime = "tokio")]
 impl Engine {
     /// Opens (or creates) the library in `data_dir` and loads the themes and sources installed there.
@@ -1063,6 +1177,54 @@ impl Engine {
         Ok(repo::fetch_document(&link).await?)
     }
 
+    // --- picks: what people talk about -----------------------------------------------------------
+
+    /// Whether Akidev's own source list is added. Only then the apps show the picks.
+    pub fn picks_enabled(&self) -> bool {
+        self.akidev_list().is_some()
+    }
+
+    /// The lists of titles people talk about, from the copy kept on this device when it is under six hours old, else from the
+    /// network. `force` skips the kept copy: a pull to refresh asks the network at once. `None`: Akidev's list is not added.
+    /// A failed network gives the last kept copy, if there is one.
+    pub async fn picks(&self, force: bool) -> Result<Option<PicksView>> {
+        let Some(base) = self.akidev_list() else {
+            return Ok(None);
+        };
+        let now = now_ms();
+        if !force
+            && let Some(text) = self
+                .store
+                .listing_since(PICKS_KEPT, "v1", now - 6 * 3_600_000)?
+            && let Ok(picks) = picks::parse_kept(&text)
+        {
+            return Ok(Some(picks_view(picks, false)));
+        }
+        match picks::fetch(&base).await {
+            Ok((text, picks)) => {
+                self.store.keep_listing(PICKS_KEPT, "v1", &text, now)?;
+                Ok(Some(picks_view(picks, false)))
+            }
+            Err(error) => match self
+                .store
+                .listing(PICKS_KEPT, "v1")?
+                .and_then(|text| picks::parse_kept(&text).ok())
+            {
+                Some(picks) => Ok(Some(picks_view(picks, true))),
+                None => Err(error.into()),
+            },
+        }
+    }
+
+    /// Whether a title a source gave is the title of a pick (or one of its other names), and how sure. `None`: not a match.
+    pub fn pick_match(&self, wanted: Vec<String>, found: String) -> Option<PickMatchView> {
+        picks::classify(&wanted, &found).map(|m| PickMatchView {
+            title: m.title,
+            exact: m.exact,
+            labels: m.labels,
+        })
+    }
+
     pub fn repos(&self) -> Result<Vec<RepoInfo>> {
         Ok(self
             .store
@@ -1074,6 +1236,9 @@ impl Engine {
 
     /// Removes a repository. Sources installed from it stay, but no longer update.
     pub fn remove_repo(&self, base: String) -> Result<()> {
+        if base.starts_with(picks::AKIDEV_LIST) {
+            self.store.forget_source(PICKS_KEPT)?;
+        }
         Ok(self.store.remove_repo(&base)?)
     }
 

@@ -25,6 +25,7 @@ import live.akidev.manga.app.AppModel
 import live.akidev.manga.app.AppTab
 import live.akidev.manga.app.LocalApp
 import live.akidev.manga.app.LocalRouter
+import live.akidev.manga.app.PicksRoute
 import live.akidev.manga.app.SeriesRef
 import live.akidev.manga.app.SeriesRoute
 import live.akidev.manga.design.*
@@ -75,7 +76,9 @@ private fun NothingVisible(model: AppModel) {
 
 @Composable
 private fun SearchRow(onFilters: () -> Unit) {
-    val discover = LocalApp.current.discover
+    val model = LocalApp.current
+    val router = LocalRouter.current
+    val discover = model.discover
     val scope = rememberCoroutineScope()
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         AkiInput(
@@ -85,6 +88,10 @@ private fun SearchRow(onFilters: () -> Unit) {
         )
         if (discover.otherFilters.isNotEmpty() && !discover.isGlobal) {
             AkiIconButton("sliders", if (discover.choices.isEmpty()) Copy.Home.filterResults else Copy.Home.filterResultsOn, tint = if (discover.choices.isEmpty()) null else Aki.colors.primary, onClick = onFilters)
+        }
+        // Only a person who added Akidev's own source list sees what people talk about.
+        if (remember(model.repos) { model.engine.picksEnabled() }) {
+            AkiIconButton("chats", Copy.Home.picksButton, Modifier.akiZoomSource()) { router.push(PicksRoute) }
         }
     }
 }

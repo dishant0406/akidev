@@ -13,6 +13,7 @@ pub mod http;
 pub mod link;
 pub mod local;
 pub mod model;
+pub mod picks;
 pub mod repo;
 pub mod share;
 pub mod source;
