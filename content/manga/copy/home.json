@@ -76,5 +76,86 @@
   "onboardingIntro": "Akidev has manga and books. Choose which one comes first.",
   "mangaChoice": "Follow series from your sources and get alerts for new chapters.",
   "booksChoice": "Read EPUB books from your files or a catalogue. Akidev keeps your place.",
-  "changeLaterHint": "You can change this at any time in Settings."
+  "changeLaterHint": "You can change this at any time in Settings.",
+  "picksButton": "People are talking about",
+  "picksTitle": "People are talking about",
+  "picksAll": "All",
+  "picksManhwa": "Manhwa",
+  "picksManga": "Manga",
+  "picksManhua": "Manhua",
+  "picksThreads": {
+    "one": "{count:int} thread",
+    "other": "{count:int} threads"
+  },
+  "picksUpdated": "Updated {ago:string}",
+  "picksOffline": "You are offline. This is the last list that was saved.",
+  "picksUnavailable": "The list is not available now. Try again later.",
+  "picksTryAgain": "Try again",
+  "picksWhy": "Why people talk about it",
+  "picksWhere": "Where you can read it",
+  "picksNotHere": "None of your sources has it yet.",
+  "picksOpenSources": "Open Sources",
+  "picksReddit": "Reddit thread",
+  "picksInstagram": "Instagram reel",
+  "picksOngoing": "Ongoing",
+  "picksFinished": "Finished",
+  "picksOnHiatus": "On hiatus",
+  "picksCancelled": "Cancelled",
+  "picksSoon": "Not out yet",
+  "picksRating": "{score:int} / 100",
+  "picksNothing": "Nothing in this group yet.",
+  "picksReadOn": "Read on {source:string}",
+  "picksAddSource": "Add a source",
+  "picksLooking": {
+    "one": "Looking in {count:int} source",
+    "other": "Looking in {count:int} sources"
+  },
+  "picksSearched": "Searched {done:int} of {total:int} sources",
+  "picksFoundIn": "Found in {found:int} of {total:int} sources",
+  "picksNotInSources": {
+    "one": "Not in {count:int} source",
+    "other": "Not in {count:int} sources"
+  },
+  "picksCouldNotSearch": {
+    "one": "Could not search {count:int} source",
+    "other": "Could not search {count:int} sources"
+  },
+  "picksCannotSearch": {
+    "one": "{count:int} source cannot search",
+    "other": "{count:int} sources cannot search"
+  },
+  "picksNotInYours": "Not in your sources",
+  "picksSearchedFor": "Searched {count:int} sources for {title:string}.",
+  "picksSearchAgain": "Search again",
+  "picksNoSources": "No sources yet",
+  "picksNoSourcesBody": "Add a source and Akidev looks for this title in it.",
+  "picksSimilar": "Similar title",
+  "picksMoreVersions": {
+    "one": "+{count:int} more version",
+    "other": "+{count:int} more versions"
+  },
+  "picksChapters": {
+    "one": "{count:int} chapter",
+    "other": "{count:int} chapters"
+  },
+  "picksMore": "More",
+  "picksFactKind": "Kind",
+  "picksFactStatus": "Status",
+  "picksFactYear": "Year",
+  "picksFactRating": "Rating",
+  "picksFactThreads": "Threads",
+  "picksNoAnswer": "No answer in 10 s",
+  "picksHintNew": "Started in the last 14 months. Not finished.",
+  "picksHintNow": "Ongoing titles that people discussed in the last 2 days.",
+  "picksHintWeek": "Ongoing titles with the most talk in the last 7 days.",
+  "picksHintGems": "Good ratings, a small audience, and more than one thread.",
+  "picksFromWhere": "From Reddit and Instagram",
+  "picksCounter": "{n:int} / {total:int}",
+  "picksShowAll": "Show all {total:int}",
+  "picksShowLess": "Show less",
+  "picksNothingForKind": "No {kind:string} picks today",
+  "picksShowAllKinds": "Show all kinds",
+  "picksBadgeNew": "New",
+  "picksOpenTitle": "Open {title:string}",
+  "picksEmptyTitle": "No picks right now"
 }

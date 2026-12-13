@@ -1485,3 +1485,29 @@ The owner looked at `v7` and said the face clips look generated: the camera angl
 - Still too big, by my own stills: the brows and eyes on "Again?!" (about 4.6 to 5.3 s) and the full grin on "That is why Akidev exists" (about 12.7 to 14.9 s). The owner asked for small expressions, so these two moments are the first thing to judge.
 - After the render, two captions were trimmed in `video/index.html` so they end on their scene cut (`c13` and `c15`). `v8` was rendered before that, so the next render shows it.
 - Not verified: sound. Nobody has heard the new voice in the film yet: the read, how "Akidev" is said, and how the mouth matches the words in motion.
+
+## Picks: what people talk about (2026-12-13)
+
+A daily job (in the `manga-sources` repo, `recs/`) reads Reddit threads and Instagram reel comments, finds the titles people recommend, and publishes a signed `picks.json` next to the Akidev source list. The manga apps show it. Plan and research are in `docs/plans/RECOMMENDATIONS_PLAN.md`.
+
+- **Only for people who added Akidev's own list.** The test is that a saved list has an address starting with `https://sources.akidev.live/read/v1/` (`picks::AKIDEV_LIST`). Basically, if you never added it, the button is not there and the app never asks for picks. Alternative rejected: "any source installed", because then people with their own lists would see Akidev's picks and the app would call our server for them.
+- **The key is written into the app.** `picks::KEY` is the public half of the picks key. We did not take the key from the list's own index, because a key that a file names for itself proves nothing. The cost: a key change needs an app update. The secret half is in GitHub secrets (`PICKS_SIGNING_KEY`) and in `.secrets/picks.key` (git ignores it). It is not the manga source key, because this job reads text from strangers.
+- **Checks in the core, once.** `crates/manga/src/picks.rs` checks the signature, the schema number (1) and the size (256 KB). It then drops what a person should not be shown: a cover that is not on `anilist.co`, a link that is not https on `reddit.com` or `instagram.com`, a title with no text. The apps trust the core and do not check again.
+- **Kept copy.** The last good file is kept in the existing `listing` table (source `akidev-picks`). A copy under six hours old is used with no network. If the network fails, any kept copy is shown with an "offline" note. Removing the Akidev list deletes the kept copy.
+- **One matching rule.** The apps search each installed source with the title and accept a result only if `title_matches` says so (letter-pair likeness 0.8 or more against the title or any other name). The job uses the same test. Alternative rejected: each app writing its own matcher.
+- **Four lists, not one.** A single top list showed the same famous titles every day. The job makes: new, being read now, most talked about this week, hidden gems. Titles with 150,000 or more AniList readers are in none. Complaints add no score (the model gives each title a stance).
+- **A source with no match is hidden** on the title page. Seven lines of "No results" was noise. If no source has the title, one empty message shows with a button to Sources.
+- **The icon** is two chat bubbles (`chats` in `design/icons`), one closed and one open, with its own move. It stays visible in the all-sources search, unlike the filter icon.
+- **Screen name:** `PicksScreen` in Swift, because the Rust record already has the name `PicksView`.
+
+## Picks: the title page and the list screen, redesigned (2026-12-13)
+
+The first versions of both pages looked bad (the owner said so, twice). Each got a research pass: Dribbble and Behance, real apps (Webtoon, Apple TV, AniList, Netflix and more), and Apple, Material and NN/g guidelines. The notes and the exact numbers are in `docs/plans/RECOMMENDATIONS_PLAN.md`. All sizes there are estimates from screenshots.
+
+- **Title page copies our series page.** Big cover with a fade, one main action, four facts in one card, a synopsis, why people talk about it, and where you can read it last. Why: the owner's own series page already looks right, and the research said the same thing.
+- **The main button must not change under a thumb.** It locks when the best exact match comes from a source that has no higher-ranked source still searching. Alternative rejected: lock at the first answer. That gave a different source on every open.
+- **One matching rule, in the core.** `picks::classify` takes labels like Volume or Official out of a source's title, treats a different trailing number ("Doom Breaker 2") or a colon subtitle as another work, and says exact or close. Both apps use it. The colon rule is a guess and needs testing on real titles.
+- **The list screen has four shapes, one per list:** a hero carousel for new, wide cards for now, a ranked list in one card for the week, a poster shelf for gems. Why: "every row looked the same" was the main fault. Rank numbers appear only in the week list, because that list is sorted by score, so the rank is honest.
+- **Sources are plain text** (`r/manhwa · Instagram`), no Reddit or Instagram logos. The core builds the line once (`picks::from_line`). No comment text and no user names, ever.
+- **Cover size.** The job now takes AniList's `extraLarge` cover (460 px). Our first idea, swapping `medium` for `large` in the address, broke 6 of 48 covers (that file does not exist). The job's saved titles carry `v: 2` so older ones are asked again once.
+- **Left out on purpose:** rank-change arrows (we keep no yesterday list), thread quotes, view counts, "See all" screens, dots on the carousel, a coloured band.

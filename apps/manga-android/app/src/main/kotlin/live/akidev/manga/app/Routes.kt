@@ -17,6 +17,12 @@ class ReaderRoute(val ref: SeriesRef, val chapters: List<uniffi.akimanga.Chapter
 /** Where a series is: the source it comes from, its id, and what the card showed. */
 class SeriesRef(val source: String, val id: String, val title: String, val cover: String?)
 
+/** What people are talking about: lists of titles from Reddit threads and Instagram reels. */
+object PicksRoute : Route
+
+/** One title from those lists, with where it was talked about and where the person's sources have it. */
+class PickRoute(val pick: uniffi.akimanga.PickView) : Route
+
 /** The settings page. */
 object SettingsRoute : Route
 

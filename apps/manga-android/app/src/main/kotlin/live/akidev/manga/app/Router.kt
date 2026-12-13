@@ -26,8 +26,8 @@ class Router {
     val top get() = stack.lastOrNull { !it.leaving }?.route
 
     fun push(route: Route) {
-        // A series opened from a card zooms out of it.
-        stack.add(Pushed(route, if (route is SeriesRoute) AkiZoom.take() else null))
+        // A series, or the picks, opened from a card or a button zooms out of it.
+        stack.add(Pushed(route, if (route is SeriesRoute || route is PicksRoute || route is PickRoute) AkiZoom.take() else null))
     }
 
     fun back() {

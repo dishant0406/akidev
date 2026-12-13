@@ -183,6 +183,8 @@ private fun PushedScreen(pushed: Pushed, router: Router, isTop: Boolean) {
             is RepoRoute -> RepoScreen(route.repo)
             is SourceSettingsRoute -> SourceSettingsScreen(route.source)
             is SeriesRoute -> SeriesScreen(route.ref)
+            PicksRoute -> live.akidev.manga.manga.PicksScreen()
+            is PickRoute -> live.akidev.manga.manga.PickDetailScreen(route.pick)
             is ReaderRoute -> ReaderScreen(route)
             SettingsRoute -> SettingsScreen()
             is CatalogueRoute -> CatalogueScreen(route.ref)

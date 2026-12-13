@@ -86,6 +86,9 @@ struct HomeView: View {
     private static let everySource = "*"
     private var isGlobal: Bool { source == Self.everySource }
 
+    /// Akidev's own source list is added, so what people talk about can be shown. Reading `repos` makes this follow adding and removing it.
+    private var picksOn: Bool { !model.repos.isEmpty && model.engine.picksEnabled() }
+
     private var info: SourceInfo? { model.sources.first { $0.id == source } }
     /// Two columns on a phone; as many as fit on a wider screen.
     private let columns = [GridItem(.adaptive(minimum: 150, maximum: 175), spacing: 14, alignment: .top)]
@@ -107,6 +110,7 @@ struct HomeView: View {
                             if !otherFilters.isEmpty && !isGlobal {
                                 AkiIconButton(symbol: "sliders", label: choices.isEmpty ? Copy.Home.filterResults : Copy.Home.filterResultsOn, tint: choices.isEmpty ? nil : Aki.primary) { filtering = true }
                             }
+                            if picksOn { PicksButton(space: zoom) }
                         }
                         HStack(spacing: 10) {
                             if model.visibleSources.count > 1 {
@@ -125,6 +129,7 @@ struct HomeView: View {
             .background(AkiBackdrop())
             .akiNoNavigationBar()
             .akiDestination(for: SeriesRef.self) { SeriesView(ref: $0).akiZoom(from: $0.origin, in: zoom) }
+            .akiDestination(for: PicksRoute.self) { _ in PicksScreen().akiZoom(from: "picks", in: zoom) }
             .onAppear { covered = false }
             .onDisappear { covered = true }
             // Only the Home tab's own screen reports: the Manga hub shows this view too.

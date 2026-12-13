@@ -629,3 +629,34 @@ Edge cases:
 - A new voice take has new pause times. Then the `atrim` windows, the gains, the caption times `c1` to `c17`, the chips `k1` to `k3` and the end card times all need a new look. The face clips must also be made again, because they are locked to the take they were made from.
 - The speech-to-text node in the flow is no help for caption times. It gave back the prompt with the style tags in it, and its word times were up to 0.4 s late.
 - To get `v7` back: `design/ad-ugc/v7/` holds the `cut.sh` and `index.html` that built it. Copy them over the current ones, copy `eleven/face1-v7.mp4` and `eleven/face2-v7.mp4` back to `face1.mp4` and `face2.mp4`, then run steps 5 and 6 with `v7` as the name.
+
+## Picks: the "People are talking about" screen (2026-12-13)
+
+1. **The button.** On Home, next to the search field, a round `chats` button shows when `engine.picksEnabled()` is true. It is true when a saved source list starts with `https://sources.akidev.live/read/v1/`. It is false for everyone else. iOS: `HomeView.swift`. Android: `SearchRow` in `HomeScreen.kt`.
+2. **Open.** A tap pushes the screen (`PicksScreen.swift`, `PicksScreen.kt`). iOS zooms out of the button. Android uses the same zoom the router gives a series.
+3. **Load.** The model calls `engine.picks()` (`PicksModel`). The core (`Engine::picks` in `crates/manga-ffi/src/lib.rs`) does this:
+   - no Akidev list saved: returns nothing;
+   - a kept copy under 6 hours old: returns it;
+   - else it downloads `picks.json` and `picks.json.sig` (`picks::fetch`), checks them (`picks::parse`), keeps the text and returns it;
+   - if the download or the check fails and an older kept copy exists: returns that with `offline = true`.
+4. **Show.** Round pills: All, Manhwa, Manga, Manhua (a pill with no picks is hidden). Under them, four rows of covers. A line says "Updated N ago".
+5. **Open a title.** `PickDetailView.swift` / `PickDetailScreen.kt`. The page shows the cover, chips, genres, and up to 3 links (Reddit threads, Instagram reels) that open in the system browser. Then it searches every installed source that can search, at the same time (`engine.search` with the title). A result counts only if `engine.titleMatches([title] + names, found)` is true. A tap on a result opens the normal series page.
+
+**Edge cases**
+- No Akidev list: no button, no network call for picks.
+- File missing, wrong signature, newer schema or too big, and no kept copy: the screen says the list is not available, with "Try again".
+- Same, but a kept copy exists: the copy shows with "You are offline. This is the last list that was saved."
+- List older than 3 days (the daily job failed): it still shows with its age, and the "Being read right now" row is hidden.
+- A source is slow or broken: its row shows its own state and the others do not wait.
+- No installed source has the title: one message, "None of your sources has it yet.", with a button to Sources.
+- The person removes the Akidev list: the button goes at once and the kept copy is deleted. Installed sources stay.
+
+**Not verified:** the grow or zoom animation by eye, the offline and "older than 3 days" states, a real phone, and the other-names search, because the live file has none until the job change is merged and runs once.
+
+## Picks: what the list screen does (2026-12-13)
+
+1. The person opens the screen from the chat-bubbles button. The app asks the engine for the picks (`PicksModel.load` on iOS, the same on Android). The engine gives the kept copy if it is under 6 hours old, else it fetches and checks the signature.
+2. The page shows a header, the kind pills, and up to four sections in file order: new (hero carousel with a "1 / 12" counter), now (wide cards), week (top 5 ranked, "Show all 12" opens the rest in place), gems (posters). Each section has a one-line hint by list id.
+3. A tap on any card opens the title page, which zooms out of that card.
+4. **Edge cases.** A kind pill that empties a section hides it. All sections empty shows "No Manhua picks today" with "Show all kinds". No data and no kept copy shows "No picks right now" with "Try again". A kept copy with no network shows it with the offline line. A list older than 3 days hides "now". A missing cover shows a grey box, a missing rating hides the chip, a missing synopsis hides that line. Large text stacks the cover above the words in the hero and wide card and hides the synopsis in rows.
+5. The files: `PicksScreen.swift` and `UI/AkiPicks.swift` on iOS; `PicksScreen.kt` and `PicksCards.kt` on Android.

@@ -59,6 +59,8 @@ export default {
     b: { pivot: [10, 10.4], rotate: 90, shape: turn },
     l0: { pivot: [17.5, 16.75], rotate: -90, shape: turn, ...at(0.3, 0.7) },
   },
+  // The front bubble leans in, then the one behind it answers.
+  chats: { b: { pivot: [9.5, 17.5], rotate: -6, shape: wave }, l0: { pivot: [9.5, 11.5], rotate: 6, shape: wave, ...at(0.3, 0.7) } },
   list: {
     d0: { y: -1.5, ...at(0, 0.5) }, l0: { y: -1.5, ...at(0, 0.5) },
     d1: { y: -1.5, ...at(0.2, 0.5) }, l1: { y: -1.5, ...at(0.2, 0.5) },
