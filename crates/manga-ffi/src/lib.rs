@@ -1192,15 +1192,13 @@ impl Engine {
             return Ok(None);
         };
         let now = now_ms();
-        if !force {
-            if let Some(text) = self
+        if !force
+            && let Some(text) = self
                 .store
                 .listing_since(PICKS_KEPT, "v1", now - 6 * 3_600_000)?
-            {
-                if let Ok(picks) = picks::parse_kept(&text) {
-                    return Ok(Some(picks_view(picks, false)));
-                }
-            }
+            && let Ok(picks) = picks::parse_kept(&text)
+        {
+            return Ok(Some(picks_view(picks, false)));
         }
         match picks::fetch(&base).await {
             Ok((text, picks)) => {
