@@ -47,7 +47,7 @@ export const events = {
   /** An episode or the Next button is pressed. */
   episodePicked: (p: { from: AnalyticsWebEpisodeFrom; kind: AnalyticsMediaKind; season?: number | null }) => track("episode_picked", clean({ from: p.from, kind: p.kind, season: p.season ?? undefined })),
   /** A search finishes on the site (never the words). */
-  siteSearchDone: (p: { from: AnalyticsSiteSearchFrom; outcome?: AnalyticsSiteSearchOutcome | null; termLength: number; results: number }) => track("site_search_done", clean({ from: p.from, outcome: p.outcome ?? undefined, term_length: bucket(p.termLength, countBuckets), results: bucket(p.results, countBuckets) })),
+  siteSearchDone: (p: { from: AnalyticsSiteSearchFrom; outcome?: AnalyticsSiteSearchOutcome | null; termLength: number; results: number }) => track("site_search_done", clean({ from: p.from, outcome: p.outcome ?? undefined, term_length_bucket: bucket(p.termLength, countBuckets), results: bucket(p.results, countBuckets) })),
   /** A subtitle is picked. */
   subtitlesChanged: (p: { language: string }) => track("subtitles_changed", clean({ language: p.language })),
   /** The first frame is shown. */
