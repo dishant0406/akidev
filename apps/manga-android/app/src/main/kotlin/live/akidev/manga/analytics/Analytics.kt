@@ -16,13 +16,17 @@ import uniffi.akimanga.MangaException
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.util.concurrent.Executors
 
 /**
  * Usage and crash reports, through PostHog. Every call does nothing without a project token, so a local build never reports.
  * Switching reports off stops all events. Flags (news about new versions) keep working, as the SDK does by itself.
  */
 object Analytics {
-    private var started = false
+    @Volatile private var started = false
+
+    /** One thread does all the SDK's work, in order: setup first, then every event. The screens never wait for it. */
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "aki-analytics") }
 
     /** The screens and sheets on show, oldest first: the last one is where the person is, for [error]. */
     private val shown = mutableListOf<String>()
@@ -37,6 +41,10 @@ object Analytics {
     fun start(app: Application, enabled: Boolean) {
         if (started || BuildConfig.POSTHOG_TOKEN.isEmpty()) return
         started = true
+        worker.execute { setup(app, enabled) }
+    }
+
+    private fun setup(app: Application, enabled: Boolean) {
         val config = PostHogAndroidConfig(projectToken = BuildConfig.POSTHOG_TOKEN, host = BuildConfig.POSTHOG_HOST).apply {
             // Only the events we choose to send: no automatic screens or lifecycle, no replay, no profiles, no place from the address.
             captureScreenViews = false
@@ -60,13 +68,13 @@ object Analytics {
 
     /** Sends one event. Properties are fixed values only (see docs/analytics.md): never text a person wrote. */
     fun track(name: String, properties: Map<String, Any> = emptyMap()) {
-        if (started) PostHog.capture(name, properties = properties)
+        if (started) worker.execute { PostHog.capture(name, properties = properties) }
     }
 
     /** A screen or sheet the person is looking at: the one send function behind `Events.screen`. PostHog draws the journey from these. */
     fun screen(name: String) {
         shown.add(name)
-        if (started) PostHog.screen(name)
+        if (started) worker.execute { PostHog.screen(name) }
     }
 
     fun leave(name: String) {
@@ -118,7 +126,9 @@ object Analytics {
      */
     fun flagPayload(key: String): Any? = if (started) PostHog.getFeatureFlagResult(key, sendFeatureFlagEvent = false)?.payload else null
 
-    fun setEnabled(enabled: Boolean) = if (enabled) PostHog.optIn() else PostHog.optOut()
+    fun setEnabled(enabled: Boolean) {
+        if (started) worker.execute { if (enabled) PostHog.optIn() else PostHog.optOut() }
+    }
 }
 
 /** Reports the screen when it enters the composition (a sheet when it opens). */

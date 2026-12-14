@@ -47,19 +47,21 @@ pub fn pages(folder: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// Removes folders left half-written by an interrupted download.
+/// Removes folders left half-written by an interrupted download. A half-written chapter sits beside the finished ones
+/// (`root/<source>/<series>/<chapter>.part`), so only those three levels are listed and the pages inside a chapter are
+/// never looked at: this runs at every start, and a library of downloads has tens of thousands of pages.
 pub fn clear_unfinished(root: &Path) {
-    fn walk(dir: &Path) {
+    fn walk(dir: &Path, depth: u32) {
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let path = entry.path();
             if path.extension().is_some_and(|ext| ext == "part") {
                 let _ = std::fs::remove_dir_all(&path);
-            } else if path.is_dir() {
-                walk(&path);
+            } else if depth < 2 && entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                walk(&path, depth + 1);
             }
         }
     }
-    walk(root);
+    walk(root, 0);
 }
 
 /// Fetches every image (http or https only, each capped in size) with the headers the source needs and writes
@@ -148,6 +150,28 @@ mod tests {
             }
         });
         format!("http://{address}")
+    }
+
+    #[test]
+    fn start_up_clean_up_removes_half_written_chapters_and_keeps_finished_ones() {
+        let root = std::env::temp_dir().join(format!("aki-dl-clean-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let series = root.join("mangadex").join("series");
+        let kept = series.join("c1");
+        let half = series.join("c2.part");
+        std::fs::create_dir_all(&kept).unwrap();
+        std::fs::create_dir_all(&half).unwrap();
+        std::fs::write(kept.join("0000.jpg"), b"page").unwrap();
+        std::fs::write(half.join("0000.jpg"), b"half").unwrap();
+        clear_unfinished(&root);
+        assert!(
+            kept.join("0000.jpg").exists(),
+            "a finished chapter keeps its pages"
+        );
+        assert!(!half.exists(), "a half-written chapter is removed");
+        // A folder that is not there is no reason to fail.
+        clear_unfinished(&root.join("missing"));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[tokio::test]

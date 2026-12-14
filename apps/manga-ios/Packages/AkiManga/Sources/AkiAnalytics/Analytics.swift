@@ -6,6 +6,8 @@ import SwiftUI
 /// Switching reports off stops all events. Flags (news about new versions) keep working, as the SDK does by itself.
 public enum Analytics {
     private static var started = false
+    /// Every call into the SDK goes through this one queue, in order. Setting the SDK up takes about 20 ms, which the first screen must not wait for.
+    private static let queue = DispatchQueue(label: "live.akidev.analytics", qos: .utility)
 
     /// Starts the SDK. `enabled` is what the person chose in Settings, which is the one place that choice is kept.
     public static func start(enabled: Bool) {
@@ -14,25 +16,27 @@ public enum Analytics {
         let info = Bundle.main.infoDictionary
         guard let token = info?["PostHogToken"] as? String, !token.isEmpty else { return }
         let host = (info?["PostHogHost"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "https://us.i.posthog.com"
-        let config = PostHogConfig(projectToken: token, host: host)
-        // Only the events we choose to send: no automatic screens, lifecycle or taps, no replay, no profiles, no place from the address.
-        config.captureScreenViews = false
-        config.captureApplicationLifecycleEvents = false
-        config.captureElementInteractions = false
-        config.personProfiles = .never
-        config.disableGeoIp = true
-        config.optOut = !enabled
-        // Surveys are drawn by the app (see Surveys.swift), not by the SDK.
-        config.surveysConfig.surveysDelegate = SurveyDelegate()
-        PostHogSDK.shared.setup(config)
-        // The SDK also keeps its own saved opt-out, and that wins at start. Settings is the truth, so make the SDK match it.
-        setEnabled(enabled)
-        PostHogSDK.shared.register(["app": "manga"])
-        Events.appOpened()
+        queue.async {
+            let config = PostHogConfig(projectToken: token, host: host)
+            // Only the events we choose to send: no automatic screens, lifecycle or taps, no replay, no profiles, no place from the address.
+            config.captureScreenViews = false
+            config.captureApplicationLifecycleEvents = false
+            config.captureElementInteractions = false
+            config.personProfiles = .never
+            config.disableGeoIp = true
+            config.optOut = !enabled
+            // Surveys are drawn by the app (see Surveys.swift), not by the SDK.
+            config.surveysConfig.surveysDelegate = SurveyDelegate()
+            PostHogSDK.shared.setup(config)
+            // The SDK also keeps its own saved opt-out, and that wins at start. Settings is the truth, so make the SDK match it.
+            if enabled { PostHogSDK.shared.optIn() } else { PostHogSDK.shared.optOut() }
+            PostHogSDK.shared.register(["app": "manga"])
+            Events.appOpened()
+        }
     }
 
     public static func track(_ name: String, _ properties: [String: Any] = [:]) {
-        PostHogSDK.shared.capture(name, properties: properties)
+        queue.async { PostHogSDK.shared.capture(name, properties: properties) }
     }
 
     /// The screen or sheet showing now, and the last two full screens (sheets do not count), to tell where an action started.
@@ -46,7 +50,7 @@ public enum Analytics {
     public static func screen(_ name: String) {
         current = name
         if !name.hasSuffix("_sheet"), !name.hasPrefix("book_sheet_"), name != base { before = base; base = name }
-        PostHogSDK.shared.screen(name)
+        queue.async { PostHogSDK.shared.screen(name) }
     }
 
     /// Where the series page that just opened came from: the full screen under it. Also kept for the reader.
@@ -81,7 +85,7 @@ public enum Analytics {
 
     /// Runs `body` on the main thread each time the flags load (the saved ones at start, then the fresh ones).
     public static func onFlags(_ body: @escaping () -> Void) {
-        PostHogSDK.shared.onFeatureFlags { _ in body() }
+        queue.async { PostHogSDK.shared.onFeatureFlags { _ in body() } }
     }
 
     /// The app sets this to take surveys. A survey that comes before it is set waits and is handed over then.
@@ -95,7 +99,7 @@ public enum Analytics {
     }
 
     public static func setEnabled(_ enabled: Bool) {
-        if enabled { PostHogSDK.shared.optIn() } else { PostHogSDK.shared.optOut() }
+        queue.async { if enabled { PostHogSDK.shared.optIn() } else { PostHogSDK.shared.optOut() } }
     }
 }
 

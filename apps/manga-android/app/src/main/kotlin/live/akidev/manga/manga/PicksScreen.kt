@@ -3,13 +3,16 @@ package live.akidev.manga.manga
 import live.akidev.manga.analytics.*
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -68,7 +71,7 @@ fun PicksScreen() {
             if (view == null) {
                 item {
                     if (model.failed) AkiEmptyState(Copy.Home.picksEmptyTitle, Copy.Home.picksUnavailable, Modifier.heightIn(min = 320.dp), action = AkiAction(Copy.Home.picksTryAgain) { scope.launch { model.load(app.engine) } })
-                    else AkiSpinner(Modifier.heightIn(min = 200.dp))
+                    else Box(Modifier.fillMaxWidth().heightIn(min = 200.dp), contentAlignment = Alignment.Center) { AkiSpinner() }
                 }
             } else {
                 val kinds = model.kinds
