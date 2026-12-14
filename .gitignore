@@ -82,8 +82,8 @@ crates/core/sources.json.part
 /target/
 .secrets/
 
-# Launch film work folder
-design/launch-video/
+# Ads and launch films: made videos, pictures and their work files
+design/ad/
 
 # Icon moves page, made by design/icons/preview/gallery.mjs
 design/icons/preview/gallery.html

@@ -564,11 +564,11 @@ Edge cases: when the phone already has saved data (a second visit), the saved ro
 
 ## The presenter ad: how it is built (2026-12-12)
 
-1. ElevenLabs makes the parts. The presenter picture, four voice lines and two face clips sit in one flow, "Akidev presenter ad". The picked files are saved in `design/ad-ugc/eleven/` (`presenter.png`, `vo*.mp3`, `face1.mp4`, `face2.mp4`).
-2. The app is recorded. `xcrun simctl io <udid> recordVideo` records the "Akidev Ad" simulator. The two recordings are in `design/ad-ugc/rec/`: `b-library-continue.mov` (Library, series, Continue, reader taps) and `c-download.mov` (long press, Download).
-3. `sh cut.sh` (run in `design/ad-ugc/`) cuts the recordings into six short clips and one still, blurs the source chip, and builds one sound file. All of it goes to `video/assets/`.
+1. ElevenLabs makes the parts. The presenter picture, four voice lines and two face clips sit in one flow, "Akidev presenter ad". The picked files are saved in `design/ad/ugc/eleven/` (`presenter.png`, `vo*.mp3`, `face1.mp4`, `face2.mp4`).
+2. The app is recorded. `xcrun simctl io <udid> recordVideo` records the "Akidev Ad" simulator. The two recordings are in `design/ad/ugc/rec/`: `b-library-continue.mov` (Library, series, Continue, reader taps) and `c-download.mov` (long press, Download).
+3. `sh cut.sh` (run in `design/ad/ugc/`) cuts the recordings into six short clips and one still, blurs the source chip, and builds one sound file. All of it goes to `video/assets/`.
 4. `video/index.html` is the film. It is one HyperFrames page: the clips, the made-up pop-up scene, the words, the tap rings and the end card, each with a start time.
-5. In `design/ad-ugc/video/`, `npx hyperframes check` tests the page and `npx hyperframes render -o ../out/akidev-ugc-v1.mp4 --video-frame-format png` writes the film.
+5. In `design/ad/ugc/video/`, `npx hyperframes check` tests the page and `npx hyperframes render -o ../out/akidev-ugc-v1.mp4 --video-frame-format png` writes the film.
 
 The order of the film: hook (face, 0 to 5.3 s), problem (pop-ups, to 11.05 s), turn (face, to 14.9 s), no ads (reader, to 20.1 s), your place (Library to reader, to 24.1 s), download (to 27.56 s), three claims (to 30.13 s), end card (to 33.6 s).
 
@@ -578,13 +578,13 @@ Edge cases: the recordings drop frames while the screen is still, so `cut.sh` ev
 
 The steps of the first cut still hold. These are the new ones.
 
-1. The made-up site is two files: `design/ad-ugc/site/index.html` (the reader page) and `site/go.html` (five ad pages, picked with `?k=verify`, `reward`, `vpn`, `update` or `download`). A tap on any of them opens the next ad page in a new tab. `index.html?sheet` also shows the "install the VPN app" sheet a moment after the first scroll.
+1. The made-up site is two files: `design/ad/ugc/site/index.html` (the reader page) and `site/go.html` (five ad pages, picked with `?k=verify`, `reward`, `vpn`, `update` or `download`). A tap on any of them opens the next ad page in a new tab. `index.html?sheet` also shows the "install the VPN app" sheet a moment after the first scroll.
 2. The preview entry `ad-site` in `.claude/launch.json` serves that folder on port 8791. The simulator opens it as `http://mangaroom.localhost:8791/`.
 3. On the "Akidev Ad" simulator: press Home first, then open the address, so the status bar shows no "back to Akidev" mark. Real taps make the tabs. `simctl openurl` does not: it loads each address in the same tab.
 4. `xcrun simctl io <udid> recordVideo` records Safari into `rec/d-site.mov`. It holds the scroll, the sheet, five ad pages and the tab view with 20 tabs.
 5. `sh cut.sh` now also cuts six Safari clips (`site`, `ad1`, `ad2`, `ad3`, `tabs`, `tabs2`), blurs the address text in them, and copies the phone frame and the two fonts into `video/assets/`.
 6. `video/index.html` puts every clip inside `#screen`, and `frame.png` lies over it. Both sit in `#rig`, so one move of `#rig` moves the whole phone.
-7. Render: `npx hyperframes render -o ../out/akidev-ugc-v2.mp4 --video-frame-format png` in `design/ad-ugc/video/`.
+7. Render: `npx hyperframes render -o ../out/akidev-ugc-v2.mp4 --video-frame-format png` in `design/ad/ugc/video/`.
 
 The order of the film is the same, with one change: the three claims and the end card are now one scene (27.56 to 33.6 s).
 
@@ -592,9 +592,9 @@ Edge cases: the recording file shows 0 bytes for a few seconds after the stop si
 
 ## The presenter ad, third cut: the music in the build (2026-12-12)
 
-1. The ElevenLabs music tool made `design/ad-ugc/eleven/music.mp3` from a plan of three parts (11 s, 16.5 s, 6.5 s).
+1. The ElevenLabs music tool made `design/ad/ugc/eleven/music.mp3` from a plan of three parts (11 s, 16.5 s, 6.5 s).
 2. `sh cut.sh` reads it as a fifth sound input. It lowers it by 13.5 dB, fades it in over 0.4 s and out over the last 0.4 s, and mixes it with the voice and the small pop sounds into `video/assets/sound.wav`.
-3. Render: `npx hyperframes render -o ../out/akidev-ugc-v3.mp4 --video-frame-format png` in `design/ad-ugc/video/`. `index.html` did not change.
+3. Render: `npx hyperframes render -o ../out/akidev-ugc-v3.mp4 --video-frame-format png` in `design/ad/ugc/video/`. `index.html` did not change.
 
 Edge cases: the music tool refuses a part text longer than 200 characters, and it refuses the "instrumental" switch together with a plan, so "vocals" is in the banned styles of each part. Both refusals come before any music is made. To change how loud the music is, change `volume=-13.5dB` in `cut.sh` and run it again.
 
@@ -602,11 +602,11 @@ Edge cases: the music tool refuses a part text longer than 200 characters, and i
 
 This entry replaces the numbers in the two entries above it. The steps themselves still hold.
 
-1. Music: `design/ad-ugc/eleven/music.mp3` is now the lively track. The calm first one is `eleven/music-soft.mp3`. In `cut.sh` the level is `volume=-24.5dB`, which puts the music about 20 dB under the voice. The owner asked for it to go down twice, so start there next time.
+1. Music: `design/ad/ugc/eleven/music.mp3` is now the lively track. The calm first one is `eleven/music-soft.mp3`. In `cut.sh` the level is `volume=-24.5dB`, which puts the music about 20 dB under the voice. The owner asked for it to go down twice, so start there next time.
 2. The "AI presenter" line is gone from `video/index.html`. The owner puts that note in the post description.
 3. Final face clips: in the ElevenLabs flow "Akidev presenter ad" there are two new nodes, "Face 1 hook (final)" and "Face 2 turn (final)". They are copies of the draft nodes with the model changed from `heygen-avatar6-turbo` to `heygen-avatar6`.
 4. A finished clip is saved from its signed link (`full_res_url` from the flow). The link stops working after some hours, so the file is saved at once as `eleven/face1.mp4` or `eleven/face2.mp4`. The drafts were renamed to `eleven/face1-draft.mp4` and `eleven/face2-draft.mp4`.
-5. `sh cut.sh`, then `npx hyperframes render -o ../out/akidev-ugc-v7.mp4 --video-frame-format png` in `design/ad-ugc/video/`. `v7` is the current cut.
+5. `sh cut.sh`, then `npx hyperframes render -o ../out/akidev-ugc-v7.mp4 --video-frame-format png` in `design/ad/ugc/video/`. `v7` is the current cut.
 
 Edge cases: a final clip has the same length and the same sound as its draft, because both are made from the same voice file. So a swap between draft and final needs no change of times or gains. To go back to the draft acting of one clip, copy its `-draft` file over it and run steps 5 again. That costs no credits.
 
@@ -614,12 +614,12 @@ Edge cases: a final clip has the same length and the same sound as its draft, be
 
 This entry replaces the voice and face steps in the entries above it. The app recordings, the made-up site and the music are the same.
 
-1. Voice: four speech nodes in the ElevenLabs flow "Akidev presenter ad", named "VO 1 hook (own voice)" to "VO 4 app lines (own voice)". Model `eleven_v4`, voice id `ZSdV2txqYI1DPJ2m7Dki`. Each run gives two takes. The picked ones are saved as `design/ad-ugc/eleven/own/vo1b.mp3`, `vo2b.mp3`, `vo3b.mp3` and `vo4a.mp3`. The old voice files stay in `eleven/` untouched.
+1. Voice: four speech nodes in the ElevenLabs flow "Akidev presenter ad", named "VO 1 hook (own voice)" to "VO 4 app lines (own voice)". Model `eleven_v4`, voice id `ZSdV2txqYI1DPJ2m7Dki`. Each run gives two takes. The picked ones are saved as `design/ad/ugc/eleven/own/vo1b.mp3`, `vo2b.mp3`, `vo3b.mp3` and `vo4a.mp3`. The old voice files stay in `eleven/` untouched.
 2. Picture: node "Presenter still (raw selfie)" makes the still, node "Presenter raw selfie (picked)" holds the chosen one. A copy is `eleven/presenter-raw.png`.
 3. Face clips: nodes "Face 1 raw, own voice (Aurora 2 draft)" and "Face 2 raw, own voice (Aurora 2 draft)". Each takes the picked still and one speech node, model `creatify-aurora-2` at 720p. A speech node feeds its active take into the clip, so after the clip is saved, check which take it used: run `silencedetect` on the clip and compare the pause times with the mp3.
 4. The clips are saved as `eleven/face1.mp4` and `eleven/face2.mp4` (720 by 1280, 24 fps). The `v7` clips are now `eleven/face1-v7.mp4` and `eleven/face2-v7.mp4`.
-5. `sh cut.sh` in `design/ad-ugc/`. It scales both face clips to 1080 by 1920 at 30 fps, and plays the hook clip 2% faster. It builds `video/assets/sound.wav` from the four mp3 files in `eleven/own/`, not from the sound inside the face clips.
-6. `npx hyperframes check --json` and then `npx hyperframes render -o ../out/akidev-ugc-v8.mp4 --video-frame-format png` in `design/ad-ugc/video/`. `v8` is the current draft.
+5. `sh cut.sh` in `design/ad/ugc/`. It scales both face clips to 1080 by 1920 at 30 fps, and plays the hook clip 2% faster. It builds `video/assets/sound.wav` from the four mp3 files in `eleven/own/`, not from the sound inside the face clips.
+6. `npx hyperframes check --json` and then `npx hyperframes render -o ../out/akidev-ugc-v8.mp4 --video-frame-format png` in `design/ad/ugc/video/`. `v8` is the current draft.
 
 How the voice is fitted: the scene cuts in `video/index.html` did not move. In `cut.sh` each voice part has its own `atrim` and `atempo`, so the part ends with its scene. The pause times come from `silencedetect`, and the caption starts sit on those pauses.
 
@@ -628,7 +628,7 @@ Edge cases:
 - The hook clip and its voice must have the same speed. If you change `atempo=1.02` on the first voice part, change `setpts=PTS/1.02` on `face1.mp4` to the same number, or the mouth and the words drift apart.
 - A new voice take has new pause times. Then the `atrim` windows, the gains, the caption times `c1` to `c17`, the chips `k1` to `k3` and the end card times all need a new look. The face clips must also be made again, because they are locked to the take they were made from.
 - The speech-to-text node in the flow is no help for caption times. It gave back the prompt with the style tags in it, and its word times were up to 0.4 s late.
-- To get `v7` back: `design/ad-ugc/v7/` holds the `cut.sh` and `index.html` that built it. Copy them over the current ones, copy `eleven/face1-v7.mp4` and `eleven/face2-v7.mp4` back to `face1.mp4` and `face2.mp4`, then run steps 5 and 6 with `v7` as the name.
+- To get `v7` back: `design/ad/ugc/v7/` holds the `cut.sh` and `index.html` that built it. Copy them over the current ones, copy `eleven/face1-v7.mp4` and `eleven/face2-v7.mp4` back to `face1.mp4` and `face2.mp4`, then run steps 5 and 6 with `v7` as the name.
 
 ## Picks: the "People are talking about" screen (2026-12-13)
 
