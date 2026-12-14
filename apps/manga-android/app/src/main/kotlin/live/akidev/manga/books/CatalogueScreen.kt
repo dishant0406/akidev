@@ -1,5 +1,6 @@
 package live.akidev.manga.books
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -52,6 +53,7 @@ fun CatalogueScreen(ref: CatalogueRef) {
             feed = found
             items = found.items
             next = found.next
+            Events.catalogueSearched(found.items.size)
         } catch (error: Exception) {
             feed = CatalogueFeed("", emptyList(), null, search)
             items = emptyList()
@@ -128,9 +130,11 @@ fun CatalogueItemRow(item: CatalogueItem, search: String?) {
                         getting = Getting.Busy
                         getting = try {
                             app.engine.getBook(get)
+                            Events.bookAdded(AnalyticsBookVia.Catalogue, ok = true)
                             view.announceForAccessibility(Copy.Books.isInLibrary(item.title))
                             Getting.Done
                         } catch (failure: Exception) {
+                            Events.bookAdded(AnalyticsBookVia.Catalogue, ok = false)
                             problem = describe(failure, Copy.Books.couldNotDownload)
                             Getting.Ready
                         }

@@ -1,5 +1,6 @@
 package live.akidev.manga.books
 
+import live.akidev.manga.analytics.*
 import kotlinx.coroutines.launch
 import live.akidev.manga.listen.BookListener
 
@@ -15,6 +16,8 @@ fun BookModel.listen(from: BookSpan? = null) {
         follow = { heard(it) }, ended = { problem -> listenerEnded(problem) },
     )
     listener = made
+    listenStartedMs = System.currentTimeMillis()
+    Events.readAloudStarted(AnalyticsReadAloudFrom.Reader)
     userMoved = false
     val (chapter, offset) = from?.let { it.chapter to it.start } ?: (here.chapter to layout.start(here.page))
     listenScope.launch { made.start(chapter, offset) }
@@ -49,5 +52,6 @@ private fun BookModel.heard(span: BookSpan) {
 private fun BookModel.listenerEnded(problem: live.akidev.manga.app.Problem?) {
     listener = null
     speaking = null
+    Events.readAloudStopped(((System.currentTimeMillis() - listenStartedMs) / 1000).toInt())
     if (problem != null) failure = problem
 }

@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { APP_STORE_URL, PLAY_STORE_URL, SOURCES_URL } from "@/constants/site";
-import { track } from "@/lib/analytics";
+import { events } from "@/lib/analytics-events";
 
 const STORES = {
   ios: { small: "Download on the", name: "App Store", href: APP_STORE_URL },
@@ -70,7 +70,7 @@ export function StoreButton({ store, from }: { store: keyof typeof STORES; from:
       target="_blank"
       rel="noopener"
       onClick={(event) => {
-        track("download_clicked", { platform: store, version: null, from });
+        events.downloadClicked({ platform: store, from });
         if (store === "android") event.currentTarget.href = `${href}&referrer=${encodeURIComponent(playReferrer())}`;
         // App Store Connect shows installs by this campaign name (Analytics, Campaigns). "pt" is our App Analytics provider token.
         if (store === "ios") event.currentTarget.href = `${href}?pt=129624645&ct=${isPaidVisit() ? "meta_ads" : "web_landing"}&mt=8`;
@@ -91,7 +91,7 @@ export function SourcesButton() {
   return (
     <a
       href={`/add?url=${encodeURIComponent(SOURCES_URL)}`}
-      onClick={() => track("add_sources_clicked")}
+      onClick={() => events.addSourcesClicked()}
       className="mx-auto inline-flex min-h-11 items-center gap-1.5 text-[15px] text-dim underline decoration-ink/30 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
     >
       <Plus aria-hidden className="size-4 shrink-0" strokeWidth={2.25} />
@@ -107,7 +107,7 @@ export function InAppBrowserNotice() {
     const ua = navigator.userAgent;
     const found = /Instagram/i.test(ua) ? "Instagram" : /FBAN|FBAV|FB_IAB/i.test(ua) ? "Facebook" : null;
     setApp(found);
-    if (found) track("in_app_browser_seen", { app: found });
+    if (found) events.inAppBrowserSeen({ app: found });
   }, []);
   if (!app) return null;
   return (

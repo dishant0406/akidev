@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -8,6 +9,9 @@ struct PicksRoute: Hashable {}
 struct PickRoute: Hashable {
     let pick: PickView
     var origin = ""
+    /// Which list it was in and its place there (1 is the top), for the reports.
+    var list = ""
+    var rank = 1
 
     static func == (a: PickRoute, b: PickRoute) -> Bool { a.pick.anilist == b.pick.anilist }
     func hash(into hasher: inout Hasher) { hasher.combine(pick.anilist) }
@@ -19,7 +23,7 @@ final class PicksModel {
     private(set) var view: PicksView?
     private(set) var failed = false
     /// `all`, or one of `manhwa`, `manga`, `manhua`.
-    var kind = "all"
+    var kind = "all" { didSet { if kind != oldValue { if let kind = AnalyticsPickKindFilter(rawValue: kind) { Events.picksKindFiltered(kind: kind) } } } }
     private static let threeDays: Int64 = 3 * 24 * 3_600_000
 
     /// `force`: a pull to refresh, which asks the network even when a recent copy is kept.
@@ -30,6 +34,7 @@ final class PicksModel {
         } catch {
             failed = true
         }
+        if force { Events.picksRefreshed(ok: !failed, cached: view?.offline ?? false) }
     }
 
     /// Older than three days means the daily job stopped: "being read right now" is no longer true, so it is left out.

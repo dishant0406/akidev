@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -57,6 +58,7 @@ struct BookDetailSheet: View {
             }
             .padding(24)
         }
+        .analyticsScreen(.bookDetailSheet)
     }
 
     private var facts: String {

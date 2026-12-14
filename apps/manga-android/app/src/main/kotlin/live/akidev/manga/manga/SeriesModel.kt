@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -156,7 +157,8 @@ class SeriesModel(private val app: AppModel, val ref: SeriesRef) {
     suspend fun download(list: List<ChapterEntry>): Boolean {
         var failed = 0
         for (chapter in list.reversed()) {
-            try { engine.downloadChapter(ref.source, ref.id, chapter.id) } catch (failure: Exception) { failed += 1 }
+            val ok = try { engine.downloadChapter(ref.source, ref.id, chapter.id); true } catch (failure: Exception) { failed += 1; false }
+            Events.chapterDownloaded(ok, AnalyticsDownloadFrom.Manual)
             loadKept()
         }
         if (failed > 0) problem = Copy.Series.chaptersNotDownloaded(failed)
@@ -165,6 +167,7 @@ class SeriesModel(private val app: AppModel, val ref: SeriesRef) {
 
     fun removeDownload(chapter: ChapterEntry) {
         runCatching { engine.deleteDownload(ref.source, ref.id, chapter.id) }
+        Events.downloadDeleted(AnalyticsDownloadScope.Chapter)
         loadKept()
     }
 
@@ -180,6 +183,7 @@ class SeriesModel(private val app: AppModel, val ref: SeriesRef) {
         try {
             engine.setInLibrary(ref.source, ref.id, !saved)
             saved = !saved
+            Events.libraryChanged(if (saved) AnalyticsLibraryAction.Added else AnalyticsLibraryAction.Removed, AnalyticsOrigin.Series)
             app.refresh()
         } catch (failure: Exception) {
             error = describe(failure, Copy.Series.couldNotUpdateLibrary)
@@ -202,12 +206,14 @@ class SeriesModel(private val app: AppModel, val ref: SeriesRef) {
     fun setCover(jpeg: ByteArray) {
         runCatching { engine.setCustomCover(ref.source, ref.id, jpeg) }
         chosenCover = runCatching { engine.customCover(ref.source, ref.id) }.getOrNull()
+        Events.coverChanged(AnalyticsCoverAction.Set)
         app.refresh()
     }
 
     fun clearCover() {
         runCatching { engine.clearCustomCover(ref.source, ref.id) }
         chosenCover = null
+        Events.coverChanged(AnalyticsCoverAction.Cleared)
         app.refresh()
     }
 
@@ -223,6 +229,7 @@ class SeriesModel(private val app: AppModel, val ref: SeriesRef) {
 
     fun forget() {
         runCatching { engine.forgetSeries(ref.source, ref.id) }
+        Events.historyCleared(AnalyticsHistoryScope.Series)
         app.refresh()
     }
 

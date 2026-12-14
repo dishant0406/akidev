@@ -9,6 +9,8 @@ import Player from "@/components/player";
 import { SidePanel } from "@/components/side-panel";
 import Sources from "@/components/sources";
 import { Spinner, StateCard } from "@/components/states";
+import { events } from "@/lib/analytics-events";
+import { ApiError } from "@/lib/api";
 import { ROUTES, titlePath, watchPath } from "@/constants/routes";
 import { episodeCount, neighbour, titleLine } from "@/lib/episodes";
 import { parseMediaId } from "@/lib/media-id";
@@ -101,8 +103,12 @@ export default function WatchPage() {
 
   const onNext = useCallback(() => {
     if (card && id && next) record({ media: card, episodeId: next, position: 0, duration: 0 });
-    if (next) go(next);
-  }, [card, go, id, next]);
+    if (next) {
+      const kind = parseMediaId(key)?.contentType;
+      if (kind) events.episodePicked({ from: "next", kind });
+      go(next);
+    }
+  }, [card, go, id, key, next]);
 
   const link = stream.data;
   const error = playbackError && playbackError.id === id ? playbackError.message : null;
@@ -111,6 +117,11 @@ export default function WatchPage() {
   // list shows it: a film from a torrent can take a while to find.
   const stuck = stream.isError || (!stream.isLoading && !stream.isIdle && !link?.available) || error !== null;
   const searching = stream.isLoading || stream.isIdle;
+  // The screens that say a title cannot be played (what failed, not the message).
+  const errorKind = stream.isError ? (stream.error instanceof ApiError && stream.error.status === 503 ? "busy" : "play_failed") : !searching && !link?.available ? "no_source" : null;
+  useEffect(() => {
+    if (errorKind) events.errorShown({ place: "watch", kind: errorKind });
+  }, [errorKind, id]);
   const { setStatus } = party;
   useEffect(() => {
     if (!id) return;

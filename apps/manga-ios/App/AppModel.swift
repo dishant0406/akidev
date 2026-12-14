@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import Foundation
 import Observation
@@ -21,7 +22,7 @@ final class AppModel {
     /// One library read at a time; a change that arrives during a read is remembered, to read again when it ends.
     private enum LibraryRead { case idle, loading, loadingAndChanged }
     private var libraryRead = LibraryRead.idle
-    var tab: AppTab = .home
+    var tab: AppTab = .home { didSet { if tab != oldValue { Events.tabSelected(tab: AnalyticsTab(rawValue: "\(tab)") ?? .home) } } }
     /// Counts taps on the Home icon while Home is open and has something to undo (`homeDirty`). The Home screen is made again,
     /// so its search, filters and any series opened from it are gone and the dashboard shows. A clean Home is left alone.
     var homeResets = 0
@@ -60,7 +61,10 @@ final class AppModel {
         refresh()
         AppDelegate.refresh = { [weak self] in await self?.refreshLibrary(force: true, background: true) }
         AppDelegate.drain = { [weak self] in await self?.resumeDownloads() }
-        AppDelegate.openUpdates = { [weak self] in self?.tab = .updates }
+        AppDelegate.openUpdates = { [weak self] in
+            Events.updateAlertOpened()
+            self?.tab = .updates
+        }
         Task {
             await updateSources()
             await refreshLibrary()
@@ -124,25 +128,47 @@ final class AppModel {
     }
 
     /// Opens the question a link or a pasted text asks (add a repository, or add a source). A bare address is a repository.
-    func propose(link text: String) {
+    /// `via` is how the link got here (`typed`, `button` or `deep_link`), for the reports.
+    func propose(link text: String, via: AnalyticsSourceListVia = .typed) {
+        func opened(_ kind: AnalyticsDeepLinkKind) { if via == .deepLink { Events.deepLinkOpened(kind: kind) } }
         switch readLink(text: text) {
-        case .repository(let address, let source): pendingRepo = PendingRepo(address: address, source: source)
-        case .source(let address): pendingSource = PendingSource(address: address)
-        case nil: break
+        case .repository(let address, let source): pendingRepo = PendingRepo(address: address, source: source, via: via); opened(.sourceList)
+        case .source(let address): pendingSource = PendingSource(address: address); opened(.other)
+        case nil: opened(.other)
         }
+    }
+
+    /// Reports a source list added (or failing to be): `akidev` for our own list, `custom` for any other. The address itself is never sent.
+    func reportRepoAdded(_ address: String, via: AnalyticsSourceListVia, ok: Bool) {
+        Events.sourceListAdded(kind: address == Copy.Welcome.akidevSourcesLink ? .akidev : .custom, via: via, ok: ok)
+    }
+
+    func removeSource(_ id: String) {
+        try? engine.removeSource(id: id)
+        Events.sourceRemoved()
+        refresh()
+    }
+
+    func removeRepo(_ base: String) {
+        try? engine.removeRepo(base: base)
+        Events.sourceListRemoved()
+        refresh()
     }
 
     /// Adds the Akidev source list and installs all its sources in one go. If that fails, the usual add sheet opens so the person sees why.
     func installAkidevSources(link: String) async {
         do {
             let view = try await engine.addRepo(link: link)
+            reportRepoAdded(link, via: .button, ok: true)
             for source in view.sources where !source.nsfw && (source.state == .notInstalled || source.state == .updateAvailable) {
                 _ = try await engine.installFromRepo(base: view.info.base, source: source.id)
+                Events.sourceInstalled(via: .list, ok: true)
             }
             refresh()
         } catch {
+            reportRepoAdded(link, via: .button, ok: false)
             refresh()
-            propose(link: link)
+            propose(link: link, via: .button)
         }
     }
 
@@ -157,7 +183,7 @@ final class AppModel {
     var sourcesKey: String { sources.map { "\($0.id)@\($0.version)" }.joined(separator: ",") + "#\(settingsRevision)" }
 
     func report(_ source: String, _ error: Error?) {
-        sourceProblems[source] = error.map { describe($0).message }
+        sourceProblems[source] = error.map { describe($0, report: false).message }
     }
 
     /// Asks the sites for the chapters of saved series that are due (not asked in the last hour, a finished series not in
@@ -203,10 +229,14 @@ final class AppModel {
             return all
         }
         guard !Task.isCancelled else { return }
+        if !results.isEmpty {
+            let arrived = results.compactMap(\.2).reduce(0) { $0 + $1.chapters.count }
+            Events.updatesRefreshed(new: arrived, ok: results.allSatisfy { $0.1 == nil })
+        }
         // What failed before and was not asked this time stays on the list.
         let asked = Set(results.map { "\($0.0.source)/\($0.0.id)" })
         let stillFailing = updateFailures.filter { !asked.contains($0.key) }
-        updateFailures = stillFailing + results.compactMap { entry, error, _ in error.map { UpdateFailure(key: "\(entry.source)/\(entry.id)", title: entry.title, source: name(of: entry.source), message: describe($0).message) } }
+        updateFailures = stillFailing + results.compactMap { entry, error, _ in error.map { UpdateFailure(key: "\(entry.source)/\(entry.id)", title: entry.title, source: name(of: entry.source), message: describe($0, report: false).message) } }
         // A source is "not working" when any of its series failed this time; one that is gone loses its mark.
         let failedSources = Set(results.filter { $0.1 != nil }.map(\.0.source))
         for source in Set(results.map(\.0.source)) { sourceProblems[source] = nil }
@@ -240,7 +270,10 @@ final class AppModel {
 
     /// Updates installed sources whose repository has a newer version; quiet if there is nothing or no network.
     func updateSources() async {
-        if let updated = try? await engine.updateSources(), !updated.isEmpty { refresh() }
+        if let updated = try? await engine.updateSources(), !updated.isEmpty {
+            Events.sourcesUpdated(count: updated.count)
+            refresh()
+        }
     }
 
     #if DEBUG
@@ -255,7 +288,7 @@ final class AppModel {
             }
             note = "Demo repository added from \(link)"
         } catch {
-            note = "Demo repository failed: \(describe(error).message)"
+            note = "Demo repository failed: \(describe(error, report: false).message)"
         }
         refresh()
     }
@@ -275,6 +308,8 @@ struct PendingRepo: Identifiable {
     let address: String
     /// One of the repository's sources to install with it, when a link named one.
     let source: String?
+    /// How the address arrived (`typed`, `button` or `deep_link`), for the reports.
+    let via: AnalyticsSourceListVia
     var id: String { address }
 }
 
@@ -283,8 +318,25 @@ struct PendingSource: Identifiable {
     var id: String { address }
 }
 
+/// A rough kind of failure for the reports, from the error's type and never its text.
+func errorKind(_ error: Error) -> AnalyticsErrorKind {
+    if let error = error as? MangaError {
+        switch error {
+        case .Challenge: return .blocked
+        case .Offline: return .network
+        case .Failed: return .other
+        }
+    }
+    if let error = error as? URLError { return error.code == .timedOut ? .timeout : .network }
+    if error is DecodingError { return .parse }
+    if error is CocoaError { return .storage }
+    return .other
+}
+
 /// What a screen needs to say about a failed call. `failed` names what did not work, in plain words; the message says why.
-func describe(_ error: Error, _ failed: String = Copy.Settings.couldNotLoadScreen) -> (title: String, message: String) {
+/// The error is reported as `error_shown` on the screen showing now, unless `report` is off (for a failure nobody sees yet).
+func describe(_ error: Error, _ failed: String = Copy.Settings.couldNotLoadScreen, report: Bool = true) -> (title: String, message: String) {
+    if report { Events.errorShown(place: Analytics.current, kind: errorKind(error)) }
     if let error = error as? MangaError {
         switch error {
         case .Challenge(let url, _): return (Copy.Settings.browserCheckTitle, Copy.Settings.browserCheckMessage(URL(string: url)?.host ?? url))

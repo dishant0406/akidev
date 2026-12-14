@@ -3,7 +3,7 @@
 import type { ComponentProps } from "react";
 
 import { Button } from "@/components/button";
-import { track } from "@/lib/analytics";
+import { events } from "@/lib/analytics-events";
 
 /** A download link that says which platform and version was asked for. */
 export function DownloadButton({
@@ -11,5 +11,5 @@ export function DownloadButton({
   version,
   ...rest
 }: { platform: string; version: string | null } & ComponentProps<typeof Button>) {
-  return <Button {...rest} onClick={() => track("download_clicked", { platform, version })} />;
+  return <Button {...rest} onClick={() => events.downloadClicked({ platform, version })} />;
 }

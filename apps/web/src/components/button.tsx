@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, MouseEventHandler, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -37,7 +37,7 @@ export function Button({ look = "primary", icon, href, prefetch, className, chil
   );
   if (href) {
     return (
-      <Link href={href} prefetch={prefetch} className={classes}>
+      <Link href={href} prefetch={prefetch} className={classes} onClick={rest.onClick as MouseEventHandler<HTMLAnchorElement> | undefined}>
         {content}
       </Link>
     );

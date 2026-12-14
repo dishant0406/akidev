@@ -1,3 +1,4 @@
+import AkiAnalytics
 import SwiftUI
 
 /// The first screen of a fresh install: what does the person read? Both stay in the app; the answer only decides what comes first.
@@ -38,6 +39,7 @@ struct OnboardingView: View {
             .padding(.horizontal, 20)
             .frame(maxWidth: 560)
         }
+        .analyticsScreen(.onboardingKind)
         .onAppear { shown = true }
         .akiHaptic(.success, trigger: chosen)
     }
@@ -53,6 +55,7 @@ struct OnboardingView: View {
         Task {
             try? await Task.sleep(for: .milliseconds(450))
             model.prefs.readerKind = kind
+            Events.readerKindChosen(kind: AnalyticsReaderKind(rawValue: kind.rawValue) ?? .manga, firstTime: true)
             model.tab = model.tabs.first ?? .home
         }
     }

@@ -4,6 +4,7 @@ import { Play } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 
+import { events } from "@/lib/analytics-events";
 import { watchPath } from "@/constants/routes";
 import { animeEpisodeId, parseMediaId } from "@/lib/media-id";
 import { cn } from "@/lib/utils";
@@ -91,6 +92,7 @@ export default function Episodes({
                   episode={episode}
                   current={here}
                   compact={compact}
+                  season={episode.season}
                 />
               );
             })}
@@ -122,6 +124,7 @@ export default function Episodes({
               href={watchPath(titleKey, id)}
               replace={compact}
               aria-current={selected ? "true" : undefined}
+              onClick={() => events.episodePicked({ from: compact ? "panel" : "title", kind: "anime" })}
               className={cn(
                 "flex items-center justify-center rounded-md text-sm font-semibold transition-colors",
                 compact ? "h-10" : "h-11 w-14",
@@ -142,9 +145,11 @@ function EpisodeRow({
   episode,
   current,
   compact,
+  season,
   anchor,
 }: {
   titleKey: string;
+  season: number;
   episode: Episode;
   current: boolean;
   compact: boolean;
@@ -157,6 +162,7 @@ function EpisodeRow({
       href={watchPath(titleKey, episode.id)}
       replace={compact}
       aria-current={current ? "true" : undefined}
+      onClick={() => events.episodePicked({ from: compact ? "panel" : "title", kind: "series", season })}
       className={cn(
         "group/episode flex items-center rounded-lg border-b border-wash transition-colors hover:bg-wash",
         compact ? "gap-3 border-b-0 px-3 py-2.5" : "gap-5 px-4 py-3.5",

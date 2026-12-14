@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -29,6 +30,7 @@ struct VoiceChoiceView: View {
         .background(AkiBackdrop())
         .akiNoNavigationBar()
         .onDisappear { model.stopHearing() }
+        .analyticsScreen(.voiceChoice)
         .hidesTabBar()
         .akiAlert(model.failure?.title ?? "", message: model.failure?.message, isPresented: Binding(get: { model.failure != nil }, set: { if !$0 { model.failure = nil } }))
     }

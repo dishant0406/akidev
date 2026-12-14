@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -32,6 +33,7 @@ class GlobalSearchModel {
     /** Starts a search; one still running for an older term is ignored when it ends. */
     suspend fun search(engine: Engine, sources: List<SourceInfo>, term: String, report: (String, Throwable?) -> Unit) {
         this.term = term
+        val started = System.currentTimeMillis()
         groups = sources.filter { it.canSearch }.map { SearchGroup(it, SearchState.Loading) }
         coroutineScope {
             groups.map { it.source }.map { source ->
@@ -45,6 +47,10 @@ class GlobalSearchModel {
                     if (this@GlobalSearchModel.term == term) groups = groups.map { if (it.source.id == source.id) SearchGroup(source, state) else it }
                 }
             }.awaitAll()
+        }
+        if (this.term == term) {
+            val found = groups.sumOf { (it.state as? SearchState.Done)?.cards?.size ?: 0 }
+            Events.searchDone(AnalyticsSearchScope.All, found, (System.currentTimeMillis() - started).toInt())
         }
     }
 

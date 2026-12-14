@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -32,6 +33,7 @@ final class GlobalSearchModel {
 
     private func run(_ engine: Engine, sources: [SourceInfo], term: String, report: @escaping (String, Error?) -> Void) async {
         self.term = term
+        let started = Date()
         groups = sources.filter(\.canSearch).map { Group(source: $0, state: .loading) }
         await withTaskGroup(of: (String, State, Error?).self) { group in
             for source in groups.map(\.source) {
@@ -42,7 +44,7 @@ final class GlobalSearchModel {
                         let found = try await engine.search(source: source.id, term: term, page: 1, choices: []).items
                         return (source.id, .done(found), nil)
                     } catch {
-                        return (source.id, .failed(describe(error).message), error)
+                        return (source.id, .failed(describe(error, report: false).message), error)
                     }
                 }
             }
@@ -51,6 +53,9 @@ final class GlobalSearchModel {
                 if let at = groups.firstIndex(where: { $0.id == id }) { groups[at].state = state }
             }
         }
+        guard !Task.isCancelled, self.term == term else { return }
+        let found = groups.reduce(0) { total, group in if case .done(let cards) = group.state { total + cards.count } else { total } }
+        Events.searchDone(scope: .all, results: found, ms: Int(Date().timeIntervalSince(started) * 1000))
     }
 }
 
@@ -85,5 +90,6 @@ struct GlobalSearchResults: View {
                 }
             }
         }
+        .analyticsScreen(.globalSearch)
     }
 }

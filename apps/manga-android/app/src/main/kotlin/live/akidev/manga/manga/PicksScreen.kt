@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,11 +45,13 @@ fun PicksScreen() {
     val router = LocalRouter.current
     val scope = rememberCoroutineScope()
     val model = remember { PicksModel() }
-    LaunchedEffect(Unit) { model.load(app.engine) }
+    LaunchedEffect(Unit) {
+        Events.picksOpened(AnalyticsPicksOpenFrom.SearchBar)
+        model.load(app.engine)
+    }
     val now = System.currentTimeMillis()
     val view = model.picks
     val ago = view?.generatedMs?.takeIf { it > 0 }?.let { DateUtils.getRelativeTimeSpanString(it, now, DateUtils.MINUTE_IN_MILLIS).toString() }
-    val open = { pick: PickView -> router.push(PickRoute(pick)) }
 
     AkiRefreshable({ model.load(app.engine, force = true) }, Modifier.fillMaxSize()) {
         AkiPage(narrow = false, underTabBar = false) {
@@ -70,17 +73,27 @@ fun PicksScreen() {
             } else {
                 val kinds = model.kinds
                 if (kinds.size > 1) {
-                    item { KindPills(listOf(AkiChoice<String?>(null, Copy.Home.picksAll)) + kinds.map { AkiChoice<String?>(it, kindLabel(it)) }, model.kind, { model.kind = it }) }
+                    item { KindPills(listOf(AkiChoice<String?>(null, Copy.Home.picksAll)) + kinds.map { AkiChoice<String?>(it, kindLabel(it)) }, model.kind, { model.filter(it) }) }
                 }
                 val lists = model.lists(now)
                 if (lists.isEmpty()) {
                     item {
                         val chosen = model.kind
-                        val showAll = chosen?.let { AkiAction(Copy.Home.picksShowAllKinds) { model.kind = null } }
+                        val showAll = chosen?.let { AkiAction(Copy.Home.picksShowAllKinds) { model.filter(null) } }
                         AkiEmptyState(chosen?.let { Copy.Home.picksNothingForKind(kindLabel(it)) } ?: Copy.Home.picksEmptyTitle, Copy.Home.picksNothing, Modifier.heightIn(min = 320.dp), action = showAll)
                     }
                 }
                 for (list in lists) {
+                    // A card tapped: which list it is in, where it ranks and what kind it is, never its title.
+                    val open = { pick: PickView ->
+                        val rank = list.picks.indexOfFirst { it == pick } + 1
+                        Events.pickOpened(
+                            AnalyticsPickList.entries.first { it.value == list.id },
+                            rank,
+                            AnalyticsPickKind.entries.firstOrNull { it.value == pick.kind } ?: AnalyticsPickKind.Manga,
+                        )
+                        router.push(PickRoute(pick))
+                    }
                     item(key = list.id) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             SectionHeader(list.title, hintFor(list.id))

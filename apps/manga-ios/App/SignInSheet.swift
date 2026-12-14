@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -40,6 +41,7 @@ struct SignInSheet: View {
             }
             .padding(24)
         }
+        .analyticsScreen(.signInSheet)
         .onAppear {
             form = try? model.engine.signInForm(source: source)
             loadFailed = form == nil
@@ -57,12 +59,16 @@ struct SignInSheet: View {
         defer { working = false }
         do {
             _ = try await model.engine.signIn(source: source, fields: values)
+            Events.sourceSignedIn(ok: true)
             model.refresh()
             // Empty the password before the sheet goes: iOS offers to save a password that is still in the field.
             for field in form?.fields ?? [] where field.secret { values[field.id] = "" }
             try? await Task.sleep(for: .milliseconds(150))
             onSignedIn()
             dismiss()
-        } catch { problem = describe(error).message }
+        } catch {
+            Events.sourceSignedIn(ok: false)
+            problem = describe(error).message
+        }
     }
 }

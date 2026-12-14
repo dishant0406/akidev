@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -26,6 +27,7 @@ struct ReaderChaptersSheet: View {
                 }
                 .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 32)
             }
+            .analyticsScreen(.readerChaptersSheet)
             .onAppear {
                 load()
                 // Opened on the chapter being read, in the middle of the list.

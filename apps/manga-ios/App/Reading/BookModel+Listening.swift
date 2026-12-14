@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -15,6 +16,8 @@ extension BookModel {
             ended: { [weak self] failure in self?.listenerEnded(failure) }
         )
         follow = .following(listener)
+        listenStarted = Date()
+        Events.readAloudStarted(from: .reader)
         let (chapter, offset) = word.map { ($0.chapter, $0.start) } ?? (place.chapter, layout.start(of: place.page))
         Task { await listener.start(chapter: chapter, offset: offset) }
     }
@@ -47,6 +50,7 @@ extension BookModel {
     private func listenerEnded(_ problem: (title: String, message: String)?) {
         follow = .off
         speaking = nil
+        Events.readAloudStopped(seconds: Int(Date().timeIntervalSince(listenStarted)))
         if let problem { failure = problem }
     }
 }

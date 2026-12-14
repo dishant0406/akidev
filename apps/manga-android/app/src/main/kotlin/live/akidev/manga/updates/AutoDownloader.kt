@@ -1,5 +1,6 @@
 package live.akidev.manga.updates
 
+import live.akidev.manga.analytics.*
 import android.content.Context
 import android.net.ConnectivityManager
 import androidx.core.content.edit
@@ -57,7 +58,9 @@ class AutoDownloader(private val context: Context, private val engine: Engine, p
             for (item in queue) {
                 if (!currentCoroutineContext().isActive) return
                 if (item.key !in kept) {
-                    try { engine.downloadChapter(item.source, item.series, item.chapter) } catch (failure: Exception) { continue }
+                    val ok = try { engine.downloadChapter(item.source, item.series, item.chapter); true } catch (failure: Exception) { false }
+                    Events.chapterDownloaded(ok, AnalyticsDownloadFrom.Auto)
+                    if (!ok) continue
                 }
                 queue = queue.filter { it.key != item.key }
             }

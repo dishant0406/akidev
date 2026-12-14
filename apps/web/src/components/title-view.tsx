@@ -2,6 +2,7 @@
 
 import { ExternalLink, Play } from "lucide-react";
 import Image from "next/image";
+import { useEffect } from "react";
 
 import AppDownload from "@/components/app-download";
 import { Button } from "@/components/button";
@@ -13,6 +14,7 @@ import { tagFor } from "@/lib/screens";
 import { useScreens } from "@/providers/screens";
 import { watchPath } from "@/constants/routes";
 import { ApiError } from "@/lib/api";
+import { events } from "@/lib/analytics-events";
 import { episodeCount, firstPlayable } from "@/lib/episodes";
 import { parseMediaId } from "@/lib/media-id";
 import { statusLabel, formatLabel } from "@/lib/media";
@@ -32,6 +34,11 @@ export default function TitleView({ id: key, initial }: { id: string; initial?: 
   const data = detail.data;
   const media = data?.media;
   const moreLike = useMoreLike(parsed?.contentType, media?.genres[0]);
+
+  const errorKind = !detail.isError ? null : detail.error instanceof ApiError && detail.error.status === 404 ? "not_found" : "load_failed";
+  useEffect(() => {
+    if (errorKind) events.errorShown({ place: "title", kind: errorKind });
+  }, [errorKind]);
 
   if (detail.isLoading) {
     return (
@@ -115,7 +122,7 @@ export default function TitleView({ id: key, initial }: { id: string; initial?: 
           {studios.length > 0 && <p className="text-[13px] text-faint">{studios.join(", ")}</p>}
           <div className="grid w-full grid-cols-2 gap-3 pt-2 sm:flex sm:w-auto sm:flex-wrap">
             {play && (
-              <Button prefetch href={watchPath(key, play.id)} icon={<Play className="size-4" />} className="col-span-2">
+              <Button prefetch href={watchPath(key, play.id)} icon={<Play className="size-4" />} className="col-span-2" onClick={() => events.playPressed({ from: resume ? "title_resume" : "title", kind: parsed.contentType })}>
                 {play.label}
               </Button>
             )}

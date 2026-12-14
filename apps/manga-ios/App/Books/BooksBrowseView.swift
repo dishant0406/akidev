@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -43,6 +44,7 @@ struct BooksBrowseView: View {
             .akiNoNavigationBar()
             .akiDestination(for: CatalogueRef.self) { CatalogueView(ref: $0) }
         }
+        .analyticsScreen(.booksBrowse)
         .onAppear(perform: load)
         .akiPrompt(Copy.Books.addBookCatalogue, message: Copy.Books.addCatalogueMessage, placeholder: Copy.Books.catalogueAddressPlaceholder, confirm: Copy.Books.addCatalogueConfirm, text: $address, isPresented: $adding) {
             let link = address
@@ -50,8 +52,12 @@ struct BooksBrowseView: View {
             Task {
                 do {
                     _ = try await model.engine.addCatalogue(url: link)
+                    Events.catalogueAdded(ok: true)
                     load()
-                } catch { problem = describe(error, Copy.Books.couldNotAddCatalogue) }
+                } catch {
+                    Events.catalogueAdded(ok: false)
+                    problem = describe(error, Copy.Books.couldNotAddCatalogue)
+                }
             }
         }
         .akiAlert(problem?.title ?? "", message: problem?.message, isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }))
@@ -121,5 +127,8 @@ final class BookSearchAcross {
                 }
             }
         }
+        guard term == words else { return }
+        let found = groups.reduce(0) { total, group in if case .done(let items) = group.state { total + items.count } else { total } }
+        Events.catalogueSearched(results: found)
     }
 }

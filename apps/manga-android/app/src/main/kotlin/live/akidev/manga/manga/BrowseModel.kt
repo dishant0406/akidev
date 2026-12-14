@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -37,6 +38,7 @@ class BrowseModel {
         }
         if (loading) return
         loading = true
+        val started = System.currentTimeMillis()
         try {
             // The first page of Popular and Latest shows at once from the last time, while the fresh one is fetched.
             if (page == 0 && items.isEmpty() && term.isEmpty() && choices.isEmpty() && source.canPopular) {
@@ -71,6 +73,9 @@ class BrowseModel {
             page = next
             items = if (next == 1) result.items else items + result.items.filter { card -> items.none { it.id == card.id } }
             hasNext = result.hasNext
+            if (term.isNotEmpty() && next == 1) {
+                Events.searchDone(AnalyticsSearchScope.Source, result.items.size, (System.currentTimeMillis() - started).toInt())
+            }
         } catch (failure: Exception) {
             if (key != newKey) return
             report(source.id, failure)

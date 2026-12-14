@@ -1,5 +1,6 @@
 package live.akidev.manga.sources
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,7 @@ fun SignInSheet(source: String, onSignedIn: () -> Unit = {}, onDismiss: () -> Un
     val values = remember { mutableStateMapOf<String, String>() }
     var working by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
+    TrackScreen(AnalyticsScreen.SignInSheet)
     val ready = form != null && form.fields.all { !values[it.id].isNullOrEmpty() }
 
     fun signIn() {
@@ -46,10 +48,12 @@ fun SignInSheet(source: String, onSignedIn: () -> Unit = {}, onDismiss: () -> Un
         scope.launch {
             try {
                 model.engine.signIn(source, values.toMap())
+                Events.sourceSignedIn(ok = true)
                 model.refresh()
                 onSignedIn()
                 onDismiss()
             } catch (failure: Exception) {
+                Events.sourceSignedIn(ok = false)
                 problem = describe(failure).message
             }
             working = false

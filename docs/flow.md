@@ -675,3 +675,13 @@ Edge cases:
 - Reinstall: preferences are cleared, so the switch is on again.
 
 **Not verified:** release builds with R8 and the real token, dark mode and large text for the new section, VoiceOver and TalkBack for the switch, and the privacy page and store forms (step 6).
+
+## Flow: how one analytics event is sent
+
+1. A person opens a screen or does an action. Example: the reader opens a chapter.
+2. The code calls one generated function, such as `Events.chapterStarted(mode:from:resumed:)` on iOS and Android, `events.titleOpened({...})` on web, or `analytics_events::update_checked(...)` on desktop. The inputs are typed, so only allowed values compile.
+3. The generated function turns raw numbers into buckets (for example 12 results become `6-20`) and calls the one send function of that app: `Analytics.track`, `track` or `analytics::capture`.
+4. The send function hands the event to the PostHog SDK. The SDK saves it on the phone and sends it when there is a connection.
+5. Screens use PostHog's `$screen` event with `$screen_name`. Web uses `$pageview`.
+
+Edge cases: if the person turns off "Share usage and crash reports" in Settings, the wrapper stops all events, and feature flags still load. A build without a PostHog token never sends. To add an event: edit `content/analytics/events.json`, run `python3 content/analytics/generate.py`, call the new function. If someone sends a string name, `bash content/analytics/check-events.sh` fails.

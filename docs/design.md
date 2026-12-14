@@ -1522,3 +1522,13 @@ Both phone apps now send anonymous usage and crash reports through PostHog, behi
 - **A build with no token never reports.** The token is not a secret, but a debug build should not add events to the real project. So the token comes from the build environment (`POSTHOG_TOKEN`) and an empty one makes every call do nothing.
 - **Nothing automatic.** Screens, lifecycle, taps and deep links are off, there are no person profiles, and `disableGeoIp` is on. We send named events with counts and kinds only. Never search words, typed text, titles the person typed, or file paths.
 - **iOS keeps the SDK in its own package target** (`AkiAnalytics`, in `Packages/AkiManga`), with only the `Surveys` trait. That kept session replay and the crash reporter out, which saved 557 KB. Size cost measured: +341 KB on Android and +740 KB on iOS.
+
+## Analytics: one map, generated functions, one send function
+
+Basically, every analytics event lives in one JSON file, `content/analytics/events.json`. It lists the fixed values (enums), the buckets, the screens and each event with the apps that send it and the inputs it takes. `python3 content/analytics/generate.py` turns it into typed code for iOS, Android, web and desktop, plus `docs/analytics-events.md` for people. App code calls `Events.chapterStarted(...)` or `events.titleOpened(...)`. It never writes an event name as a string.
+
+Why this way: a typo in a name or a value outside the list now fails to compile, so the data stays clean. A new screen means one line in the map, and all four apps get the same name. We rejected hand-written wrappers per app, because names drifted between iOS and Android within days. We also rejected a runtime check, because a mistake would show up only in PostHog.
+
+Trade-offs: the map is one more file to edit, and a few names changed to fit all apps (`where` became `place`, the web search event is `site_search_done`). Every input must be an enum, bool, number, bucket or a short `code` with a note, so free text cannot be sent by mistake. `content/analytics/check-events.sh` fails if app code sends a string name, and `generate.py --check` fails if a generated file is old.
+
+Streaming apps keep the privacy page as the limit. Web does not pass `title_id` on its events on purpose, even though the shared playback events allow it, because web stays away from a viewing record.

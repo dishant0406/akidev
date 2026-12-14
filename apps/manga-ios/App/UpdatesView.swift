@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -53,7 +54,7 @@ struct UpdatesView: View {
             .akiDestination(for: SeriesRef.self) { SeriesView(ref: $0).akiZoom(from: $0.origin, in: zoom) }
         }
         .onChange(of: part?.wrappedValue, initial: true) { _, now in if now == .recent { tab = .recent } else if now == .unread { tab = .unread } }
-        .onAppear { model.refresh() }
+        .onAppear { model.refresh(); if part == nil { Events.screen(.updates) } }
     }
 
     private var failures: some View {

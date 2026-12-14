@@ -1,5 +1,6 @@
 package live.akidev.manga.listen
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,7 @@ private val rates = listOf(0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
 /** The controls for reading aloud, over the page: sentence back, play or pause, sentence forward, speed, stop. */
 @Composable
 fun ListenBar(listener: BookListener) {
+    TrackScreen(AnalyticsScreen.ListenBar)
     Row(Modifier.fillMaxWidth().widthIn(max = 640.dp).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         AkiIconButton("previous", Copy.Listen.previousSentence) { listener.previous() }
         if (listener.state == BookListener.State.Loading) {

@@ -1,5 +1,7 @@
 package live.akidev.manga.app
 
+import live.akidev.manga.analytics.*
+import live.akidev.manga.manga.LibraryTab
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -72,7 +74,7 @@ import live.akidev.manga.design.akiReduceMotion
 /** The whole app: the tabs with the floating bar, the screens pushed over them, and the first-run question. */
 @Composable
 fun AkiApp(model: AppModel) {
-    val router = remember { Router() }
+    val router = remember { Router { openedFrom(model) } }
     val menus = remember { AkiMenus() }
     val dialogs = remember { AkiDialogs() }
     val dark = when (model.prefs.appearance) {
@@ -101,6 +103,14 @@ fun AkiApp(model: AppModel) {
     }
 }
 
+/** Where a series opens from, by the tab the person is on. */
+private fun openedFrom(model: AppModel) = when (model.tab) {
+    AppTab.Home -> if (model.discover.submitted.isNotEmpty()) AnalyticsOrigin.Search else AnalyticsOrigin.Home
+    AppTab.Library -> if (model.libraryScreen.tab == LibraryTab.History) AnalyticsOrigin.History else AnalyticsOrigin.Library
+    AppTab.Updates -> AnalyticsOrigin.Updates
+    else -> AnalyticsOrigin.Other
+}
+
 @Composable
 private fun Shell(model: AppModel, router: Router) {
     BackHandler(enabled = router.top != null) { router.back() }
@@ -125,7 +135,7 @@ private fun Shell(model: AppModel, router: Router) {
             val kind = model.prefs.readerKind
             AkiTabBar(
                 model.tabs.map { it.item(kind, if (it == AppTab.Updates || it == AppTab.Manga) model.unreadTotal else 0) },
-                model.tab, { model.tab = it }, Modifier.navigationBarsPadding().padding(bottom = 6.dp),
+                model.tab, { Events.tabSelected(AnalyticsTab.valueOf(it.name)); model.tab = it }, Modifier.navigationBarsPadding().padding(bottom = 6.dp),
                 onReselect = { if (it == AppTab.Home && kind != ReaderKind.Books) model.discover.goHome(router) },
             )
         }
@@ -179,6 +189,22 @@ private fun PushedScreen(pushed: Pushed, router: Router, isTop: Boolean) {
             .then(if (isTop || pushed.leaving) Modifier else Modifier.drawWithContent {}),
     ) {
         AkiBackdrop()
+        TrackScreen(
+            when (pushed.route) {
+                is RepoRoute -> AnalyticsScreen.Repo
+                is SourceSettingsRoute -> AnalyticsScreen.SourceSettings
+                is SeriesRoute -> AnalyticsScreen.Series
+                PicksRoute -> AnalyticsScreen.Picks
+                is PickRoute -> AnalyticsScreen.PickDetail
+                is ReaderRoute -> AnalyticsScreen.Reader
+                SettingsRoute -> AnalyticsScreen.Settings
+                is CatalogueRoute -> AnalyticsScreen.Catalogue
+                VoicesRoute -> AnalyticsScreen.Voices
+                VoiceChoiceRoute -> AnalyticsScreen.VoiceChoice
+                is HighlightsRoute -> AnalyticsScreen.Highlights
+                is BookReaderRoute -> AnalyticsScreen.BookReader
+            },
+        )
         when (val route = pushed.route) {
             is RepoRoute -> RepoScreen(route.repo)
             is SourceSettingsRoute -> SourceSettingsScreen(route.source)

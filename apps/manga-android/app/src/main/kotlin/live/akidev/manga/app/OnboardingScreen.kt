@@ -1,5 +1,6 @@
 package live.akidev.manga.app
 
+import live.akidev.manga.analytics.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -41,6 +42,7 @@ fun OnboardingScreen() {
     val model = LocalApp.current
     var chosen by remember { mutableStateOf<ReaderKind?>(null) }
     var shown by remember { mutableStateOf(false) }
+    TrackScreen(AnalyticsScreen.OnboardingKind)
     LaunchedEffect(Unit) { shown = true }
     LaunchedEffect(chosen) {
         val kind = chosen ?: return@LaunchedEffect

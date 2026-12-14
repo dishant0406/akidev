@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,7 @@ fun HomeScreen() {
     val discover = model.discover
     val scope = rememberCoroutineScope()
     var filtering by remember { mutableStateOf(false) }
+    TrackScreen(AnalyticsScreen.Home)
     val columns = akiColumns()
     val open = { source: String, card: Card -> router.push(SeriesRoute(SeriesRef(source, card.id, card.title, card.cover))) }
 

@@ -1,5 +1,6 @@
 import Foundation
 import PostHog
+import SwiftUI
 
 /// Usage and crash reports, through PostHog. Every call does nothing without a project token, so a local build never reports.
 /// Switching reports off stops all events. Flags (news about new versions) keep working, as the SDK does by itself.
@@ -25,14 +26,60 @@ public enum Analytics {
         // The SDK also keeps its own saved opt-out, and that wins at start. Settings is the truth, so make the SDK match it.
         setEnabled(enabled)
         PostHogSDK.shared.register(["app": "manga"])
-        track("app_opened")
+        Events.appOpened()
     }
 
     public static func track(_ name: String, _ properties: [String: Any] = [:]) {
         PostHogSDK.shared.capture(name, properties: properties)
     }
 
+    /// The screen or sheet showing now, and the last two full screens (sheets do not count), to tell where an action started.
+    public nonisolated(unsafe) private(set) static var current = ""
+    nonisolated(unsafe) private static var base = ""
+    nonisolated(unsafe) private static var before = ""
+    /// Where the series page showing now was opened from (the catalog's `from`).
+    public nonisolated(unsafe) private(set) static var seriesFrom = AnalyticsOrigin.other
+
+    /// A screen or sheet the person is looking at. PostHog draws the journey from these.
+    public static func screen(_ name: String) {
+        current = name
+        if !name.hasSuffix("_sheet"), !name.hasPrefix("book_sheet_"), name != base { before = base; base = name }
+        PostHogSDK.shared.screen(name)
+    }
+
+    /// Where the series page that just opened came from: the full screen under it. Also kept for the reader.
+    public static func seriesOpened() {
+        switch before {
+        case "home", "welcome": seriesFrom = .home  // The welcome card is part of Home.
+        case "library": seriesFrom = .library
+        case "updates": seriesFrom = .updates
+        case "history": seriesFrom = .history
+        case "picks", "pick_detail": seriesFrom = .picks
+        case "global_search": seriesFrom = .search
+        default: seriesFrom = .other
+        }
+        Events.seriesOpened(from: seriesFrom)
+    }
+
+    /// `0`, `1`, `2-5`, `6-20` or `21+`: how many, without the exact number.
+    public static func countBucket(_ count: Int) -> String {
+        switch count {
+        case ...0: "0"
+        case 1: "1"
+        case 2...5: "2-5"
+        case 6...20: "6-20"
+        default: "21+"
+        }
+    }
+
     public static func setEnabled(_ enabled: Bool) {
         if enabled { PostHogSDK.shared.optIn() } else { PostHogSDK.shared.optOut() }
+    }
+}
+
+public extension View {
+    /// Reports the screen when it shows (and again each time the person comes back to it).
+    func analyticsScreen(_ screen: AnalyticsScreen) -> some View {
+        onAppear { Events.screen(screen) }
     }
 }

@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -38,6 +39,7 @@ struct MigrateSheet: View {
             }
             .padding(24)
         }
+        .analyticsScreen(.migrateSheet)
         .onDisappear { if didMove { moved() } }
         .onAppear { term = ref.title; if target.isEmpty { target = others.first?.id ?? "" } }
         // Opening the sheet, and choosing another source, each look for the title straight away.
@@ -99,7 +101,11 @@ struct MigrateSheet: View {
             _ = try model.engine.migrate(source: ref.source, series: ref.id, toSource: to, toSeries: card.id)
             model.refresh()
             didMove = true
+            Events.seriesMigrated(ok: true)
             dismiss()
-        } catch { problem = describe(error) }
+        } catch {
+            Events.seriesMigrated(ok: false)
+            problem = describe(error)
+        }
     }
 }

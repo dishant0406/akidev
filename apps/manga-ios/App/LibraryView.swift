@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -66,13 +67,17 @@ struct LibraryView: View {
         }
         // Inside the Manga tab the two lists are chosen in its row of choices.
         .onChange(of: part?.wrappedValue, initial: true) { _, now in if now == .history { tab = .history } else if now == .saved { tab = .saved } }
-        .onAppear { model.refresh(); history = (try? model.engine.history(limit: 60)) ?? []; loadCategories() }
+        .onAppear { model.refresh(); history = (try? model.engine.history(limit: 60)) ?? []; loadCategories(); reportScreen() }
+        .onChange(of: tab) { reportScreen() }
         // The counts on the shelves are read from the same place as the library: they change when it does, wherever the change came from.
         .onChange(of: model.library) { loadCategories() }
         .akiSheet(isPresented: $managing, content: { CategoriesSheet().onDisappear { loadCategories(); model.refresh() } })
         .akiSheet(isPresented: $assigning, content: { CategoryPicker(series: assignees).onDisappear { loadCategories(); picked = []; selecting = false } })
         .akiConfirm(removeTitle, message: Copy.Library.removeSeriesHint, confirm: Copy.Library.removeSeries, isPresented: $removing) { removePicked() }
     }
+
+    /// The library and the history are two lists on one screen, and two screens in the reports (not inside the Manga tab, which reports itself).
+    private func reportScreen() { if part == nil { Events.screen(tab == .history ? .history : .library) } }
 
     /// Inside the Manga tab there is already one row of choices, so the category is chosen from the menu instead of a second row.
     private var shelfItems: [AkiMenuItem] {
@@ -195,7 +200,10 @@ struct LibraryView: View {
     private func removePicked() {
         let chosen = pickedShown
         Task {
-            for item in chosen { try? await model.engine.setInLibrary(source: item.source, id: item.id, saved: false) }
+            for item in chosen {
+                try? await model.engine.setInLibrary(source: item.source, id: item.id, saved: false)
+                Events.libraryChanged(action: .removed, from: .library)
+            }
             model.refresh()
             loadCategories()
             picked = []
@@ -207,6 +215,7 @@ struct LibraryView: View {
         categories.map { cat in
             AkiMenuItem(title: cat.name, icon: "folder", isSelected: item.categories.contains(cat.id)) {
                 try? model.engine.setCategory(source: item.source, series: item.id, category: cat.id, member: !item.categories.contains(cat.id))
+                Events.categoryChanged(action: .assigned)
                 model.refresh(); loadCategories()
             }
         } + [
@@ -215,7 +224,11 @@ struct LibraryView: View {
                 try? model.engine.mark(source: item.source, series: item.id, chapters: ids, read: true); model.refresh()
             },
             AkiMenuItem(title: Copy.Library.removeFromLibrary, icon: "bookmark-off", destructive: true) {
-                Task { try? await model.engine.setInLibrary(source: item.source, id: item.id, saved: false); model.refresh(); loadCategories() }
+                Task {
+                    try? await model.engine.setInLibrary(source: item.source, id: item.id, saved: false)
+                    Events.libraryChanged(action: .removed, from: .library)
+                    model.refresh(); loadCategories()
+                }
             },
         ]
     }
@@ -238,6 +251,7 @@ struct LibraryView: View {
                     }
                     .akiContextMenu([AkiMenuItem(title: Copy.Home.removeFromHistory, icon: "trash", destructive: true) {
                         try? model.engine.forgetHistory(source: item.source, series: item.series)
+                        Events.historyCleared(scope: .series)
                         model.refresh()
                         history = (try? model.engine.history(limit: 60)) ?? []
                     }])

@@ -1,5 +1,6 @@
 package live.akidev.manga.books
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +65,7 @@ class BooksModel(private val app: AppModel) {
         for ((index, file) in files.withIndex()) {
             adding = index to files.size
             val result = withContext(Dispatchers.Default) { runCatching { app.engine.importBook(file.path) } }
+            Events.bookAdded(AnalyticsBookVia.File, result.isSuccess)
             result.exceptionOrNull()?.let { failures += "${file.nameWithoutExtension}: ${describe(it).message}" }
         }
         adding = null
@@ -80,6 +82,9 @@ class BooksModel(private val app: AppModel) {
     }
 
     fun remove(books: List<BookInfo>) {
-        for (book in books) runCatching { app.engine.removeBook(book.id) }
+        for (book in books) {
+            runCatching { app.engine.removeBook(book.id) }
+            Events.bookRemoved()
+        }
     }
 }

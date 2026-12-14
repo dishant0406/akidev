@@ -4,7 +4,7 @@ import { Archive, BatteryFull, BookText, House, Inbox, LayoutGrid, Wifi } from "
 import { useEffect, useState } from "react";
 
 import { APP_STORE_URL, PLAY_STORE_URL } from "@/constants/site";
-import { track } from "@/lib/analytics";
+import { events } from "@/lib/analytics-events";
 import { COVERS } from "@/lib/covers";
 import { type AddKind, IOS_STORE_LINK, type ListPreview } from "@/lib/add-link";
 
@@ -142,7 +142,7 @@ export function AddExperience({ kind, host, openHref, androidHref, address, list
             <a
               href={openHref}
               onClick={(event) => {
-                track("open_in_app_clicked", { kind });
+                events.openInAppClicked({ kind });
                 openApp(event, openHref, androidHref);
               }}
               className="flex items-center justify-center rounded-full font-semibold text-[#141414] transition-transform duration-100 ease-out active:scale-[0.97]"
@@ -160,16 +160,16 @@ export function AddExperience({ kind, host, openHref, androidHref, address, list
             </button>
             <div className="flex items-center justify-center" style={{ gap: pt(14), fontSize: pt(13), color: MUTED, paddingTop: pt(4) }}>
               <span>Get Akidev</span>
-              <a href={APP_STORE_URL} target="_blank" rel="noopener" onClick={() => track("download_clicked", { platform: "ios", version: null, from: "add" })} className="font-semibold text-[#111] underline decoration-black/25 underline-offset-2">
+              <a href={APP_STORE_URL} target="_blank" rel="noopener" onClick={() => events.downloadClicked({ platform: "ios", version: null, from: "add" })} className="font-semibold text-[#111] underline decoration-black/25 underline-offset-2">
                 App Store
               </a>
-              <a href={PLAY_STORE_URL} target="_blank" rel="noopener" onClick={() => track("download_clicked", { platform: "android", version: null, from: "add" })} className="font-semibold text-[#111] underline decoration-black/25 underline-offset-2">
+              <a href={PLAY_STORE_URL} target="_blank" rel="noopener" onClick={() => events.downloadClicked({ platform: "android", version: null, from: "add" })} className="font-semibold text-[#111] underline decoration-black/25 underline-offset-2">
                 Google Play
               </a>
               <button
                 type="button"
                 onClick={() => {
-                  track("add_link_copied", { kind });
+                  events.addLinkCopied({ kind });
                   navigator.clipboard.writeText(address).then(() => setCopied(true), () => {});
                 }}
                 className="cursor-pointer font-semibold text-[#111] underline decoration-black/25 underline-offset-2"
@@ -212,7 +212,7 @@ function openApp(event: React.MouseEvent, openHref: string, androidHref: string)
   setTimeout(() => {
     document.removeEventListener("visibilitychange", onHide);
     if (left) return;
-    track("add_app_missing", { platform: android ? "android" : "ios" });
+    events.addAppMissing({ platform: android ? "android" : "ios" });
     location.href = android ? PLAY_STORE_URL : IOS_STORE_LINK;
   }, 2000);
 }

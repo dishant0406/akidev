@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -42,6 +43,7 @@ struct BookReaderView: View {
         }
         // The bars take the colours of the page they are over.
         .environment(\.colorScheme, model.theme.isDark ? .dark : .light)
+        .analyticsScreen(.bookReader)
         .statusBarHidden(!model.chromeVisible)
         .persistentSystemOverlays(model.chromeVisible ? .automatic : .hidden)
         .akiAnimation(quick: true, value: model.chromeVisible)

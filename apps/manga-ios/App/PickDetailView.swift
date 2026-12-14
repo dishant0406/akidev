@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -86,6 +87,7 @@ final class PickSearch {
         if Task.isCancelled { return }
         running = false
         lock(order: order, force: true)
+        Events.pickSourceSearched(matches: found.count)
     }
 
     /// One source: the main title, then the first two other names when it found nothing. Ten seconds each.
@@ -106,7 +108,7 @@ final class PickSearch {
                 lastError = Copy.Home.picksNoAnswer
                 break
             } catch {
-                lastError = describe(error).message
+                lastError = describe(error, report: false).message
                 break
             }
         }
@@ -157,6 +159,9 @@ struct PickTimeout: Error {}
 /// One title people talk about: what it is, why people talk about it, and where in your sources you can read it.
 struct PickDetailView: View {
     let pick: PickView
+    /// Which list it was opened from and its place there, for the reports.
+    var list = ""
+    var rank = 1
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -167,6 +172,8 @@ struct PickDetailView: View {
     @State private var fullHeight: CGFloat = 0
     @State private var showsMissing = false
     @State private var versions: PickFound?
+    /// Reported once: coming back from a series runs the task again, which is not opening the title.
+    @State private var reported = false
     /// A version chosen in the sheet: the sheet cannot push onto this screen's stack, so the choice is passed back here.
     @State private var opened: SeriesRef?
     @Namespace private var zoom
@@ -202,7 +209,13 @@ struct PickDetailView: View {
             }
         }
         .navigationDestination(item: $opened) { SeriesView(ref: $0) }
+        .analyticsScreen(.pickDetail)
         .task {
+            if !reported {
+                reported = true
+                // The list and kind come from the server: only the known ones are sent.
+                if let list = AnalyticsPickList(rawValue: list), let kind = AnalyticsPickKind(rawValue: pick.kind) { Events.pickOpened(list: list, rank: rank, kind: kind) }
+            }
             search.start(model.engine, sources: model.visibleSources, order: model.visibleSources, pick: pick)
             try? await Task.sleep(for: .seconds(6))
             search.settle(order: model.visibleSources)
@@ -338,7 +351,10 @@ struct PickDetailView: View {
                 AkiText(Copy.Home.picksWhy, .heading).accessibilityAddTraits(.isHeader)
                 ForEach(pick.sources, id: \.url) { source in
                     if let url = URL(string: source.url) {
-                        AkiTap { openURL(url) } label: {
+                        AkiTap {
+                            Events.pickLinkOpened(kind: AnalyticsPickLink(rawValue: source.kind) ?? .reddit)
+                            openURL(url)
+                        } label: {
                             AkiCard(padding: 12) {
                                 HStack(spacing: 12) {
                                     AkiIcon(source.kind == "instagram" ? "play" : "chats", size: 18, tone: .text)

@@ -1,5 +1,6 @@
 package live.akidev.manga.share
 
+import live.akidev.manga.analytics.*
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -56,6 +57,7 @@ import uniffi.akimanga.SharePeer
 fun ShareSheet(sharing: Sharing, onDismiss: () -> Unit) {
     val app = LocalApp.current
     val model = remember { ShareModel(app, sharing) }
+    TrackScreen(AnalyticsScreen.ShareSheet)
     val view = LocalView.current
     // The Wi-Fi must stay up while a file is on its way.
     DisposableEffect(Unit) {
@@ -192,6 +194,7 @@ private fun PersonRow(peer: SharePeer, enabled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun Scan(model: ShareModel, denied: Boolean) {
     val context = LocalContext.current
+    TrackScreen(AnalyticsScreen.ShareScan)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (denied) {
             AkiText(Copy.Share.cameraOff, tone = AkiTone.Muted, align = TextAlign.Center)

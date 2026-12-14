@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import Observation
 import UIKit
@@ -106,6 +107,8 @@ final class ShareModel {
     /// The temporary Wi-Fi this phone joined, to leave when the send is over.
     private var joined: String?
     private var networkTimer: Task<Void, Never>?
+    /// How the two phones found each other, for the reports: `nearby` (the list), `qr` (a code scanned) or `hotspot` (a code that joined a temporary Wi-Fi).
+    private var via = AnalyticsShareVia.nearby
 
     func begin(app: AppModel, item: ShareItem?) async {
         self.app = app
@@ -174,6 +177,7 @@ final class ShareModel {
                 step = back
                 return
             }
+            via = found.ssid == nil ? .qr : .hotspot
             if let ssid = found.ssid, let password = found.password {
                 back = .choosing
                 step = .joining
@@ -199,7 +203,7 @@ final class ShareModel {
             codeNote = nil
             if item != nil {
                 step = .choosing
-                send(to: peer)
+                send(to: peer, via: via)
             } else {
                 step = .connected(peer.alias)
             }
@@ -271,9 +275,11 @@ final class ShareModel {
 
     // MARK: sending
 
-    func send(to peer: SharePeer) {
+    func send(to peer: SharePeer, via: AnalyticsShareVia = .nearby) {
         guard let share, let item, let engine = app?.engine else { return }
+        self.via = via
         step = .sending(peer, .waiting)
+        Events.shareStarted(role: .send, via: via)
         Task {
             do {
                 let file = try await Task.detached { try item.file(engine) }.value
@@ -296,7 +302,11 @@ final class ShareModel {
                 case .busy: step = .sending(peer, .busy)
                 case .stopped: step = .choosing
                 }
-            } catch { step = .sending(peer, .failed(describe(error).message)) }
+                Events.shareFinished(role: .send, ok: outcome == .sent, items: outcome == .sent ? 1 : 0)
+            } catch {
+                Events.shareFinished(role: .send, ok: false, items: 0)
+                step = .sending(peer, .failed(describe(error).message))
+            }
             job = nil
             engine.shareClearOutgoing()
         }
@@ -306,7 +316,7 @@ final class ShareModel {
 
     func sendAgain() {
         guard case .sending(let peer, _) = step else { return }
-        send(to: peer)
+        send(to: peer, via: via)
     }
 
     func backToList() { step = .choosing }
@@ -318,6 +328,7 @@ final class ShareModel {
     func answer(_ accept: Bool) {
         guard let asked else { return }
         share?.answer(session: asked.session, accept: accept)
+        if accept { Events.shareStarted(role: .receive, via: via) }
         incoming = accept ? .receiving(session: asked.session, from: asked.from, fraction: 0) : .none
     }
 
@@ -335,7 +346,10 @@ final class ShareModel {
         case .receiving: wasReceiving = true
         }
         incoming = .none
-        if wasReceiving, reason != "declined", reason != "stopped on this phone" { problem = Copy.Share.sendingStopped(reason) }
+        if wasReceiving, reason != "declined", reason != "stopped on this phone" {
+            Events.shareFinished(role: .receive, ok: false, items: 0)
+            problem = Copy.Share.sendingStopped(reason)
+        }
     }
 
     /// Puts each arrived file where it belongs. A series from a source that is new here waits for a yes first.
@@ -347,6 +361,7 @@ final class ShareModel {
         host = nil
         guard let app, let share else { return }
         let engine = app.engine
+        Events.shareFinished(role: .receive, ok: true, items: files.count)
         Task {
             for file in files {
                 do { if let line = try await take(file, engine) { added.append(line) } } catch { problem = describe(error).message }
@@ -363,6 +378,7 @@ final class ShareModel {
         switch file.kind {
         case "book":
             let title = try await Task.detached { try engine.importBook(path: file.path).title }.value
+            Events.bookAdded(via: .share, ok: true)
             return Copy.Settings.fileAddedToLibrary(title)
         case "comic":
             _ = try await Task.detached { try engine.importFile(path: file.path) }.value

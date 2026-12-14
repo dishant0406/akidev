@@ -1,5 +1,6 @@
 package live.akidev.manga.books
 
+import live.akidev.manga.analytics.*
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -207,6 +208,8 @@ class BookModel private constructor(
         if (info.size.width > width) decoder.setTargetSize(width, info.size.height * width / info.size.width)
     }
 
+    private var reportedFinished = false
+
     fun turned(to: BookPlace) {
         if (listener != null && to != place && to != speechTurn) userMoved = true
         place = to
@@ -217,6 +220,10 @@ class BookModel private constructor(
         if (layout == null || to.page < 0) return
         progress = progressOf(to, layout)
         val finished = to.chapter == chapterCount - 1 && to.page >= layout.count - 1
+        if (finished && !reportedFinished) {
+            reportedFinished = true
+            Events.bookFinished()
+        }
         runCatching { engine.saveBookPosition(info.id, to.chapter.toUInt(), maxOf(layout.start(to.page), 0).toUInt(), progress, finished) }
         // The chapters around this one are made ready before they are needed; the ones far away are let go.
         if (to.page >= layout.count - 3) build(to.chapter + 1)
@@ -363,6 +370,13 @@ class BookModel private constructor(
         if (new == old) return
         style = new
         app.prefs.bookStyle = new
+        // Only the choices the catalog lists, each as its name: never a value.
+        if (new.size != old.size) Events.bookStyleChanged(AnalyticsBookStyleSetting.Size)
+        if (new.font != old.font) Events.bookStyleChanged(AnalyticsBookStyleSetting.Font)
+        if (new.margin != old.margin) Events.bookStyleChanged(AnalyticsBookStyleSetting.Margins)
+        if (new.theme != old.theme) Events.bookStyleChanged(AnalyticsBookStyleSetting.Theme)
+        if (new.lineSpacing != old.lineSpacing) Events.bookStyleChanged(AnalyticsBookStyleSetting.Spacing)
+        if (new.justify != old.justify) Events.bookStyleChanged(AnalyticsBookStyleSetting.Justify)
         // Pages and scrolling show the same pages: changing between them keeps the place, and nothing is set in type again.
         if (new.scroll != old.scroll) place?.let { here ->
             jumps += 1
@@ -443,6 +457,9 @@ class BookModel private constructor(
 
     /** Reading aloud, while it goes on. */
     var listener by mutableStateOf<BookListener?>(null)
+
+    /** When reading aloud began, for the length of the session in the usage report. */
+    var listenStartedMs = 0L
 
     /** The person turned away from the page being read aloud: the page stops following the voice until they come back to it. */
     var userMoved = false

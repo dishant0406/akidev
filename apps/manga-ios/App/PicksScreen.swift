@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -24,6 +25,8 @@ struct PicksScreen: View {
     @State private var loaded = false
     /// The ranked list shows five places; this opens the rest.
     @State private var showAll = false
+    /// Reported once: coming back from a title shows this screen again, which is not opening it.
+    @State private var opened = false
     @Namespace private var zoom
     private let places = 5
 
@@ -40,7 +43,9 @@ struct PicksScreen: View {
         .background(AkiBackdrop())
         .akiNoNavigationBar()
         .hidesTabBar()
-        .akiDestination(for: PickRoute.self) { PickDetailView(pick: $0.pick).akiZoom(from: $0.origin, in: zoom) }
+        .akiDestination(for: PickRoute.self) { PickDetailView(pick: $0.pick, list: $0.list, rank: $0.rank).akiZoom(from: $0.origin, in: zoom) }
+        .analyticsScreen(.picks)
+        .onAppear { if !opened { opened = true; Events.picksOpened(from: .searchBar) } }
         .task { await load() }
     }
 
@@ -84,7 +89,8 @@ struct PicksScreen: View {
     /// One title opens its page, zooming out of the card it was tapped on.
     private func link<Label: View>(_ pick: PickView, in list: PickListView, @ViewBuilder _ label: @escaping () -> Label) -> some View {
         let tag = "\(list.id)-\(pick.anilist)"
-        return AkiLink(value: PickRoute(pick: pick, origin: tag), label: label)
+        let rank = (list.picks.firstIndex { $0.anilist == pick.anilist } ?? 0) + 1
+        return AkiLink(value: PickRoute(pick: pick, origin: tag, list: list.id, rank: rank), label: label)
             .matchedTransitionSource(id: tag, in: zoom)
             .accessibilityElement(children: .combine)
             .accessibilityLabel(pick.spoken)

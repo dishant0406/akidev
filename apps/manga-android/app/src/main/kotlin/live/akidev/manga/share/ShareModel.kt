@@ -1,5 +1,6 @@
 package live.akidev.manga.share
 
+import live.akidev.manga.analytics.*
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
@@ -75,6 +76,9 @@ class ShareModel(private val app: AppModel, private val sharing: Sharing) : Shar
     /** The code for the Wi-Fi both phones are on; [code] is this, or the private Wi-Fi's code while there is one. */
     private var wifiCode: String? = null
     private val byName = mutableMapOf<String, SharePeer>()
+
+    /** How the two phones met, for the usage report: `nearby` (found by name), `qr` (a scanned code) or `hotspot` (a private Wi-Fi). */
+    private var via = AnalyticsShareVia.Nearby
 
     /** Opened to receive only, with nothing to send. */
     val receiving = sharing.files == null
@@ -243,6 +247,7 @@ class ShareModel(private val app: AppModel, private val sharing: Sharing) : Shar
     private suspend fun reach(code: ShareCode, text: String) {
         val ssid = code.ssid
         val password = code.password
+        via = if (ssid != null) AnalyticsShareVia.Hotspot else AnalyticsShareVia.Qr
         if (ssid != null && password != null) {
             state = SendState.Joining
             try {
@@ -283,6 +288,8 @@ class ShareModel(private val app: AppModel, private val sharing: Sharing) : Shar
     fun send(to: SharePeer) {
         val opened = share ?: return
         val now = opened.sender(to, files).also { sender = it }
+        if (network != null) via = AnalyticsShareVia.Hotspot
+        Events.shareStarted(AnalyticsShareRole.Send, via)
         state = SendState.Waiting(to)
         app.launch {
             val poll: Job = app.launch {
@@ -303,6 +310,8 @@ class ShareModel(private val app: AppModel, private val sharing: Sharing) : Shar
                 SendState.Failed(describe(failure).message)
             }
             poll.cancel()
+            // Stopping on purpose is not a result.
+            if (ended !is SendState.Choosing) Events.shareFinished(AnalyticsShareRole.Send, ended is SendState.Done, files.size)
             state = ended
         }
     }
@@ -326,7 +335,13 @@ class ShareModel(private val app: AppModel, private val sharing: Sharing) : Shar
     fun answer(accept: Boolean) {
         val asked = incoming ?: return
         share?.answer(asked.session, accept)
-        if (accept) asked.step = IncomingStep.Receiving else incoming = null
+        if (accept) {
+            asked.step = IncomingStep.Receiving
+            if (network != null) via = AnalyticsShareVia.Hotspot
+            Events.shareStarted(AnalyticsShareRole.Receive, via)
+        } else {
+            incoming = null
+        }
     }
 
     fun stopReceiving() {
@@ -346,6 +361,7 @@ class ShareModel(private val app: AppModel, private val sharing: Sharing) : Shar
 
     override fun finished(session: String, files: List<ShareReceived>) {
         app.launch {
+            Events.shareFinished(AnalyticsShareRole.Receive, ok = true, items = files.size)
             incoming = null
             // The "got it" reply to the other phone is still on its way: taking the Wi-Fi down now would cut it.
             app.launch { delay(3_000); endNetwork() }
@@ -397,6 +413,9 @@ class ShareModel(private val app: AppModel, private val sharing: Sharing) : Shar
     override fun ended(session: String, reason: String) {
         app.launch {
             // Saying no is the person's own doing; the rest is news.
+            incoming?.takeIf { it.session == session && it.step == IncomingStep.Receiving }?.let {
+                Events.shareFinished(AnalyticsShareRole.Receive, ok = false, items = it.files.size)
+            }
             if (incoming?.session == session && reason != "declined" && reason != "stopped on this phone") message = Problem(Copy.Share.couldNotShare, Copy.Share.sendingStopped(reason))
             if (incoming?.session == session) incoming = null
         }

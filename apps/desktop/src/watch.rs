@@ -1,5 +1,6 @@
 //! The watch page: the video fills the window, and its controls come and go.
 
+use crate::analytics_events::{FrameMeasurement, PlaybackStage};
 use crate::backend::Backend;
 use crate::captions::{self, Group, Start};
 use crate::design::button::{
@@ -101,13 +102,15 @@ enum Sources {
 
 /// Only fixed-space, numeric session measurements reach analytics.
 struct Stats {
+    title_id: String,
     opened: Instant,
     session: crate::playback_telemetry::Session,
     attempted: bool,
 }
 impl Stats {
-    fn new() -> Self {
+    fn new(title_id: &str) -> Self {
         Self {
+            title_id: title_id.to_string(),
             opened: Instant::now(),
             session: Default::default(),
             attempted: false,
@@ -118,18 +121,41 @@ impl Stats {
             return;
         }
         let s = &self.session;
-        crate::analytics::capture(
-            "playback_ended",
-            serde_json::json!({
-                "outcome": outcome, "first_frame_ms": s.first_frame_ms,
-                "active_play_ms": s.active_ms, "actual_play_advance_seconds": s.advance_seconds,
-                "stall_count": s.stall_count, "stall_ms": s.stall_ms, "recovery_count": s.recoveries,
-                "buffered_lead_seconds": s.lead,
-                "buffered_lead_mean_seconds": if s.samples > 0 { s.lead_total / s.samples as f64 } else { 0.0 },
-                "interval_rate_mean": if s.samples > 0 { s.rate_total / s.samples as f64 } else { 0.0 },
-                "interval_rate_min": s.rate_min.unwrap_or(0.0), "interval_samples": s.samples,
-                "frame_measurement": "gpui_render_submission"
-            }),
+        let mut metrics = vec![
+            ("active_play_ms", s.active_ms as f64),
+            ("actual_play_advance_seconds", s.advance_seconds),
+            ("stall_count", s.stall_count as f64),
+            ("stall_ms", s.stall_ms as f64),
+            ("recovery_count", s.recoveries as f64),
+            ("buffered_lead_seconds", s.lead),
+            (
+                "buffered_lead_mean_seconds",
+                if s.samples > 0 {
+                    s.lead_total / s.samples as f64
+                } else {
+                    0.0
+                },
+            ),
+            (
+                "interval_rate_mean",
+                if s.samples > 0 {
+                    s.rate_total / s.samples as f64
+                } else {
+                    0.0
+                },
+            ),
+            ("interval_rate_min", s.rate_min.unwrap_or(0.0)),
+            ("interval_samples", s.samples as f64),
+        ];
+        if let Some(ms) = s.first_frame_ms {
+            metrics.push(("first_frame_ms", ms as f64));
+        }
+        crate::analytics_events::playback_ended(
+            None,
+            Some(FrameMeasurement::GpuiRenderSubmission),
+            Some(&self.title_id),
+            Some(outcome),
+            &metrics,
         );
     }
 }
@@ -375,7 +401,7 @@ impl WatchPage {
         });
 
         let mut page = WatchPage {
-            stats: Stats::new(),
+            stats: Stats::new(&id),
             id,
             parsed,
             detail: None,
@@ -610,7 +636,7 @@ impl WatchPage {
             self.resume_from = Some(self.state.position);
         }
         self.stats.finish("left");
-        self.stats = Stats::new();
+        self.stats = Stats::new(&self.id);
         self.stats.attempted = true;
         self.online_in_use = None;
         self.subtitles_started = false;
@@ -802,9 +828,11 @@ impl WatchPage {
                 stream,
             } => (url, release, stream),
             Resolution::Unavailable { reason } => {
-                crate::analytics::capture(
-                    "playback_failed",
-                    serde_json::json!({ "stage": "no_source" }),
+                crate::analytics_events::playback_failed(
+                    PlaybackStage::NoSource,
+                    None,
+                    None,
+                    Some(&self.id),
                 );
                 self.stats.finish("failed");
                 self.phase = Phase::Unavailable(reason);
@@ -837,9 +865,11 @@ impl WatchPage {
                 }
             }
             Err(error) => {
-                crate::analytics::capture(
-                    "playback_failed",
-                    serde_json::json!({ "stage": "player" }),
+                crate::analytics_events::playback_failed(
+                    PlaybackStage::Player,
+                    None,
+                    None,
+                    Some(&self.id),
                 );
                 self.stats.finish("failed");
                 crate::analytics::error("player_start", "The native player could not start");
@@ -872,11 +902,11 @@ impl WatchPage {
                     .as_millis() as u64,
             )
         {
-            crate::analytics::capture(
-                "playback_started",
-                serde_json::json!({
-                                        "first_frame_ms": self.stats.session.first_frame_ms, "frame_measurement": "gpui_render_submission"
-                }),
+            crate::analytics_events::playback_started(
+                None,
+                FrameMeasurement::GpuiRenderSubmission,
+                Some(&self.id),
+                self.stats.session.first_frame_ms.map(|ms| ms as f64),
             );
         }
         self.stats
@@ -1545,17 +1575,11 @@ impl WatchPage {
             |page, plan, cx| {
                 page.sources = Some(match plan {
                     Ok(choices) => {
-                        crate::analytics::capture(
-                            "sources_loaded",
-                            serde_json::json!({ "title_id": page.id, "count": choices.len() }),
-                        );
+                        crate::analytics_events::sources_loaded(&page.id, choices.len() as i64);
                         Sources::Ready(choices)
                     }
                     Err(reason) => {
-                        crate::analytics::capture(
-                            "sources_failed",
-                            serde_json::json!({ "title_id": page.id }),
-                        );
+                        crate::analytics_events::sources_failed(&page.id);
                         Sources::Failed(reason)
                     }
                 });
@@ -1658,10 +1682,7 @@ impl WatchPage {
         let dir = cx.global::<Backend>().subtitles_dir.clone();
         self.online_in_use = Some(subtitle.id.clone());
         if remember {
-            crate::analytics::capture(
-                "subtitle_chosen",
-                serde_json::json!({ "language": subtitle.lang, "provider": subtitle.provider }),
-            );
+            crate::analytics_events::subtitle_chosen(&subtitle.lang, &subtitle.provider);
         }
         crate::task::load(
             cx,

@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -34,12 +35,14 @@ extension BookModel {
 
     private func setCover(_ jpeg: Data) {
         do { try engine.setBookCustomCover(id: info.id, jpeg: jpeg) } catch { return failure = describe(error, Copy.Books.couldNotChangeCover) }
+        Events.coverChanged(action: .set)
         reloadInfo()
     }
 
     /// Goes back to the cover the book came with.
     func useOwnCover() {
         do { try engine.clearBookCustomCover(id: info.id) } catch { return failure = describe(error, Copy.Books.couldNotChangeCover) }
+        Events.coverChanged(action: .cleared)
         reloadInfo()
     }
 

@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,10 +89,15 @@ fun PickDetailScreen(pick: PickView) {
     LaunchedEffect(search) { search.run(app.engine, pick) }
     // Only the end of the search is said aloud, not each source that answers.
     LaunchedEffect(search.running) {
-        if (!search.running && search.sources.isNotEmpty()) view.announceForAccessibility(Copy.Home.picksFoundIn(search.foundCount, search.sources.size))
+        if (!search.running && search.sources.isNotEmpty()) {
+            view.announceForAccessibility(Copy.Home.picksFoundIn(search.foundCount, search.sources.size))
+            Events.pickSourceSearched(search.rows.size)
+        }
     }
     var versions by remember { mutableStateOf<ReadRow?>(null) }
-    val openSeries = { row: ReadRow, match: SourceMatch -> router.push(SeriesRoute(SeriesRef(row.source.id, match.card.id, match.card.title, match.card.cover))) }
+    val push = { row: ReadRow, match: SourceMatch -> router.push(SeriesRoute(SeriesRef(row.source.id, match.card.id, match.card.title, match.card.cover))) }
+    val openSeries = { row: ReadRow, match: SourceMatch -> Events.pickReadStarted(AnalyticsPickReadFrom.List); push(row, match) }
+    val openBest = { row: ReadRow, match: SourceMatch -> Events.pickReadStarted(AnalyticsPickReadFrom.BestMatch); push(row, match) }
     val addSource = { router.clear(); app.tab = AppTab.Sources }
 
     val list = rememberLazyListState()
@@ -103,7 +109,7 @@ fun PickDetailScreen(pick: PickView) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize().akiGlassSource(), list) {
             item { Hero(pick) }
-            item { Top { MainAction(search, openSeries, addSource) } }
+            item { Top { MainAction(search, openBest, addSource) } }
             sheetItem { Facts(pick) }
             pick.summary?.takeIf { it.isNotBlank() }?.let { sheetItem { Synopsis(it) } }
             if (pick.sources.isNotEmpty()) sheetItem { Why(pick) }
@@ -231,7 +237,10 @@ private fun Why(pick: PickView) {
             AkiText(Copy.Home.picksWhy, AkiTextStyle.Heading, isHeading = true)
             AkiText(Copy.Home.picksThreads(pick.mentions.toInt()), AkiTextStyle.Caption, tone = AkiTone.Muted)
         }
-        for (source in pick.sources) WhyRow(source) { uriHandler.openUri(source.url) }
+        for (source in pick.sources) WhyRow(source) {
+            AnalyticsPickLink.entries.firstOrNull { it.value == source.kind }?.let { Events.pickLinkOpened(it) }
+            uriHandler.openUri(source.url)
+        }
     }
 }
 

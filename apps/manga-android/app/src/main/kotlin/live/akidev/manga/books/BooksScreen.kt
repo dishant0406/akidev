@@ -1,5 +1,6 @@
 package live.akidev.manga.books
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,7 +53,8 @@ fun BooksScreen() {
         scope.launch { books.load() }
     }
     val columns = akiColumns()
-    val open = { book: BookInfo -> router.push(BookReaderRoute(book)) }
+    TrackScreen(AnalyticsScreen.BooksShelf)
+    val open = { book: BookInfo -> router.push(BookReaderRoute(book), from = AnalyticsBookOpenFrom.Shelf) }
     val shareBook = { book: BookInfo -> app.sharing = Sharing(book.title) { listOf(app.engine.shareBook(book.id)) } }
 
     LaunchedEffect(Unit) { books.load() }
@@ -112,7 +114,7 @@ fun BooksScreen() {
             val book = current.book
             BookDetailSheet(
                 book, current.marks, onDismiss = { sheet = null },
-                read = { sheet = null; open(book) },
+                read = { sheet = null; router.push(BookReaderRoute(book), from = AnalyticsBookOpenFrom.Detail) },
                 finish = { runCatching { app.engine.finishBook(book.id) }; sheet = null; scope.launch { books.load() } },
                 reset = { runCatching { app.engine.resetBook(book.id) }; sheet = null; scope.launch { books.load() } },
                 share = { sheet = null; shareBook(book) },

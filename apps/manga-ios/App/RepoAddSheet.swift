@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -42,6 +43,7 @@ struct RepoAddSheet: View {
         }
         .padding(24)
         }
+        .analyticsScreen(.repoAddSheet)
         .task { await load() }
     }
 
@@ -56,10 +58,17 @@ struct RepoAddSheet: View {
         defer { adding = false }
         do {
             let added = try await model.engine.addRepo(link: pending.address)
-            for source in install { _ = try await model.engine.installFromRepo(base: added.info.base, source: source) }
+            model.reportRepoAdded(pending.address, via: pending.via, ok: true)
+            for source in install {
+                _ = try await model.engine.installFromRepo(base: added.info.base, source: source)
+                Events.sourceInstalled(via: .list, ok: true)
+            }
             model.refresh()
             model.tab = .sources
             dismiss()
-        } catch { self.error = describe(error, Copy.Sources.couldNotAddRepository) }
+        } catch {
+            model.reportRepoAdded(pending.address, via: pending.via, ok: false)
+            self.error = describe(error, Copy.Sources.couldNotAddRepository)
+        }
     }
 }

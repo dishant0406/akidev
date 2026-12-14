@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -39,8 +40,10 @@ extension BookModel {
         case .highlight(let colour):
             if let mark, let old = marks.first(where: { $0.id == mark }) {
                 try? engine.setBookMark(id: mark, colour: UInt8(colour), note: old.note)
+                Events.bookMarkChanged(action: .changed, kind: .highlight)
             } else {
                 _ = try? engine.addBookMark(book: info.id, chapter: UInt32(span.chapter), start: UInt32(span.start), end: UInt32(span.end), colour: UInt8(colour), quote: words)
+                Events.bookMarkChanged(action: .added, kind: .highlight)
             }
         case .note:
             var id = mark
@@ -55,18 +58,25 @@ extension BookModel {
             UIPasteboard.general.string = words
             return
         case .remove:
-            if let mark { try? engine.removeBookMark(id: mark) }
+            if let mark {
+                try? engine.removeBookMark(id: mark)
+                Events.bookMarkChanged(action: .removed, kind: .highlight)
+            }
         }
         reloadMarks()
     }
 
     func saveNote(_ draft: NoteDraft) {
-        if let mark = marks.first(where: { $0.id == draft.id }) { try? engine.setBookMark(id: draft.id, colour: mark.colour, note: draft.text) }
+        if let mark = marks.first(where: { $0.id == draft.id }) {
+            try? engine.setBookMark(id: draft.id, colour: mark.colour, note: draft.text)
+            Events.bookMarkChanged(action: mark.note == nil ? .added : .changed, kind: .note)
+        }
         reloadMarks()
     }
 
     func remove(_ mark: BookHighlight) {
         try? engine.removeBookMark(id: mark.id)
+        Events.bookMarkChanged(action: .removed, kind: mark.note == nil ? .highlight : .note)
         reloadMarks()
     }
 

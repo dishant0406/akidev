@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import ImageIO
 import Observation
@@ -25,6 +26,7 @@ final class BookModel: BookPaging {
         didSet {
             guard style != oldValue else { return }
             saveStyle(style)
+            noteStyleChanges(from: oldValue)
             // Pages and scrolling show the same pages: changing between them keeps the place, and nothing is set in type again.
             if style.scroll != oldValue.scroll, let place {
                 jumps += 1
@@ -88,6 +90,12 @@ final class BookModel: BookPaging {
     @ObservationIgnored var speechTurn: BookPlace?
     @ObservationIgnored private var wanted: (spot: Spot, forward: Bool, animated: Bool)?
     @ObservationIgnored private var restyle: Task<Void, Never>?
+    /// The text settings changed lately, reported together once the person stops (a slider moves through many values).
+    @ObservationIgnored private var styleChanges: Set<AnalyticsBookStyleSetting> = []
+    @ObservationIgnored private var styleReport: Task<Void, Never>?
+    @ObservationIgnored private var reportedFinish = false
+    /// When reading aloud started, for how long it went on.
+    @ObservationIgnored var listenStarted = Date()
     @ObservationIgnored private let pictures = NSCache<NSString, CGImage>()
     @ObservationIgnored private var loadingPictures: Set<String> = []
     /// Pictures that could not be read, so a page redrawn does not try them again.
@@ -129,6 +137,24 @@ final class BookModel: BookPaging {
         self.invertTaps = invertTaps != info.rtl
         progress = info.progress
         pictures.totalCostLimit = 40 * 1024 * 1024
+    }
+
+    /// Remembers which text settings changed, and reports each once, a second after the last change.
+    private func noteStyleChanges(from old: BookStyle) {
+        if style.size != old.size { styleChanges.insert(.size) }
+        if style.font != old.font { styleChanges.insert(.font) }
+        if style.margin != old.margin { styleChanges.insert(.margins) }
+        if style.theme != old.theme { styleChanges.insert(.theme) }
+        if style.lineSpacing != old.lineSpacing { styleChanges.insert(.spacing) }
+        if style.justify != old.justify { styleChanges.insert(.justify) }
+        guard !styleChanges.isEmpty else { return }
+        styleReport?.cancel()
+        styleReport = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, let self else { return }
+            for setting in styleChanges.sorted(by: { $0.rawValue < $1.rawValue }) { Events.bookStyleChanged(setting: setting) }
+            styleChanges = []
+        }
     }
 
     // MARK: BookPaging
@@ -194,6 +220,10 @@ final class BookModel: BookPaging {
         progress = progress(of: place, in: layout)
         let finished = place.chapter == chapterCount - 1 && place.page >= layout.count - 1
         engine.saveBookPositionQuietly(id: info.id, chapter: place.chapter, offset: layout.start(of: place.page), progress: progress, finished: finished)
+        if finished, !info.finished, !reportedFinish {
+            reportedFinish = true
+            Events.bookFinished()
+        }
         // The chapters around this one are made ready before they are needed; the ones far away are let go.
         if place.page >= layout.count - 3 { build(place.chapter + 1) }
         if place.page <= 2 { build(place.chapter - 1) }

@@ -1,3 +1,4 @@
+import AkiAnalytics
 import SwiftUI
 
 /// The manga screens in the Manga tab, one row of choices: the library's two lists, the updates' two lists, and Discover.
@@ -26,6 +27,7 @@ struct MangaHubView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .analyticsScreen(.mangaHub)
         .environment(\.mangaPart, $part)
     }
 }

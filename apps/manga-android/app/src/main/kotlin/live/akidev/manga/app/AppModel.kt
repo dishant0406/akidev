@@ -1,5 +1,6 @@
 package live.akidev.manga.app
 
+import live.akidev.manga.analytics.*
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +38,7 @@ import uniffi.akimanga.readLink
 import java.io.File
 
 /** An address to add as a repository, waiting for the person to confirm (a pasted link or an opened one). [source] is one of its sources to install with it. */
-class PendingRepo(val address: String, val source: String?)
+class PendingRepo(val address: String, val source: String?, val via: AnalyticsSourceListVia)
 
 /** The address of one source's file, waiting for the person to confirm. */
 class PendingSource(val address: String)
@@ -175,26 +176,49 @@ class AppModel(private val context: Context) {
         if (rows != updates) updates = rows
     }
 
-    /** Opens the question a link or a pasted text asks (add a repository, or add a source). A bare address is a repository. */
-    fun propose(text: String) {
-        when (val link = readLink(text)) {
-            is AppLink.Repository -> pendingRepo = PendingRepo(link.address, link.source)
+    /** Opens the question a link or a pasted text asks (add a repository, or add a source). A bare address is a repository. [via] is `typed` or `deep_link`. */
+    fun propose(text: String, via: AnalyticsSourceListVia = AnalyticsSourceListVia.Typed) {
+        val link = readLink(text)
+        if (via == AnalyticsSourceListVia.DeepLink) Events.deepLinkOpened(if (link is AppLink.Repository) AnalyticsDeepLinkKind.SourceList else AnalyticsDeepLinkKind.Other)
+        when (link) {
+            is AppLink.Repository -> pendingRepo = PendingRepo(link.address, link.source, via)
             is AppLink.Source -> pendingSource = PendingSource(link.address)
             null -> {}
         }
+    }
+
+    /** A source list was added (or could not be): only whether it is Akidev's own list, never its address. */
+    fun listAdded(address: String, via: AnalyticsSourceListVia, ok: Boolean) {
+        Events.sourceListAdded(if (address == Copy.Welcome.akidevSourcesLink) AnalyticsSourceListKind.Akidev else AnalyticsSourceListKind.Custom, via, ok)
+    }
+
+    fun removeSource(id: String) {
+        engine.removeSource(id)
+        Events.sourceRemoved()
+        refresh()
+    }
+
+    fun removeRepo(base: String) {
+        engine.removeRepo(base)
+        Events.sourceListRemoved()
+        refresh()
     }
 
     /** Adds the Akidev source list and installs all its sources in one go. If that fails, the usual add sheet opens so the person sees why. */
     suspend fun installAkidevSources(link: String) {
         try {
             val view = engine.addRepo(link)
+            listAdded(link, AnalyticsSourceListVia.Button, true)
             for (source in view.sources) {
-                if (!source.nsfw && (source.state == SourceState.NOT_INSTALLED || source.state == SourceState.UPDATE_AVAILABLE)) engine.installFromRepo(view.info.base, source.id)
+                if (!source.nsfw && (source.state == SourceState.NOT_INSTALLED || source.state == SourceState.UPDATE_AVAILABLE)) {
+                    engine.installFromRepo(view.info.base, source.id)
+                    Events.sourceInstalled(AnalyticsSourceInstallVia.List, ok = true)
+                }
             }
             refresh()
         } catch (failure: Exception) {
             refresh()
-            propose(link)
+            propose(link, AnalyticsSourceListVia.Button)
         }
     }
 
@@ -203,16 +227,18 @@ class AppModel(private val context: Context) {
      * not added here: it may bring a source with it, so the person is asked first: by [ask] when the caller has a place for the question
      * (the share sheet), else by [pendingCard].
      */
-    suspend fun takeIn(path: String, name: String, ask: (PendingCard) -> Unit = { pendingCard = it }): String = try {
+    suspend fun takeIn(path: String, name: String, via: AnalyticsBookVia = AnalyticsBookVia.Share, ask: (PendingCard) -> Unit = { pendingCard = it }): String = try {
         val lower = name.lowercase()
         when {
             lower.endsWith(".epub") -> {
                 val book = io { engine.importBook(path) }
+                Events.bookAdded(via, ok = true)
                 booksScreen.load()
                 Copy.Settings.fileAddedToLibrary(book.title)
             }
             lower.endsWith(".cbz") -> {
                 io { engine.importFile(path) }
+                Events.cbzOpened(ok = true)
                 refresh()
                 Copy.Settings.fileAddedToLibrary(name.removeSuffix(".cbz"))
             }
@@ -233,6 +259,7 @@ class AppModel(private val context: Context) {
             else -> Copy.Settings.notBookOrComic(name)
         }
     } catch (failure: Exception) {
+        if (name.lowercase().endsWith(".epub")) Events.bookAdded(via, ok = false)
         Copy.Settings.couldNotOpenNamed(name, describe(failure).message)
     }
 
@@ -252,7 +279,7 @@ class AppModel(private val context: Context) {
                 else -> ""
             }
             val name = if (file.name.lowercase().endsWith(extension)) file.name else file.name + extension
-            val said = takeIn(file.path, name)
+            val said = takeIn(file.path, name, AnalyticsBookVia.File)
             withContext(Dispatchers.IO) { file.parentFile?.deleteRecursively() }
             if (said.isNotBlank()) notice = Problem(if (said.endsWith("is in your library.")) Copy.Settings.addedToLibrary else Copy.Settings.couldNotOpenThisFile, said)
         }
@@ -311,6 +338,7 @@ class AppModel(private val context: Context) {
             if (results.isEmpty() || results.any { it.second == null }) lastRefreshMs = System.currentTimeMillis()
             refresh()
             val found = results.mapNotNull { it.third }
+            if (results.isNotEmpty()) Events.updatesRefreshed(found.sumOf { it.chapters.size }, ok = results.any { it.second == null })
             if (found.isEmpty()) return
             // New chapters are announced only when Android woke the app: with the app open the Updates tab already shows them.
             if (background && prefs.notifyUpdates) UpdateAlerts.post(context, found)
@@ -336,7 +364,10 @@ class AppModel(private val context: Context) {
     /** Updates installed sources whose repository has a newer version; quiet if there is nothing or no network. */
     suspend fun updateSources() {
         val updated = runCatching { engine.updateSources() }.getOrDefault(emptyList())
-        if (updated.isNotEmpty()) refresh()
+        if (updated.isNotEmpty()) {
+            Events.sourcesUpdated(updated.size)
+            refresh()
+        }
     }
 
     fun launch(block: suspend () -> Unit): Job = scope.launch { block() }

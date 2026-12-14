@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,7 @@ fun WelcomeScreen() {
     val model = LocalApp.current
     var typing by remember { mutableStateOf(false) }
     var installing by remember { mutableStateOf(false) }
+    TrackScreen(AnalyticsScreen.Welcome)
     val scope = rememberCoroutineScope()
     Column(
         Modifier.fillMaxWidth().heightIn(min = 560.dp).padding(horizontal = 8.dp),

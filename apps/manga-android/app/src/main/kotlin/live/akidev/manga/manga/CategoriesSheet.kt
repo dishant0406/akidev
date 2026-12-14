@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -26,6 +27,7 @@ fun CategoriesSheet(onDismiss: () -> Unit) {
     var categories by remember { mutableStateOf(runCatching { app.engine.categories() }.getOrDefault(emptyList())) }
     var asking by remember { mutableStateOf<CategoryAsk?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
+    TrackScreen(AnalyticsScreen.CategoriesSheet)
 
     /** Reads the categories again and tells the library (the screen under this sheet) to do the same. */
     fun reload() {
@@ -36,6 +38,7 @@ fun CategoriesSheet(onDismiss: () -> Unit) {
     fun move(index: Int, step: Int) {
         val ids = categories.map { it.id }.toMutableList().also { java.util.Collections.swap(it, index, index + step) }
         runCatching { app.engine.reorderCategories(ids) }
+        Events.categoryChanged(AnalyticsCategoryAction.Reordered)
         reload()
     }
 
@@ -69,6 +72,7 @@ fun CategoriesSheet(onDismiss: () -> Unit) {
                     if (name.isNotEmpty()) {
                         try {
                             if (renaming != null) app.engine.renameCategory(renaming.id, name) else app.engine.addCategory(name)
+                            Events.categoryChanged(if (renaming != null) AnalyticsCategoryAction.Renamed else AnalyticsCategoryAction.Created)
                             reload()
                         } catch (error: Exception) {
                             problem = describe(error).message
@@ -79,6 +83,7 @@ fun CategoriesSheet(onDismiss: () -> Unit) {
         }
         is CategoryAsk.Delete -> AkiConfirm(Copy.Library.deleteCategoryQuestion(current.category.name), Copy.Library.categoryContentsStay, Copy.Library.deleteCategory, { asking = null }) {
             runCatching { app.engine.deleteCategory(current.category.id) }
+            Events.categoryChanged(AnalyticsCategoryAction.Deleted)
             if (app.prefs.saveCategory == current.category.id) app.prefs.saveCategory = 0
             reload()
         }
@@ -118,11 +123,13 @@ fun CategoryPicker(series: List<Pair<String, String>>, onDismiss: () -> Unit, bo
 
     fun set(category: CategoryInfo, member: Boolean) {
         for ((source, id) in series) runCatching { app.engine.setCategory(source, id, category.id, member) }
+        Events.categoryChanged(AnalyticsCategoryAction.Assigned)
         for (book in books) runCatching { app.engine.setBookCategory(book.id, category.id, member) }
         on = if (member) on + category.id else on - category.id
         if (series.isNotEmpty()) app.refresh()
     }
 
+    TrackScreen(AnalyticsScreen.CategoriesSheet)
     AkiSheet(onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             AkiText(Copy.Library.categories, AkiTextStyle.Title, isHeading = true)

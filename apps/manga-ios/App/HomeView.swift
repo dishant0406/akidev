@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -33,6 +34,7 @@ final class BrowseModel {
         }
         do {
             let next = page + 1
+            let started = Date()
             let result: CardPage
             if !term.isEmpty || !choices.isEmpty {
                 result = try await engine.search(source: source.id, term: term, page: next, choices: choices)
@@ -46,6 +48,9 @@ final class BrowseModel {
             }
             guard key == newKey else { return }
             report(source.id, nil)
+            if next == 1, !term.isEmpty {
+                Events.searchDone(scope: .source, results: result.items.count, ms: Int(Date().timeIntervalSince(started) * 1000))
+            }
             page = next
             if next == 1 {
                 items = result.items
@@ -130,12 +135,12 @@ struct HomeView: View {
             .akiNoNavigationBar()
             .akiDestination(for: SeriesRef.self) { SeriesView(ref: $0).akiZoom(from: $0.origin, in: zoom) }
             .akiDestination(for: PicksRoute.self) { _ in PicksScreen().akiZoom(from: "picks", in: zoom) }
-            .onAppear { covered = false }
+            .onAppear { covered = false; if part == nil { Events.screen(.home) } }
             .onDisappear { covered = true }
             // Only the Home tab's own screen reports: the Manga hub shows this view too.
             .onChange(of: dirty, initial: true) { if part == nil { model.homeDirty = dirty } }
             .onChange(of: source) { UserDefaults.standard.set(source, forKey: "source"); submitted = ""; term = ""; choices = [:]; filters = (try? model.engine.sourceFilters(source: source)) ?? []; Task { await reload() } }
-            .akiSheet(isPresented: $filtering) { FiltersSheet(filters: otherFilters, choices: $choices) { Task { await reload() } } }
+            .akiSheet(isPresented: $filtering) { FiltersSheet(filters: otherFilters, choices: $choices) { Events.filterApplied(count: choices.count); Task { await reload() } } }
             .task(id: model.sourcesKey) {
                 if !isGlobal && !model.visibleSources.contains(where: { $0.id == source }) { source = model.visibleSources.first?.id ?? "" }
                 guard !source.isEmpty else { return }
@@ -207,6 +212,7 @@ struct HomeView: View {
             },
             AkiMenuItem(title: Copy.Home.removeFromHistory, icon: "trash", destructive: true) {
                 try? model.engine.forgetHistory(source: entry.source, series: entry.series)
+                Events.historyCleared(scope: .series)
                 model.refresh()
                 reading = (try? model.engine.history(limit: 24)) ?? []
             },
@@ -350,6 +356,7 @@ struct FiltersSheet: View {
             }
             .padding(24)
         }
+        .analyticsScreen(.filtersSheet)
     }
 
     /// A choice equal to the filter's default is not a choice.

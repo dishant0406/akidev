@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 import UniformTypeIdentifiers
@@ -65,6 +66,7 @@ struct SettingsView: View {
         .background(AkiBackdrop())
         .akiNoNavigationBar()
         .hidesTabBar()
+        .analyticsScreen(.settings)
         .akiFileImporter(isPresented: $restoring, types: [.json]) { url in
             guard let text = try? String(contentsOf: url, encoding: .utf8) else { return }
             Task { await restore(text) }
@@ -166,7 +168,7 @@ struct SettingsView: View {
                                 Spacer()
                                 AkiText(bookSize(downloaded), .body, tone: .muted, digits: true)
                             }
-                            AkiButton(Copy.Settings.clearImageCache, icon: "trash", fullWidth: true) { Task { await ImageLoader.shared.clear(); akiAnnounce(Copy.Settings.imageCacheCleared) } }
+                            AkiButton(Copy.Settings.clearImageCache, icon: "trash", fullWidth: true) { Task { await ImageLoader.shared.clear(); Events.cacheCleared(); akiAnnounce(Copy.Settings.imageCacheCleared) } }
                         }
                     }
                 }
@@ -242,7 +244,11 @@ struct SettingsView: View {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("AkiManga-\(Date.now.formatted(.iso8601.year().month().day())).json")
             try text.write(to: file, atomically: true, encoding: .utf8)
             backupFile = file
-        } catch { message = describe(error, Copy.Settings.couldNotMakeBackup) }
+            Events.backupCreated(ok: true)
+        } catch {
+            Events.backupCreated(ok: false)
+            message = describe(error, Copy.Settings.couldNotMakeBackup)
+        }
     }
 
     private func restore(_ text: String) async {
@@ -251,7 +257,11 @@ struct SettingsView: View {
             model.refresh()
             let missing = report.sourcesMissing.isEmpty ? "" : " " + Copy.Settings.couldNotBringBack(report.sourcesMissing.joined(separator: ", "))
             message = (Copy.Settings.backupRestored, Copy.Settings.restoreSummary("\(report.series)", Copy.Settings.restoredSourceCount(report.sourcesInstalled.count)) + missing)
-        } catch { message = describe(error, Copy.Settings.couldNotRestoreBackup) }
+            Events.backupRestored(ok: true)
+        } catch {
+            Events.backupRestored(ok: false)
+            message = describe(error, Copy.Settings.couldNotRestoreBackup)
+        }
     }
 
     private func importComic(_ url: URL) {
@@ -259,6 +269,10 @@ struct SettingsView: View {
             _ = try model.engine.importFile(path: url.path)
             model.refresh()
             message = (Copy.Settings.addedToLibrary, Copy.Settings.findInLibrary)
-        } catch { message = describe(error, Copy.Settings.couldNotAddFile) }
+            Events.cbzOpened(ok: true)
+        } catch {
+            Events.cbzOpened(ok: false)
+            message = describe(error, Copy.Settings.couldNotAddFile)
+        }
     }
 }

@@ -1,5 +1,6 @@
 package live.akidev.manga.books
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,6 +73,10 @@ class BookSearchAcross {
                 }
             }.awaitAll()
         }
+        if (term == typed) {
+            val found = groups.sumOf { (it.answer as? CatalogueAnswer.Done)?.items?.size ?: 0 }
+            Events.catalogueSearched(found)
+        }
     }
 }
 
@@ -86,6 +91,7 @@ fun BooksBrowseScreen() {
     val across = remember { BookSearchAcross() }
     var adding by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<Problem?>(null) }
+    TrackScreen(AnalyticsScreen.BooksBrowse)
     fun load() { catalogues = runCatching { app.engine.catalogues() }.getOrDefault(emptyList()) }
     LaunchedEffect(Unit) { load() }
 
@@ -127,8 +133,10 @@ fun BooksBrowseScreen() {
                 scope.launch {
                     try {
                         app.engine.addCatalogue(link)
+                        Events.catalogueAdded(ok = true)
                         load()
                     } catch (failure: Exception) {
+                        Events.catalogueAdded(ok = false)
                         problem = describe(failure, Copy.Books.couldNotAddCatalogue)
                     }
                 }

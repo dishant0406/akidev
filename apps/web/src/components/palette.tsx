@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { events } from "@/lib/analytics-events";
 import { tagFor } from "@/lib/screens";
 import { useScreens } from "@/providers/screens";
 import { searchPath, titlePath } from "@/constants/routes";
@@ -60,13 +61,19 @@ export default function Palette({ onClose }: { onClose: () => void }) {
     onClose();
     router.push(path);
   };
+  // Only the length of what was typed is sent, never the words.
+  const done = (outcome: "opened" | "all") => events.siteSearchDone({ from: "palette", outcome, termLength: term.length, results: videos.results.length });
   const results: Item[] = videos.results.map((card) => ({
     key: card.id,
     title: card.title,
     label: tagFor(screens, card.kind),
     facts: facts(card),
     picture: card.poster ?? null,
-    open: () => go(titlePath(card.id)),
+    open: () => {
+      events.titleOpened({ from: "search", kind: card.kind });
+      done("opened");
+      go(titlePath(card.id));
+    },
   }));
   // Back to the first row when the list changes (and only then: `results` is rebuilt every render).
   const listed = results.map((item) => item.key).join();
@@ -84,7 +91,10 @@ export default function Palette({ onClose }: { onClose: () => void }) {
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (results[selected] && !stale && term === typed.trim()) results[selected].open();
-      else if (typed.trim()) go(searchPath(typed.trim()));
+      else if (typed.trim()) {
+        done("all");
+        go(searchPath(typed.trim()));
+      }
     }
   };
 

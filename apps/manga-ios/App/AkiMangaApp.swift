@@ -86,7 +86,7 @@ struct AkiMangaApp: App {
                 .fontDesign(.rounded)
                 .preferredColorScheme(model.prefs.appearance.scheme)
                 .onOpenURL { url in
-                    if url.isFileURL { model.open(file: url) } else { model.propose(link: url.absoluteString) }
+                    if url.isFileURL { model.open(file: url) } else { model.propose(link: url.absoluteString, via: .deepLink) }
                 }
                 .onChange(of: phase) { _, new in
                     if new == .background { AppDelegate.schedule() }

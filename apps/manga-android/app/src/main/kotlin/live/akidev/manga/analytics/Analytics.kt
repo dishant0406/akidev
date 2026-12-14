@@ -1,11 +1,18 @@
 package live.akidev.manga.analytics
 
 import android.app.Application
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import com.posthog.PersonProfiles
 import com.posthog.PostHog
 import com.posthog.android.PostHogAndroid
 import com.posthog.android.PostHogAndroidConfig
+import kotlinx.coroutines.TimeoutCancellationException
 import live.akidev.manga.BuildConfig
+import uniffi.akimanga.MangaException
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.net.SocketTimeoutException
 
 /**
  * Usage and crash reports, through PostHog. Every call does nothing without a project token, so a local build never reports.
@@ -13,6 +20,11 @@ import live.akidev.manga.BuildConfig
  */
 object Analytics {
     private var started = false
+
+    /** The screens and sheets on show, oldest first: the last one is where the person is, for [error]. */
+    private val shown = mutableListOf<String>()
+    private var lastError = ""
+    private var lastErrorMs = 0L
 
     /** Starts the SDK. [enabled] is what the person chose in Settings, which is the one place that choice is kept. */
     fun start(app: Application, enabled: Boolean) {
@@ -27,13 +39,76 @@ object Analytics {
             disableGeoIp = true
             persistOptOut = false
             optOut = !enabled
+            // Crashes go to PostHog error tracking by themselves: the Settings text promises crash reports.
+            errorTrackingConfig.autoCapture = true
         }
         PostHogAndroid.setup(app, config)
         PostHog.register("app", "manga")
-        track("app_opened")
+        Events.appOpened()
     }
 
-    fun track(name: String, properties: Map<String, Any> = emptyMap()) = PostHog.capture(name, properties = properties)
+    /** Sends one event. Properties are fixed values only (see docs/analytics.md): never text a person wrote. */
+    fun track(name: String, properties: Map<String, Any> = emptyMap()) {
+        if (started) PostHog.capture(name, properties = properties)
+    }
+
+    /** A screen or sheet the person is looking at: the one send function behind `Events.screen`. PostHog draws the journey from these. */
+    fun screen(name: String) {
+        shown.add(name)
+        if (started) PostHog.screen(name)
+    }
+
+    fun leave(name: String) {
+        shown.remove(name)
+    }
+
+    /** A Settings control changed. [old] is only needed for the reader kind (null means the first answer). [id] is an [AnalyticsSettingId] or an [AnalyticsReaderSetting]. */
+    fun setting(id: Any, value: Any?, old: Any? = null) {
+        val safe = when (value) {
+            is Boolean, is Double -> value.toString()
+            is Enum<*> -> value.name.lowercase()
+            // Languages: how many are kept, never which.
+            is List<*> -> when { value.isEmpty() -> "0"; value.size == 1 -> "1"; value.size <= 5 -> "2-5"; value.size <= 20 -> "6-20"; else -> "21+" }
+            // The category saving puts a series on: none, ask, or one (never which).
+            is Long -> when (value) { 0L -> "none"; -1L -> "ask"; else -> "category" }
+            else -> return
+        }
+        when (id) {
+            is AnalyticsReaderSetting -> Events.readerSettingChanged(id)
+            AnalyticsSettingId.ReaderKind -> Events.readerKindChosen(AnalyticsReaderKind.valueOf((value as Enum<*>).name), firstTime = old == null)
+            AnalyticsSettingId.NotifyUpdates -> Events.updateAlertsSwitched(value == true)
+            is AnalyticsSettingId -> Events.settingChanged(id, safe)
+        }
+    }
+
+    /** The app shows an error: the kind comes from the type of the error, never its text. At most one per screen and kind every ten seconds. */
+    fun error(error: Throwable) {
+        val place = shown.lastOrNull() ?: AnalyticsScreen.Home.value
+        val kind = errorKind(error)
+        val now = System.currentTimeMillis()
+        if (lastError == "$place/$kind" && now - lastErrorMs < 10_000) return
+        lastError = "$place/$kind"
+        lastErrorMs = now
+        Events.errorShown(place, kind)
+    }
+
+    fun errorKind(error: Throwable) = when (error) {
+        is MangaException.Challenge -> AnalyticsErrorKind.Blocked
+        is MangaException.Offline, is java.net.UnknownHostException -> AnalyticsErrorKind.Network
+        is TimeoutCancellationException, is SocketTimeoutException -> AnalyticsErrorKind.Timeout
+        is FileNotFoundException -> AnalyticsErrorKind.NotFound
+        is IOException -> AnalyticsErrorKind.Storage
+        else -> AnalyticsErrorKind.Other
+    }
 
     fun setEnabled(enabled: Boolean) = if (enabled) PostHog.optIn() else PostHog.optOut()
+}
+
+/** Reports the screen when it enters the composition (a sheet when it opens). */
+@Composable
+fun TrackScreen(screen: AnalyticsScreen) {
+    DisposableEffect(screen) {
+        Events.screen(screen)
+        onDispose { Analytics.leave(screen.value) }
+    }
 }
