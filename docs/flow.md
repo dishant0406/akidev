@@ -684,7 +684,9 @@ Edge cases:
 4. The send function hands the event to the PostHog SDK. The SDK saves it on the phone and sends it when there is a connection.
 5. Screens use PostHog's `$screen` event with `$screen_name`. Web uses `$pageview`.
 
-Edge cases: if the person turns off "Share usage and crash reports" in Settings, the wrapper stops all events, and feature flags still load. A build without a PostHog token never sends. To add an event: edit `content/analytics/events.json`, run `python3 content/analytics/generate.py`, call the new function. If someone sends a string name, `bash content/analytics/check-events.sh` fails.
+Crash reports: on Android, a crash goes to PostHog without its error message (`withoutCrashMessages` in `Analytics.kt`). It only happens when the PostHog project has Exception autocapture on, and today it is off. The iPhone app sends none.
+
+Edge cases: if the person turns off "Share usage reports" in Settings, the wrapper stops all events, and feature flags still load. A build without a PostHog token never sends. To add an event: edit `content/analytics/events.json`, run `python3 content/analytics/generate.py`, call the new function. If someone sends a string name, `bash content/analytics/check-events.sh` fails.
 
 ## Akidev's source list stays the same as the list (2026-12-14)
 

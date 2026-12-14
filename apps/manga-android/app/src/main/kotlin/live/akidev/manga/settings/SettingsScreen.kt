@@ -292,7 +292,7 @@ private fun LazyListScope.dataSection(onBackup: () -> Unit, onRestore: () -> Uni
 private fun LazyListScope.reportsSection() {
     item {
         val prefs = LocalApp.current.prefs
-        AkiSection(Copy.Settings.reports, footer = Copy.Settings.reportsFooter) {
+        AkiSection(Copy.Settings.reports, footer = "${Copy.Settings.reportsFooter} ${Copy.Settings.reportsCrashesAndroid}") {
             AkiCard(padding = 16.dp) {
                 AkiSwitch(Copy.Settings.reportsSwitch, prefs.shareReports, { prefs.shareReports = it; Analytics.setEnabled(it); if (it) Events.reportsTurnedOn() }, subtitle = Copy.Settings.reportsHint)
             }

@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.posthog.PersonProfiles
 import com.posthog.PostHog
+import com.posthog.PostHogBeforeSend
+import com.posthog.PostHogEvent
 import com.posthog.android.PostHogAndroid
 import com.posthog.android.PostHogAndroidConfig
 import kotlinx.coroutines.TimeoutCancellationException
@@ -54,8 +56,12 @@ object Analytics {
             disableGeoIp = true
             persistOptOut = false
             optOut = !enabled
-            // Crashes go to PostHog error tracking by themselves: the Settings text promises crash reports.
+            // Crashes go to PostHog error tracking by themselves, without the error message (see withoutCrashMessages).
             errorTrackingConfig.autoCapture = true
+            addBeforeSend(object : PostHogBeforeSend {
+                override fun run(event: PostHogEvent): PostHogEvent? =
+                    if (event.event == "\$exception") event.copy(properties = event.properties?.let(::withoutCrashMessages)) else event
+            })
             // Surveys are drawn by our own sheet (see SurveyHost): PostHog decides when one is due, we show it.
             surveys = true
             surveysConfig.surveysDelegate = SurveyHost
@@ -129,6 +135,17 @@ object Analytics {
     fun setEnabled(enabled: Boolean) {
         if (started) worker.execute { if (enabled) PostHog.optIn() else PostHog.optOut() }
     }
+}
+
+/**
+ * A crash report keeps the error type and the place in the code, and drops the message.
+ * A message can hold a source address or a file name, and the manga app never sends those.
+ */
+internal fun withoutCrashMessages(properties: Map<String, Any>): MutableMap<String, Any> {
+    val clean = properties.toMutableMap()
+    val errors = properties["\$exception_list"] as? List<*> ?: return clean
+    clean["\$exception_list"] = errors.map { if (it is Map<*, *>) it.filterKeys { key -> key != "value" } else it }
+    return clean
 }
 
 /** Reports the screen when it enters the composition (a sheet when it opens). */

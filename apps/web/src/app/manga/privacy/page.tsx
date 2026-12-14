@@ -38,7 +38,7 @@ export default function MangaPrivacyPage() {
 
       <Section title="Turning it off">
         <p>
-          Settings has a switch named &ldquo;Share usage and crash reports&rdquo;. It is on by default. When you turn it off, the app
+          Settings has a switch named &ldquo;Share usage reports&rdquo;. It is on by default. When you turn it off, the app
           sends no reports, and it works exactly the same.
         </p>
         <p>
@@ -70,8 +70,9 @@ export default function MangaPrivacyPage() {
 
       <Section title="Crash reports">
         <p>
-          On Android, when the switch is on, a crash report is sent to PostHog. It holds the kind of error, its message and where in
-          the code it happened. The iPhone app sends no crash reports of its own yet.
+          On Android, when the switch is on, a crash report is sent to PostHog. It holds the type of error and where in the
+          code it happened. It never holds the error message, because a message could
+          name a source or a file. The iPhone app sends no crash reports of its own yet.
         </p>
         <p>
           If you chose to share diagnostics with developers in your phone&apos;s settings (Apple on iPhone, Google on Android), the

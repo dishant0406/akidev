@@ -10,7 +10,7 @@ The point is to see the user journey and what people use, so we can improve the 
 - **Never send:** search words, typed text, titles of series or books, source or site names, source list links, file names or paths, links, comments, highlights or notes, account names, or any error message text.
 - **Names:** `object_action`, snake_case, past tense. Screens and sheets are `$screen` with `$screen_name` (PostHog's own event, which feeds its journey and paths views). Web uses `$pageview`.
 - **Buckets, not exact numbers,** for anything that could single a person out: `count_bucket` is one of `0`, `1`, `2-5`, `6-20`, `21+`.
-- **The switch.** The wrapper drops every event when the person turns reports off (Settings, "Share usage and crash reports"). Feature flags are not events and keep working.
+- **The switch.** The wrapper drops every event when the person turns reports off (Settings, "Share usage reports"). Feature flags are not events and keep working.
 - **Super properties.** Every mobile event carries `app = manga`. PostHog adds the platform, OS and app version itself.
 
 ## Property types in the map
