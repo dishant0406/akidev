@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -35,6 +36,7 @@ struct HighlightsView: View {
         .background(AkiBackdrop())
         .akiNoNavigationBar()
         .hidesTabBar()
+        .analyticsScreen(.highlights)
         .onAppear {
             let engine = model.engine
             Task { found = await Task.detached { (try? engine.recentHighlights(limit: 500)) ?? [] }.value }

@@ -1,3 +1,4 @@
+import AkiAnalytics
 import Foundation
 import Observation
 import SwiftUI
@@ -61,40 +62,73 @@ final class Preferences {
     private let defaults = UserDefaults.standard
 
     /// Nil until the person has said (a fresh install asks).
-    var readerKind: ReaderKind? { didSet { defaults.set(readerKind?.rawValue, forKey: "readerKind") } }
-    var appearance: Appearance { didSet { defaults.set(appearance.rawValue, forKey: "appearance") } }
+    var readerKind: ReaderKind? {
+        didSet {
+            defaults.set(readerKind?.rawValue, forKey: "readerKind")
+            // The first choice is reported by the onboarding screen; this is a later change in Settings.
+            if let readerKind, oldValue != nil, readerKind != oldValue {
+                Events.readerKindChosen(kind: AnalyticsReaderKind(rawValue: readerKind.rawValue) ?? .manga, firstTime: false)
+                changed(.readerKind, readerKind.rawValue)
+            }
+        }
+    }
+    var appearance: Appearance { didSet { defaults.set(appearance.rawValue, forKey: "appearance"); changed(.appearance, appearance.rawValue) } }
     /// Languages to keep (empty is all).
-    var languages: [String] { didSet { defaults.set(languages, forKey: "languages") } }
-    var defaultMode: ReadingMode { didSet { defaults.set(defaultMode.rawValue, forKey: "defaultMode") } }
+    var languages: [String] { didSet { defaults.set(languages, forKey: "languages"); changed(.languagesSet, bucket: languages.count) } }
+    var defaultMode: ReadingMode { didSet { defaults.set(defaultMode.rawValue, forKey: "defaultMode"); changed(.defaultMode, defaultMode.rawValue) } }
     /// Swap which screen edge goes forward.
-    var invertTaps: Bool { didSet { defaults.set(invertTaps, forKey: "invertTaps") } }
-    var readerBackground: ReaderBackground { didSet { defaults.set(readerBackground.rawValue, forKey: "readerBackground") } }
-    var orientation: OrientationLock { didSet { defaults.set(orientation.rawValue, forKey: "orientation") } }
+    var invertTaps: Bool { didSet { defaults.set(invertTaps, forKey: "invertTaps"); readerChanged(.invertTaps) } }
+    var readerBackground: ReaderBackground { didSet { defaults.set(readerBackground.rawValue, forKey: "readerBackground"); readerChanged(.background) } }
+    var orientation: OrientationLock { didSet { defaults.set(orientation.rawValue, forKey: "orientation"); readerChanged(.orientation) } }
     /// How fast the reader's strip scrolls when set going.
-    var autoScrollSpeed: AutoScrollSpeed { didSet { defaults.set(autoScrollSpeed.rawValue, forKey: "autoScrollSpeed") } }
+    var autoScrollSpeed: AutoScrollSpeed { didSet { defaults.set(autoScrollSpeed.rawValue, forKey: "autoScrollSpeed"); readerChanged(.autoScrollSpeed) } }
     /// How the library is ordered, and whether that order is turned round.
-    var librarySort: LibrarySort { didSet { defaults.set(librarySort.rawValue, forKey: "librarySort") } }
-    var libraryReversed: Bool { didSet { defaults.set(libraryReversed, forKey: "libraryReversed") } }
+    var librarySort: LibrarySort { didSet { defaults.set(librarySort.rawValue, forKey: "librarySort"); changed(.librarySort, "\(librarySort)") } }
+    var libraryReversed: Bool { didSet { defaults.set(libraryReversed, forKey: "libraryReversed"); changed(.libraryReversed, libraryReversed) } }
     /// What saving a series does about categories: nothing (0), ask which (-1), or put it on that category (its id).
-    var saveCategory: Int64 { didSet { defaults.set(saveCategory, forKey: "saveCategory") } }
+    var saveCategory: Int64 { didSet { defaults.set(saveCategory, forKey: "saveCategory"); changed(.saveCategory, saveCategory == 0 ? "none" : saveCategory == -1 ? "ask" : "category") } }
     /// How books look: the type, the margins and the theme.
     var bookStyle: BookStyle { didSet { defaults.set(try? JSONEncoder().encode(bookStyle), forKey: "bookStyle") } }
-    var keepAwake: Bool { didSet { defaults.set(keepAwake, forKey: "keepAwake") } }
+    var keepAwake: Bool { didSet { defaults.set(keepAwake, forKey: "keepAwake"); readerChanged(.keepAwake) } }
+    /// Anonymous usage and crash reports: on until the person turns them off.
+    var shareReports: Bool {
+        didSet {
+            defaults.set(shareReports, forKey: "shareReports")
+            Analytics.setEnabled(shareReports)
+            // Turning them off cannot be reported: the switch stops it first.
+            if shareReports && !oldValue { Events.reportsTurnedOn() }
+        }
+    }
+    /// The version whose "What's New" was last shown, and the day (`yyyy-MM-dd`) the "you are missing out" note was last shown. Kept here only.
+    var whatsNewSeen: String? { didSet { defaults.set(whatsNewSeen, forKey: "whatsNewSeen") } }
+    var whatsNewMissingDay: String? { didSet { defaults.set(whatsNewMissingDay, forKey: "whatsNewMissingDay") } }
     /// A notification when a saved series gets new chapters (the person is asked for permission when turning it on).
-    var notifyUpdates: Bool { didSet { defaults.set(notifyUpdates, forKey: "notifyUpdates") } }
+    var notifyUpdates: Bool {
+        didSet {
+            defaults.set(notifyUpdates, forKey: "notifyUpdates")
+            changed(.notifyUpdates, notifyUpdates)
+            Events.updateAlertsSwitched(on: notifyUpdates)
+        }
+    }
     /// Keep new chapters of saved series on the device without being asked.
-    var autoDownload: Bool { didSet { defaults.set(autoDownload, forKey: "autoDownload") } }
+    var autoDownload: Bool { didSet { defaults.set(autoDownload, forKey: "autoDownload"); changed(.autoDownload, autoDownload) } }
     /// Auto downloads wait for Wi-Fi: on unless the person says otherwise.
-    var downloadOnWifiOnly: Bool { didSet { defaults.set(downloadOnWifiOnly, forKey: "downloadOnWifiOnly") } }
+    var downloadOnWifiOnly: Bool { didSet { defaults.set(downloadOnWifiOnly, forKey: "downloadOnWifiOnly"); changed(.wifiOnly, downloadOnWifiOnly) } }
     /// How the shelf of books is ordered.
-    var bookSort: BookSort { didSet { defaults.set(bookSort.rawValue, forKey: "bookSort") } }
-    var bookReversed: Bool { didSet { defaults.set(bookReversed, forKey: "bookReversed") } }
+    var bookSort: BookSort { didSet { defaults.set(bookSort.rawValue, forKey: "bookSort"); changed(.bookSort, "\(bookSort)") } }
+    var bookReversed: Bool { didSet { defaults.set(bookReversed, forKey: "bookReversed"); changed(.bookReversed, bookReversed) } }
     /// The voice model that reads books aloud (its id); empty until one is chosen.
     var voiceModel: String { didSet { defaults.set(voiceModel, forKey: "voiceModel") } }
     /// The voice of that model that reads (its id); empty is the model's own.
     var voiceName: String { didSet { defaults.set(voiceName, forKey: "voiceName") } }
     /// How fast a book is read aloud, as a multiple of the voice's own pace.
-    var speechRate: Double { didSet { defaults.set(speechRate, forKey: "speechRate") } }
+    var speechRate: Double { didSet { defaults.set(speechRate, forKey: "speechRate"); changed(.speechRate, String(format: "%g", speechRate)) } }
+
+    /// Reports a change in Settings: a fixed id and an enum or on/off value, never text. The reader's own settings
+    /// (`reader_setting_changed`) say only which one.
+    private func changed(_ setting: AnalyticsSettingId, _ value: Any) { Events.settingChanged(setting: setting, value: "\(value)") }
+    private func changed(_ setting: AnalyticsSettingId, bucket count: Int) { Events.settingChanged(setting: setting, value: Analytics.countBucket(count)) }
+    private func readerChanged(_ setting: AnalyticsReaderSetting) { Events.readerSettingChanged(setting: setting) }
 
     /// How books look before the person has changed anything: a tablet's page is bigger and read from further, so its text starts larger.
     private static var firstBookStyle: BookStyle {
@@ -114,6 +148,9 @@ final class Preferences {
         orientation = OrientationLock(rawValue: defaults.string(forKey: "orientation") ?? "") ?? .auto
         bookStyle = defaults.data(forKey: "bookStyle").flatMap { try? JSONDecoder().decode(BookStyle.self, from: $0) } ?? Self.firstBookStyle
         keepAwake = defaults.bool(forKey: "keepAwake")
+        shareReports = defaults.object(forKey: "shareReports") as? Bool ?? true
+        whatsNewSeen = defaults.string(forKey: "whatsNewSeen")
+        whatsNewMissingDay = defaults.string(forKey: "whatsNewMissingDay")
         saveCategory = Int64(defaults.integer(forKey: "saveCategory"))
         librarySort = LibrarySort(rawValue: defaults.string(forKey: "librarySort") ?? "") ?? .recent
         libraryReversed = defaults.bool(forKey: "libraryReversed")

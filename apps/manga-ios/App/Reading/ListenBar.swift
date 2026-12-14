@@ -1,3 +1,4 @@
+import AkiAnalytics
 import SwiftUI
 
 /// The controls for reading aloud, over the page: sentence back, play or pause, sentence forward, speed, stop.
@@ -23,5 +24,6 @@ struct ListenBar: View {
         }
         .padding(.horizontal, 16)
         .akiBar()
+        .analyticsScreen(.listenBar)
     }
 }

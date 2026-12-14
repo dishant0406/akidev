@@ -131,7 +131,7 @@ private fun TopBar(reader: ReaderModel, onChapters: () -> Unit, onSettings: () -
         AkiIconButton("back", Copy.Series.back, onMedia = true, scrim = scrim) { router.back() }
         AkiBarTitle(reader.ref.title, reader.chapter(reader.current)?.let { reader.label(it) }, Copy.Series.chapters, onChapters, scrim)
         if (reader.mode == ReadingMode.Strip) {
-            AkiIconButton(if (reader.autoScrolling) "pause" else "play", if (reader.autoScrolling) Copy.Reader.stopAutoScroll else Copy.Reader.startAutoScroll, onMedia = true, scrim = scrim) { reader.autoScrolling = !reader.autoScrolling }
+            AkiIconButton(if (reader.autoScrolling) "pause" else "play", if (reader.autoScrolling) Copy.Reader.stopAutoScroll else Copy.Reader.startAutoScroll, onMedia = true, scrim = scrim) { reader.toggleAutoScroll() }
         }
         AkiIconButton("sliders", Copy.Reader.readerSettings, onMedia = true, scrim = scrim, onClick = onSettings)
     }

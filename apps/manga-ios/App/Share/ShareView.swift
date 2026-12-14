@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -22,6 +23,7 @@ struct ShareView: View {
         }
         .padding(24)
         .frame(maxHeight: .infinity, alignment: .top)
+        .analyticsScreen(.shareSheet)
         .task { await model.begin(app: app, item: item) }
         .onDisappear { model.end() }
         .onChange(of: model.codeNote) { if let note = model.codeNote { akiAnnounce(note) } }
@@ -110,6 +112,7 @@ struct ShareView: View {
             AkiButton(Copy.Sources.cancel, variant: .ghost, size: .small) { model.step = .choosing; model.codeNote = nil }
         }
         .frame(maxWidth: .infinity)
+        .analyticsScreen(.shareScan)
     }
 
     @ViewBuilder private func sendingState(_ peer: SharePeer, _ outcome: ShareModel.Outcome) -> some View {

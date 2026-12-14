@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,17 +34,26 @@ class PicksModel {
     var failed by mutableStateOf(false)
         private set
     var kind by mutableStateOf<String?>(null)
+        private set
+
+    fun filter(chosen: String?) {
+        kind = chosen
+        Events.picksKindFiltered(AnalyticsPickKindFilter.entries.firstOrNull { it.value == chosen } ?: AnalyticsPickKindFilter.All)
+    }
 
     /** `force`: a pull to refresh, which asks the network even when a recent copy is kept. */
     suspend fun load(engine: Engine, force: Boolean = false) {
         loading = true
         failed = false
+        var ok = true
         try {
             picks = engine.picks(force)
         } catch (failure: Exception) {
+            ok = false
             if (picks == null) failed = true
         }
         loading = false
+        if (force) Events.picksRefreshed(ok, cached = picks?.offline == true)
     }
 
     /** The kinds that have at least one pick, so a pill with nothing behind it is not shown. */

@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -37,6 +38,7 @@ struct BookSettingsSheet: View {
             }
             .padding(24)
         }
+        .analyticsScreen(.bookSheetStyle)
     }
 
     /// Brightness, warmth and the paper-like display.
@@ -128,6 +130,7 @@ struct BookContentsSheet: View {
                 }
                 DispatchQueue.main.async { proxy.scrollTo(currentIndex, anchor: .center) }
             }
+            .onChange(of: tab, initial: true) { _, now in Events.screen(now == .marks ? .bookSheetMarks : .bookSheetContents) }
             .onChange(of: tab) { _, now in if now == .marks { exported = model.exportMarkdown() } }
             .onChange(of: model.marks.count) { exported = tab == .marks ? model.exportMarkdown() : nil }
         }
@@ -254,6 +257,7 @@ struct BookSearchSheet: View {
             }
             .padding(24)
         }
+        .analyticsScreen(.bookSheetSearch)
         .onDisappear { task?.cancel() }
     }
 
@@ -269,6 +273,7 @@ struct BookSearchSheet: View {
             guard !Task.isCancelled else { return }
             hits = found
             searching = false
+            Events.bookSearched(hits: found.count)
             akiAnnounce(found.isEmpty ? Copy.Home.noResults : Copy.Books.resultCount(found.count))
         }
     }

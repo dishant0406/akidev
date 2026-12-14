@@ -4,6 +4,7 @@
 //! Nothing is downloaded or installed until the viewer presses the icon (or "Update" in
 //! Settings), and nothing here ever covers the watch page.
 
+use crate::analytics_events::UpdateResult;
 use crate::backend::Backend;
 use crate::design::button::icon_button;
 use crate::design::tokens::{ACCENT, CANVAS, DANGER, LINE, RAISED, TEXT, WASH_2, color, radius};
@@ -79,15 +80,20 @@ impl Updates {
                             .await;
                     match found {
                         Some(Ok(found)) => {
-                            if let Some(update) = &found {
-                                crate::analytics::capture(
-                                    "update_available",
-                                    serde_json::json!({ "version": update.version }),
-                                );
+                            match &found {
+                                Some(update) => {
+                                    crate::analytics_events::update_available(&update.version)
+                                }
+                                None => {
+                                    crate::analytics_events::update_checked(UpdateResult::Current)
+                                }
                             }
                             let _ = updates.update(cx, |updates, cx| updates.found(found, cx));
                         }
-                        Some(Err(error)) => tracing::info!("[update] check failed: {error:#}"),
+                        Some(Err(error)) => {
+                            tracing::info!("[update] check failed: {error:#}");
+                            crate::analytics_events::update_checked(UpdateResult::Failed);
+                        }
                         None => {}
                     }
                 }
@@ -173,10 +179,7 @@ impl Updates {
         if self.working() {
             return;
         }
-        crate::analytics::capture(
-            "update_started",
-            serde_json::json!({ "version": update.version }),
-        );
+        crate::analytics_events::update_started(&update.version);
         self.phase = Phase::Working;
         let progress = Arc::new(Progress::default());
         self.progress = progress.clone();
@@ -206,7 +209,7 @@ impl Updates {
             let outcome = outcome.unwrap_or_else(|| Err("The update stopped unexpectedly.".into()));
             let _ = updates.update(cx, |updates, cx| match outcome {
                 Ok(Installed::Restart) => {
-                    crate::analytics::capture("update_installed", serde_json::Value::Null);
+                    crate::analytics_events::update_installed();
                     updates.restart(cx)
                 }
                 Ok(Installed::OpenPage(reason)) => {

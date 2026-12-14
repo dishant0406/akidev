@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -29,11 +30,13 @@ struct CategoriesSheet: View {
             }
             .padding(24)
         }
+        .analyticsScreen(.categoriesSheet)
         .onAppear(perform: load)
         .akiPrompt(renaming == nil ? Copy.Library.newCategory : Copy.Library.renameCategory, message: Copy.Library.chooseCategoryName, placeholder: Copy.Library.categoryNamePlaceholder, confirm: renaming == nil ? Copy.Library.addCategory : Copy.Library.renameCategory, text: $name, isPresented: $naming, onConfirm: save)
         .akiConfirm(Copy.Library.deleteCategoryQuestion(deleting?.name ?? ""), message: Copy.Library.categoryContentsStay, confirm: Copy.Library.deleteCategory, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             if let deleting {
                 try? model.engine.deleteCategory(id: deleting.id)
+                Events.categoryChanged(action: .deleted)
                 if model.prefs.saveCategory == deleting.id { model.prefs.saveCategory = 0 }
             }
             reload()
@@ -66,6 +69,7 @@ struct CategoriesSheet: View {
         guard !text.isEmpty else { return }
         do {
             if let renaming { try model.engine.renameCategory(id: renaming.id, name: text) } else { _ = try model.engine.addCategory(name: text) }
+            Events.categoryChanged(action: renaming == nil ? .created : .renamed)
             reload()
         } catch { problem = describe(error).message }
     }
@@ -74,6 +78,7 @@ struct CategoriesSheet: View {
         var ids = categories.map(\.id)
         ids.swapAt(index, index + step)
         try? model.engine.reorderCategories(ids: ids)
+        Events.categoryChanged(action: .reordered)
         reload()
     }
 }
@@ -110,6 +115,7 @@ struct CategoryPicker: View {
             }
             .padding(24)
         }
+        .analyticsScreen(.categoriesSheet)
         .onAppear {
             categories = (try? model.engine.categories()) ?? []
             let entries = model.library.filter { series.contains(Series(source: $0.source, id: $0.id)) }
@@ -122,6 +128,7 @@ struct CategoryPicker: View {
     private func set(_ category: CategoryInfo, _ member: Bool) {
         for item in series { try? model.engine.setCategory(source: item.source, series: item.id, category: category.id, member: member) }
         for book in books { try? model.engine.setBookCategory(id: book.id, category: category.id, member: member) }
+        Events.categoryChanged(action: .assigned)
         if member { on.insert(category.id) } else { on.remove(category.id) }
         if !series.isEmpty { model.refresh() }
     }

@@ -1,0 +1,20 @@
+{
+  "close": "Close",
+  "skip": "Skip",
+  "next": "Next",
+  "submit": "Submit",
+  "done": "Done",
+  "openLink": "Open link",
+  "progress": "{number:int}/{total:int}",
+  "answerHere": "Your answer",
+  "ratingLabel": "Rating {number:int}",
+  "emoji1": "Very bad",
+  "emoji2": "Bad",
+  "emoji3": "Okay",
+  "emoji4": "Good",
+  "emoji5": "Very good",
+  "progressDescription": "Question {number:int} of {total:int}",
+  "thankYou": "Thank you",
+  "pickMany": "Pick as many as you like",
+  "answerPlaceholder": "Type your answer"
+}

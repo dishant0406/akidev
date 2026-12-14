@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -33,6 +34,7 @@ fun MangaPartPills() {
 @Composable
 fun MangaHubScreen() {
     var part by rememberSaveable { mutableStateOf(MangaPart.Saved) }
+    TrackScreen(AnalyticsScreen.MangaHub)
     CompositionLocalProvider(LocalMangaPart provides MangaPartControl(part) { part = it }) {
         when (part) {
             MangaPart.Saved, MangaPart.History -> LibraryScreen()

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useQueryClient } from "react-query";
 
+import { events } from "@/lib/analytics-events";
 import { tagFor } from "@/lib/screens";
 import { useScreens } from "@/providers/screens";
 import { titlePath, watchPath } from "@/constants/routes";
@@ -25,6 +26,12 @@ export const TILE_GAP = 12;
 /** A film plays straight away. A show needs its episode list first, so it opens the title. So does a film that is not out yet. */
 export function playHref(card: Card): string {
   return card.kind === "movie" && !card.coming_soon ? watchPath(card.id, card.id) : titlePath(card.id);
+}
+
+/** A press on Play: a film starts, but a show opens its page first, so that is counted as an opening. */
+export function trackPlay(card: Card, from: "tile" | "hero" | "resume") {
+  if (from !== "resume" && playHref(card) === titlePath(card.id)) events.titleOpened({ from, kind: card.kind });
+  else events.playPressed({ from, kind: card.kind });
 }
 
 /**
@@ -102,7 +109,7 @@ export default function Tile({
         )}
 
         {/* The whole tile is the link; the two round buttons sit above it. */}
-        <Link href={click} prefetch={hot} aria-label={card.title} className="absolute inset-0" />
+        <Link href={click} prefetch={hot} aria-label={card.title} className="absolute inset-0" onClick={() => (resume ? events.playPressed({ from: "resume", kind: card.kind }) : events.titleOpened({ from: "tile", kind: card.kind }))} />
 
         <div className="pointer-events-none absolute inset-0 flex flex-col justify-end gap-1.5 bg-gradient-to-t from-canvas/95 via-canvas/0 via-80% to-transparent p-3 opacity-0 transition-opacity duration-200 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100">
           <span className="caps text-[10px] text-accent">{tagFor(screens, card.kind)}</span>
@@ -112,7 +119,7 @@ export default function Tile({
             <button
               type="button"
               aria-label={`Play ${card.title}`}
-              onClick={() => router.push(play)}
+              onClick={() => { trackPlay(card, resume ? "resume" : "tile"); router.push(play); }}
               className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-ink text-canvas transition-[colors,transform] duration-150 ease-spring hover:bg-ink/85 active:scale-90"
             >
               <Play className="size-3.5 fill-current" />
@@ -120,7 +127,7 @@ export default function Tile({
             <button
               type="button"
               aria-label={`About ${card.title}`}
-              onClick={() => router.push(open)}
+              onClick={() => { events.titleOpened({ from: "tile_info", kind: card.kind }); router.push(open); }}
               className="flex size-8 cursor-pointer items-center justify-center rounded-full bg-wash-3 text-ink backdrop-blur-md transition-[colors,transform] duration-150 ease-spring hover:bg-ink/25 active:scale-90"
             >
               <Info className="size-3.5" />

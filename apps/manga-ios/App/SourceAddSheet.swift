@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -53,6 +54,7 @@ struct SourceAddSheet: View {
             }
             .padding(24)
         }
+        .analyticsScreen(.sourceAddSheet)
         .task {
             guard let address else { return }
             checking = true
@@ -85,9 +87,13 @@ struct SourceAddSheet: View {
         defer { installing = false }
         do {
             _ = try await model.engine.installSource(json: json)
+            Events.sourceInstalled(via: address == nil ? .file : .link, ok: true)
             model.refresh()
             model.tab = .sources
             dismiss()
-        } catch { self.error = describe(error, Copy.Sources.couldNotAddSource) }
+        } catch {
+            Events.sourceInstalled(via: address == nil ? .file : .link, ok: false)
+            self.error = describe(error, Copy.Sources.couldNotAddSource)
+        }
     }
 }

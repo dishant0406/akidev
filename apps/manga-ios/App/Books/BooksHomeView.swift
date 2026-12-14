@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -11,6 +12,8 @@ struct BooksHomeView: View {
     @State private var loaded = false
     @State private var reading: BookInfo?
     @State private var highlights: [BookHighlightIn] = []
+    /// Where the open book was chosen (`shelf` or `highlights`), for the reports.
+    @State private var readingFrom = AnalyticsBookOpenFrom.shelf
 
     /// The book opened last that is not finished.
     private var current: BookInfo? {
@@ -58,12 +61,13 @@ struct BooksHomeView: View {
             .akiDestination(for: CatalogueRef.self) { CatalogueView(ref: $0) }
             .akiDestination(for: HighlightsRoute.self) { _ in HighlightsView(open: open) }
         }
+        .analyticsScreen(.booksHome)
         .onAppear(perform: load)
-        .akiFullScreen(item: $reading, onDismiss: load) { book in BookReaderScreen(book: book) }
+        .akiFullScreen(item: $reading, onDismiss: load) { book in BookReaderScreen(book: book, from: readingFrom) }
     }
 
     private func continueCard(_ book: BookInfo) -> some View {
-        AkiTap(action: { reading = book }) {
+        AkiTap(action: { readingFrom = .shelf; reading = book }) {
             AkiCard(padding: 14) {
                 HStack(spacing: 14) {
                     AkiImage(url: book.cover, placeholder: 1.5, fill: true)
@@ -83,7 +87,7 @@ struct BooksHomeView: View {
     }
 
     private func poster(_ book: BookInfo, caption: String?) -> some View {
-        AkiTap(action: { reading = book }) { AkiPoster(title: book.title, cover: book.cover, caption: caption) }
+        AkiTap(action: { readingFrom = .shelf; reading = book }) { AkiPoster(title: book.title, cover: book.cover, caption: caption) }
     }
 
     private func highlightCard(_ found: BookHighlightIn) -> some View {
@@ -101,6 +105,7 @@ struct BooksHomeView: View {
     private func open(_ found: BookHighlightIn) {
         guard let book = books.first(where: { $0.id == found.book }) else { return }
         try? model.engine.saveBookPosition(id: book.id, chapter: found.highlight.chapter, offset: found.highlight.start, progress: book.progress, finished: book.finished)
+        readingFrom = .highlights
         reading = (try? model.engine.bookInfo(id: book.id)) ?? book
     }
 

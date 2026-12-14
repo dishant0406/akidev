@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,7 @@ fun LibraryScreen() {
     val scope = rememberCoroutineScope()
     var sheet by remember { mutableStateOf<LibrarySheet?>(null) }
     val columns = akiColumns()
+    TrackScreen(if (library.tab == LibraryTab.History) AnalyticsScreen.History else AnalyticsScreen.Library)
 
     LaunchedEffect(Unit) { app.refresh(); library.loadHistory(); library.loadCategories() }
     // The counts on the shelves are read from the same place as the library: they change when it does, wherever the change came from.

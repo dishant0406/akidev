@@ -1,5 +1,6 @@
 package live.akidev.manga.sources
 
+import live.akidev.manga.analytics.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +50,7 @@ fun SourceSettingsScreen(source: String) {
             AkiCard(padding = 16.dp) {
                 AkiSelect(setting.name, setting.value, { value ->
                     model.engine.setSetting(source, setting.id, value)
+                    Events.sourceSettingChanged()
                     settings = runCatching { model.engine.sourceSettings(source) }.getOrDefault(settings)
                     model.sourceSettingsChanged()
                 }, setting.options.map { AkiOption(it.value, it.name) })
@@ -59,8 +61,7 @@ fun SourceSettingsScreen(source: String) {
     if (signingIn) SignInSheet(source) { signingIn = false }
     if (removing) {
         AkiConfirm(Copy.Sources.removeSourceQuestion(model.name(source)), Copy.Sources.removeSourceMessage, Copy.Sources.removeSource, { removing = false }) {
-            model.engine.removeSource(source)
-            model.refresh()
+            model.removeSource(source)
             router.back()
         }
     }

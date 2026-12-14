@@ -4,6 +4,7 @@ import { Info, Play } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
+import { events } from "@/lib/analytics-events";
 import { tagFor } from "@/lib/screens";
 import { useScreens } from "@/providers/screens";
 import { titlePath } from "@/constants/routes";
@@ -13,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 import { Button } from "./button";
 import { MetaLine, Skeleton } from "./states";
-import { playHref } from "./tile";
+import { playHref, trackPlay } from "./tile";
 
 /** How long each title is featured before the next one fades in. */
 const ROTATE_EVERY = 9000;
@@ -68,10 +69,10 @@ export default function Hero({ items, loading }: { items: Card[]; loading: boole
             <p className="text-[15px] text-dim">{media.genres.slice(0, 3).join(" · ")}</p>
           )}
           <div className="flex gap-3 pt-2">
-            <Button prefetch href={playHref(media)} icon={<Play className="size-4" />}>
+            <Button prefetch href={playHref(media)} icon={<Play className="size-4" />} onClick={() => trackPlay(media, "hero")}>
               Play
             </Button>
-            <Button prefetch look="secondary" href={titlePath(media.id)} icon={<Info className="size-4" />}>
+            <Button prefetch look="secondary" href={titlePath(media.id)} icon={<Info className="size-4" />} onClick={() => events.titleOpened({ from: "hero_info", kind: media.kind })}>
               More info
             </Button>
           </div>

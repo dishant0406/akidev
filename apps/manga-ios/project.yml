@@ -13,10 +13,34 @@ settings:
     INFOPLIST_KEY_UILaunchScreen_Generation: YES
     INFOPLIST_KEY_CFBundleDisplayName: Akidev
     CODE_SIGNING_ALLOWED: NO
+    # Usage reports. The token only lets events in, so it is not a secret: a release build gets it from the environment
+    # (POSTHOG_TOKEN), and a build without one never reports. POSTHOG_HOST is only changed to test against a local server.
+    POSTHOG_HOST: https://us.i.posthog.com
 packages:
   AkiManga:
     path: Packages/AkiManga
+schemes:
+  AkiMangaApp:
+    build:
+      targets:
+        AkiMangaApp: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [AkiMangaTests]
 targets:
+  # Plain unit tests for logic that needs no screen. They compile the one file they test, so they run without starting the app.
+  AkiMangaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+      - App/WhatsNewModel.swift
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: live.akidev.manga.tests
   # Named apart from the AkiManga package so the two schemes do not collide.
   AkiMangaApp:
     type: application
@@ -28,6 +52,8 @@ targets:
         buildPhase: resources
     dependencies:
       - package: AkiManga
+      - package: AkiManga
+        product: AkiAnalytics
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: live.akidev.manga
@@ -49,6 +75,8 @@ targets:
         CFBundleDisplayName: Akidev
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        PostHogToken: $(POSTHOG_TOKEN)
+        PostHogHost: $(POSTHOG_HOST)
         # Without a launch screen iOS runs the app letterboxed instead of full screen.
         UILaunchScreen: {}
         # Only HTTPS through the system: no export-compliance questions on every upload.

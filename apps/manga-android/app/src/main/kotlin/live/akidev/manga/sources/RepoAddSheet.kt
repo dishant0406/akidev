@@ -1,5 +1,6 @@
 package live.akidev.manga.sources
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ fun RepoAddSheet(pending: PendingRepo, onDismiss: () -> Unit) {
     var preview by remember { mutableStateOf<RepoPreview>(RepoPreview.Loading) }
     var adding by remember { mutableStateOf(false) }
     var attempt by remember { mutableStateOf(0) }
+    TrackScreen(AnalyticsScreen.RepoAddSheet)
 
     LaunchedEffect(attempt) {
         preview = RepoPreview.Loading
@@ -79,11 +81,16 @@ fun RepoAddSheet(pending: PendingRepo, onDismiss: () -> Unit) {
                     scope.launch {
                         try {
                             val added = model.engine.addRepo(pending.address)
-                            for (source in toInstall) model.engine.installFromRepo(added.info.base, source.id)
+                            model.listAdded(pending.address, pending.via, true)
+                            for (source in toInstall) {
+                                model.engine.installFromRepo(added.info.base, source.id)
+                                Events.sourceInstalled(AnalyticsSourceInstallVia.List, ok = true)
+                            }
                             model.refresh()
                             model.tab = AppTab.Sources
                             onDismiss()
                         } catch (failure: Exception) {
+                            model.listAdded(pending.address, pending.via, false)
                             preview = RepoPreview.Failed(describe(failure, Copy.Sources.couldNotAddRepository))
                         }
                         adding = false

@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -126,6 +127,7 @@ class LibraryModel(private val app: AppModel) {
     fun historyMenu(entry: uniffi.akimanga.HistoryEntry): List<AkiMenuItem> = listOf(
         AkiMenuItem(Copy.Home.removeFromHistory, "trash", destructive = true) {
             runCatching { app.engine.forgetHistory(entry.source, entry.series) }
+            Events.historyCleared(AnalyticsHistoryScope.Series)
             app.refresh()
             loadHistory()
         },
@@ -145,7 +147,10 @@ class LibraryModel(private val app: AppModel) {
     }
 
     suspend fun removePicked() {
-        for (item in pickedShown) runCatching { app.engine.setInLibrary(item.source, item.id, false) }
+        for (item in pickedShown) {
+            runCatching { app.engine.setInLibrary(item.source, item.id, false) }
+            Events.libraryChanged(AnalyticsLibraryAction.Removed, AnalyticsOrigin.Library)
+        }
         app.refresh()
         loadCategories()
         picked = emptySet()
@@ -154,12 +159,14 @@ class LibraryModel(private val app: AppModel) {
 
     suspend fun remove(item: LibraryEntry) {
         runCatching { app.engine.setInLibrary(item.source, item.id, false) }
+        Events.libraryChanged(AnalyticsLibraryAction.Removed, AnalyticsOrigin.Library)
         app.refresh()
         loadCategories()
     }
 
     fun putOnShelf(item: LibraryEntry, shelf: CategoryInfo) {
         runCatching { app.engine.setCategory(item.source, item.id, shelf.id, shelf.id !in item.categories) }
+        Events.categoryChanged(AnalyticsCategoryAction.Assigned)
         app.refresh()
         loadCategories()
     }

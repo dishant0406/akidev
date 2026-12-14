@@ -1,5 +1,6 @@
 package live.akidev.manga.sources
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,6 +48,7 @@ fun SourceAddSheet(address: String?, onDismiss: () -> Unit) {
     var step by remember { mutableStateOf<PasteStep>(PasteStep.Idle) }
     var installing by remember { mutableStateOf(false) }
     val json = text.trim()
+    TrackScreen(AnalyticsScreen.SourceAddSheet)
 
     fun check() {
         if (step == PasteStep.Checking || json.isEmpty()) return
@@ -73,10 +75,12 @@ fun SourceAddSheet(address: String?, onDismiss: () -> Unit) {
         scope.launch {
             try {
                 model.engine.installSource(json)
+                Events.sourceInstalled(if (address != null) AnalyticsSourceInstallVia.Link else AnalyticsSourceInstallVia.File, ok = true)
                 model.refresh()
                 model.tab = AppTab.Sources
                 onDismiss()
             } catch (failure: Exception) {
+                Events.sourceInstalled(if (address != null) AnalyticsSourceInstallVia.Link else AnalyticsSourceInstallVia.File, ok = false)
                 step = PasteStep.Failed(describe(failure))
             }
             installing = false

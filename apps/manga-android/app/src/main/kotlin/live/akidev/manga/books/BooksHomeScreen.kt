@@ -1,5 +1,6 @@
 package live.akidev.manga.books
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,7 +43,8 @@ fun BooksHomeScreen() {
     var catalogues by remember { mutableStateOf(emptyList<CatalogueInfo>()) }
     var highlights by remember { mutableStateOf(emptyList<BookHighlightIn>()) }
     var loaded by remember { mutableStateOf(false) }
-    val reading = { book: BookInfo -> router.push(BookReaderRoute(book)) }
+    val reading = { book: BookInfo -> router.push(BookReaderRoute(book), from = AnalyticsBookOpenFrom.Shelf) }
+    TrackScreen(AnalyticsScreen.BooksHome)
 
     LaunchedEffect(router.top) {
         if (router.top != null) return@LaunchedEffect
@@ -59,7 +61,7 @@ fun BooksHomeScreen() {
     fun open(found: BookHighlightIn) {
         val book = books.firstOrNull { it.id == found.book } ?: return
         runCatching { app.engine.saveBookPosition(book.id, found.highlight.chapter, found.highlight.start, book.progress, book.finished) }
-        reading(runCatching { app.engine.bookInfo(book.id) }.getOrDefault(book))
+        router.push(BookReaderRoute(runCatching { app.engine.bookInfo(book.id) }.getOrDefault(book)), from = AnalyticsBookOpenFrom.Highlights)
     }
 
     // The book opened last that is not finished.

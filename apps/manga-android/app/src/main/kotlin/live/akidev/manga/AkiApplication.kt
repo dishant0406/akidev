@@ -1,6 +1,7 @@
 package live.akidev.manga
 
 import android.app.Application
+import live.akidev.manga.analytics.Analytics
 import live.akidev.manga.app.AppModel
 import live.akidev.manga.design.AkiImageLoader
 
@@ -13,5 +14,6 @@ class AkiApplication : Application() {
         super.onCreate()
         AkiImageLoader.start(this)
         model = AppModel(this)
+        Analytics.start(this, model.prefs.shareReports)
     }
 }

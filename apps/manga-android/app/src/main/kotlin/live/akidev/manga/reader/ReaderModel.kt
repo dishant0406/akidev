@@ -1,5 +1,6 @@
 package live.akidev.manga.reader
 
+import live.akidev.manga.analytics.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -81,6 +82,8 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
     private var appending = false
     private val warmed = HashSet<String>()
     private val peeked = HashSet<String>()
+    private var openedBefore = false
+    private var startedMs = 0L
 
     /** The width of the screen in pixels, set by the screen, for the size pictures are fetched at ahead of being shown. */
     var screenWidthPx = 1080
@@ -140,6 +143,8 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
     suspend fun open(chapterId: String, page: Int, offset: Double) {
         autoScrolling = false
         error = null
+        val first = !openedBefore
+        openedBefore = true
         try {
             val list = pageList(chapterId)
             val at = page.coerceIn(0, maxOf(list.images.size - 1, 0))
@@ -155,9 +160,27 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
             restoreToken += 1
             latest = Triple(chapterId, at, offset)
             prefetchNewer()
+            started(if (first) AnalyticsOrigin.Series else AnalyticsOrigin.Reader, resumed = at > 0 || offset > 0.0)
         } catch (failure: Exception) {
             error = describe(failure)
+            Events.readerFailed(Analytics.errorKind(failure))
         }
+    }
+
+    private fun started(from: AnalyticsOrigin, resumed: Boolean) {
+        startedMs = System.currentTimeMillis()
+        Events.chapterStarted(mode.analytic, from, resumed)
+    }
+
+    private val ReadingMode.analytic get() = when (this) {
+        ReadingMode.Strip -> AnalyticsReadingMode.Strip
+        ReadingMode.Paged -> AnalyticsReadingMode.Paged
+        ReadingMode.RightToLeft -> AnalyticsReadingMode.Rtl
+    }
+
+    fun toggleAutoScroll() {
+        autoScrolling = !autoScrolling
+        Events.autoScrollToggled(on = autoScrolling)
     }
 
     fun changeMode(new: ReadingMode) {
@@ -165,6 +188,7 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
         if (new == mode || segment == null) return
         autoScrolling = false
         app.prefs.setModeOf(ref.source, ref.id, new)
+        Events.readerModeChanged(new.analytic)
         val offset = latest?.takeIf { it.first == current }?.third ?: 0.0
         mode = new
         zoom = 1f
@@ -191,7 +215,7 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
         val halfScreen = screenHeightPx.toFloat() / screenWidthPx * picture.width / 2
         val centre = if (mode == ReadingMode.Strip) ((scrolled * picture.height + halfScreen) / picture.height).toFloat() else 0f
         val jpeg = coverJpeg(picture, 600, centre)
-        return runCatching { engine.setCustomCover(ref.source, ref.id, jpeg) }.isSuccess
+        return runCatching { engine.setCustomCover(ref.source, ref.id, jpeg) }.isSuccess.also { if (it) Events.coverChanged(AnalyticsCoverAction.Set) }
     }
 
     // ---- bookmarks -----------------------------------------------------------------------------------------------------------
@@ -205,6 +229,7 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
 
     /** Marks the page on screen, and how far down it in the strip; marking a marked page takes the mark off. */
     fun toggleBookmark() {
+        Events.bookmarkToggled(on = !isBookmarked)
         if (isBookmarked) {
             runCatching { engine.removeBookmark(ref.source, ref.id, current, page.toUInt()) }
         } else {
@@ -280,6 +305,7 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
             if (at in 0 until was) finish(current)
             current = chapter
             prefetchNewer()
+            started(AnalyticsOrigin.Reader, resumed = false)
         }
         if (this.page != page) this.page = page
         latest = Triple(chapter, page, offset)
@@ -299,6 +325,7 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
         // Only a chapter still laid out can have been reached: opening another chapter tears the strip down, and its rows then report
         // positions that are not the person reading to the end.
         if (restoring || segments.none { it.chapterId == chapterId } || !finished.add(chapterId)) return
+        Events.chapterFinished(mode.analytic, ((System.currentTimeMillis() - startedMs) / 1000).toInt())
         runCatching { engine.setProgress(ref.source, ref.id, chapterId, 0u, 0.0, true) }
     }
 

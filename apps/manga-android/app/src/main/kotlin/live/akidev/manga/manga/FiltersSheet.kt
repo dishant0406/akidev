@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,7 @@ fun FiltersSheet(filters: List<FilterInfo>, choices: Map<String, String>, onChoi
     fun value(filter: FilterInfo) = choices[filter.id] ?: filter.default
     fun set(filter: FilterInfo, value: String) = onChoices(if (value == filter.default) choices - filter.id else choices + (filter.id to value))
 
+    TrackScreen(AnalyticsScreen.FiltersSheet)
     AkiSheet(onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             AkiText(Copy.Home.filters, AkiTextStyle.Title, isHeading = true)
@@ -33,7 +35,11 @@ fun FiltersSheet(filters: List<FilterInfo>, choices: Map<String, String>, onChoi
                     }
                 }
             }
-            AkiButton(Copy.Home.showResults, variant = AkiButtonVariant.Primary, size = AkiButtonSize.Large, fullWidth = true) { onDismiss(); apply() }
+            AkiButton(Copy.Home.showResults, variant = AkiButtonVariant.Primary, size = AkiButtonSize.Large, fullWidth = true) {
+                Events.filterApplied(choices.size)
+                onDismiss()
+                apply()
+            }
             AkiButton(Copy.Home.resetFilters, variant = AkiButtonVariant.Ghost, fullWidth = true) { onChoices(emptyMap()); onDismiss(); apply() }
         }
     }

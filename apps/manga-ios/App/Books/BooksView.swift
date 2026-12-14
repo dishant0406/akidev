@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 import UniformTypeIdentifiers
@@ -29,6 +30,8 @@ struct BooksView: View {
     @State private var adding: (done: Int, total: Int)?
     @State private var problem: (title: String, message: String)?
     @State private var reading: BookInfo?
+    /// Where the open book was chosen (`shelf` or `detail`), for the reports.
+    @State private var readingFrom = AnalyticsBookOpenFrom.shelf
     @State private var removing: BookInfo?
     @State private var categories: [CategoryInfo] = []
     /// -1 is every category, -2 the books on none.
@@ -75,7 +78,7 @@ struct BooksView: View {
                         }
                         LazyVGrid(columns: columns, spacing: 22) {
                             ForEach(shown, id: \.id) { book in
-                                AkiTap(action: { if selecting { toggle(book) } else { reading = book } }) {
+                                AkiTap(action: { if selecting { toggle(book) } else { readingFrom = .shelf; reading = book } }) {
                                     AkiBookCard(title: book.title, author: book.authors.first, cover: book.cover, subtitle: progressLine(book))
                                         .overlay(alignment: .topLeading) { if selecting { tick(picked.contains(book.id)) } }
                                 }
@@ -92,6 +95,7 @@ struct BooksView: View {
             .background(AkiBackdrop())
             .akiNoNavigationBar()
         }
+        .analyticsScreen(.booksShelf)
         .onAppear(perform: load)
         .onChange(of: model.booksRevision) { load() }
         #if DEBUG
@@ -121,15 +125,21 @@ struct BooksView: View {
             if let book = coverFor { try? model.engine.setBookCustomCover(id: book.id, jpeg: jpeg) }
             load()
         }
-        .akiFullScreen(item: $reading, onDismiss: load) { book in BookReaderScreen(book: book) }
+        .akiFullScreen(item: $reading, onDismiss: load) { book in BookReaderScreen(book: book, from: readingFrom) }
         .akiAlert(problem?.title ?? "", message: problem?.message, isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }))
         .akiConfirm(Copy.Books.deleteBooksQuestion(removingPicked.count), message: Copy.Books.deleteBooksMessage, confirm: removingPicked.count == 1 ? Copy.Books.deleteBook : Copy.Books.deleteBooks, isPresented: Binding(get: { !removingPicked.isEmpty }, set: { if !$0 { removingPicked = [] } })) {
-            for book in removingPicked { try? model.engine.removeBook(id: book.id) }
+            for book in removingPicked {
+                try? model.engine.removeBook(id: book.id)
+                Events.bookRemoved()
+            }
             removingPicked = []; picked = []; selecting = false
             load()
         }
         .akiConfirm(Copy.Books.deleteBookQuestion(removing?.title ?? ""), message: Copy.Books.deleteBookMessage, confirm: Copy.Books.deleteBook, isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
-            if let removing { try? model.engine.removeBook(id: removing.id) }
+            if let removing {
+                try? model.engine.removeBook(id: removing.id)
+                Events.bookRemoved()
+            }
             load()
         }
     }
@@ -184,7 +194,7 @@ struct BooksView: View {
     private func detailSheet(_ book: BookInfo) -> some View {
         BookDetailSheet(
             book: book, marks: detailMarks,
-            read: { sheet = nil; reading = book },
+            read: { sheet = nil; readingFrom = .detail; reading = book },
             finish: { try? model.engine.finishBook(id: book.id); sheet = nil; load() },
             reset: { try? model.engine.resetBook(id: book.id); sheet = nil; load() },
             categories: { sheet = .sort(book) },
@@ -233,6 +243,7 @@ struct BooksView: View {
             for (index, file) in files.enumerated() {
                 adding = (index, files.count)
                 let result = await Task.detached { Result { try engine.importBook(path: file.path) } }.value
+                Events.bookAdded(via: .file, ok: (try? result.get()) != nil)
                 if case .failure(let error) = result { failures.append("\(file.deletingPathExtension().lastPathComponent): \(describe(error).message)") }
                 try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
             }
@@ -248,6 +259,8 @@ struct BooksView: View {
 /// Opens the book and shows it, or says why it cannot be shown.
 struct BookReaderScreen: View {
     let book: BookInfo
+    /// Where the book was chosen (`shelf`, `highlights` or `detail`), for the reports.
+    var from = AnalyticsBookOpenFrom.shelf
     @Environment(AppModel.self) private var app
     @State private var model: BookModel?
     @State private var failure: String?
@@ -277,6 +290,7 @@ struct BookReaderScreen: View {
             #endif
             do {
                 model = try await BookModel.open(book, engine: app.engine, style: prefs.bookStyle, invertTaps: prefs.invertTaps, saveStyle: { prefs.bookStyle = $0 })
+                Events.bookOpened(from: from, resumed: book.progress > 0)
             } catch { failure = describe(error).message }
         }
     }

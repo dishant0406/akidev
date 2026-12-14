@@ -1,5 +1,6 @@
 package live.akidev.manga.books
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +50,7 @@ import androidx.compose.ui.semantics.stateDescription
 @Composable
 fun BookSettingsSheet(model: BookModel, onDismiss: () -> Unit) {
     val style = model.style
+    TrackScreen(AnalyticsScreen.BookSheetStyle)
     AkiSheet(onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
             AkiText(Copy.Books.textAndTheme, AkiTextStyle.Title, isHeading = true)
@@ -149,6 +151,7 @@ private enum class Group { Front, Body, Back }
 @Composable
 fun BookContentsSheet(model: BookModel, onClose: () -> Unit) {
     var tab by remember { mutableStateOf(ContentsTab.Contents) }
+    TrackScreen(if (tab == ContentsTab.Marks) AnalyticsScreen.BookSheetMarks else AnalyticsScreen.BookSheetContents)
 
     /** Which part of the book an entry is in: the part of the chapter it opens. The contents page itself and the cover are not listed. */
     fun group(entry: BookEntry): Group? = when (model.sections.getOrElse(entry.chapter.toInt()) { BookSection.BODY }) {
@@ -302,6 +305,7 @@ fun BookSearchSheet(model: BookModel, onClose: () -> Unit) {
     var hits by remember { mutableStateOf(emptyList<BookHit>()) }
     var searching by remember { mutableStateOf(false) }
     var task by remember { mutableStateOf<Job?>(null) }
+    TrackScreen(AnalyticsScreen.BookSheetSearch)
 
     fun run() {
         val words = query.trim()
@@ -312,6 +316,7 @@ fun BookSearchSheet(model: BookModel, onClose: () -> Unit) {
         searching = true
         task = scope.launch {
             val found = model.search(words)
+            Events.bookSearched(found.size)
             hits = found
             searching = false
         }

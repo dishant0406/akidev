@@ -1,5 +1,6 @@
 package live.akidev.manga.settings
 
+import live.akidev.manga.analytics.*
 import android.Manifest
 import android.os.Build
 import android.text.format.Formatter
@@ -57,17 +58,21 @@ fun SettingsScreen() {
             app.refresh()
             val sources = report.sourcesInstalled.size
             val missing = if (report.sourcesMissing.isEmpty()) "" else " " + Copy.Settings.couldNotBringBack(report.sourcesMissing.joinToString(", "))
+            Events.backupRestored(ok = true)
             message = Problem(Copy.Settings.backupRestored, Copy.Settings.restoreSummary("${report.series}", Copy.Settings.restoredSourceCount(sources)) + missing)
         } catch (failure: Exception) {
+            Events.backupRestored(ok = false)
             message = describe(failure)
         }
     }
     val comicImporter = rememberFilePicker(arrayOf("application/zip", "application/vnd.comicbook+zip", "application/x-cbz", "*/*")) { file ->
         message = try {
             app.engine.importFile(file.path)
+            Events.cbzOpened(ok = true)
             app.refresh()
             Problem(Copy.Settings.addedToLibrary, Copy.Settings.findInLibrary)
         } catch (failure: Exception) {
+            Events.cbzOpened(ok = false)
             describe(failure)
         }
     }
@@ -93,8 +98,8 @@ fun SettingsScreen() {
             appearanceSection()
             dataSection(onBackup = {
                 runCatching { app.engine.backup() }.fold(
-                    { shareFile(context, "AkiManga-${LocalDate.now()}.json", it, "application/json") },
-                    { message = describe(it) },
+                    { Events.backupCreated(ok = true); shareFile(context, "AkiManga-${LocalDate.now()}.json", it, "application/json") },
+                    { Events.backupCreated(ok = false); message = describe(it) },
                 )
             }, onRestore = importer, onComic = comicImporter)
             item { AkiText(Copy.Home.manga, AkiTextStyle.Title, Modifier.padding(top = 8.dp), isHeading = true) }
@@ -103,6 +108,7 @@ fun SettingsScreen() {
             item { ReadingSection() }
             item { UpdatesSection { enableAlerts(app, context, askForAlerts) } }
             item { DownloadsSection(downloaded, scope) }
+            reportsSection()
             aboutSection()
         } else {
             appearanceSection()
@@ -116,10 +122,11 @@ fun SettingsScreen() {
             item { DownloadsSection(downloaded, scope) }
             dataSection(onBackup = {
                 runCatching { app.engine.backup() }.fold(
-                    { shareFile(context, "AkiManga-${LocalDate.now()}.json", it, "application/json") },
-                    { message = describe(it) },
+                    { Events.backupCreated(ok = true); shareFile(context, "AkiManga-${LocalDate.now()}.json", it, "application/json") },
+                    { Events.backupCreated(ok = false); message = describe(it) },
                 )
             }, onRestore = importer, onComic = comicImporter)
+            reportsSection()
             aboutSection()
         }
     }
@@ -264,7 +271,7 @@ private fun DownloadsSection(downloaded: Long, scope: kotlinx.coroutines.Corouti
                     AkiText(Copy.Settings.keptOnThisDevice, AkiTextStyle.BodyStrong, Modifier.weight(1f))
                     AkiText(Formatter.formatFileSize(context, downloaded), tone = AkiTone.Muted, tabular = true)
                 }
-                AkiButton(Copy.Settings.clearImageCache, icon = "trash", fullWidth = true) { scope.launch(Dispatchers.IO) { AkiImageLoader.clear() }; view.announceForAccessibility(Copy.Settings.imageCacheCleared) }
+                AkiButton(Copy.Settings.clearImageCache, icon = "trash", fullWidth = true) { scope.launch(Dispatchers.IO) { AkiImageLoader.clear() }; Events.cacheCleared(); view.announceForAccessibility(Copy.Settings.imageCacheCleared) }
             }
         }
     }
@@ -277,6 +284,17 @@ private fun LazyListScope.dataSection(onBackup: () -> Unit, onRestore: () -> Uni
                 AkiButton(Copy.Settings.createBackup, icon = "server", fullWidth = true, onClick = onBackup)
                 AkiButton(Copy.Settings.restoreFromBackup, icon = "restore", fullWidth = true, onClick = onRestore)
                 AkiButton(Copy.Settings.openCbzComic, icon = "zip", fullWidth = true, onClick = onComic)
+            }
+        }
+    }
+}
+
+private fun LazyListScope.reportsSection() {
+    item {
+        val prefs = LocalApp.current.prefs
+        AkiSection(Copy.Settings.reports, footer = Copy.Settings.reportsFooter) {
+            AkiCard(padding = 16.dp) {
+                AkiSwitch(Copy.Settings.reportsSwitch, prefs.shareReports, { prefs.shareReports = it; Analytics.setEnabled(it); if (it) Events.reportsTurnedOn() }, subtitle = Copy.Settings.reportsHint)
             }
         }
     }

@@ -1,8 +1,9 @@
 "use client";
 
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { events } from "@/lib/analytics-events";
 import type { ContentType } from "@/constants/site";
 import type { Card } from "@/lib/media";
 import { defaultSort, genresFor } from "@/lib/screens";
@@ -69,6 +70,10 @@ function Catalogue({ screens, kind, initial }: { screens: Screens; kind: Content
   const [genre, setGenre] = useState<string | undefined>();
   const [genresOpen, setGenresOpen] = useState(false);
   const browse = useBrowse(kind, sort, genre, sort === defaultSort(screens) ? initial : undefined);
+
+  useEffect(() => {
+    if (browse.failed) events.errorShown({ place: "browse", kind: "catalogue_unreachable" });
+  }, [browse.failed]);
 
   const heading = screens.tabs.find((tab) => tab.kind === kind)?.label ?? "Browse";
 
@@ -146,6 +151,16 @@ export function SearchView({ term }: { term: string }) {
   const [kind, setKind] = useState<ContentType | null>(null);
   const search = useSearch(term, 60);
   const shown = search.results.filter((card) => !kind || card.kind === kind);
+
+  // Once per term, when its results are in. Only the length of the words is sent, never the words.
+  const counted = useRef("");
+  useEffect(() => {
+    if (search.failed) events.errorShown({ place: "search", kind: "catalogue_unreachable" });
+    else if (!search.searching && !search.stale && counted.current !== term) {
+      counted.current = term;
+      events.siteSearchDone({ from: "page", termLength: term.length, results: search.results.length });
+    }
+  }, [term, search.failed, search.searching, search.stale, search.results.length]);
 
   const filters = (
     <div className="no-scrollbar -mx-5 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:gap-5 sm:px-0">

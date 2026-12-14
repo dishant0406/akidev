@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -52,14 +53,19 @@ struct SourcesView: View {
             .akiDestination(for: VoiceChoiceRoute.self) { _ in VoiceChoiceView() }
             .akiSheet(isPresented: $pasting) { SourceAddSheet(address: nil) }
             .onAppear(perform: loadCatalogues)
+            .analyticsScreen(.sources)
             .akiPrompt(Copy.Books.addBookCatalogue, message: Copy.Sources.addCatalogueMessage, placeholder: Copy.Books.catalogueAddressPlaceholder, confirm: Copy.Books.addCatalogueConfirm, text: $catalogueAddress, isPresented: $addingCatalogue) {
                 let address = catalogueAddress
                 catalogueAddress = ""
                 Task {
                     do {
                         _ = try await model.engine.addCatalogue(url: address)
+                        Events.catalogueAdded(ok: true)
                         loadCatalogues()
-                    } catch { catalogueProblem = describe(error, Copy.Books.couldNotAddCatalogue) }
+                    } catch {
+                        Events.catalogueAdded(ok: false)
+                        catalogueProblem = describe(error, Copy.Books.couldNotAddCatalogue)
+                    }
                 }
             }
             .akiAlert(catalogueProblem?.title ?? "", message: catalogueProblem?.message, isPresented: Binding(get: { catalogueProblem != nil }, set: { if !$0 { catalogueProblem = nil } }))
@@ -76,7 +82,7 @@ extension SourcesView {
                             AkiLink(value: source.id) {
                                 AkiRow(title: source.name, subtitle: model.sourceProblems[source.id].map { Copy.Sources.notWorking($0) } ?? (source.nsfw ? Copy.Sources.sourceLineAdult(source.languages.joined(separator: ", ").uppercased(), "\(source.version)") : Copy.Sources.sourceLine(source.languages.joined(separator: ", ").uppercased(), "\(source.version)")), icon: model.sourceProblems[source.id] == nil ? "sources-solid" : "warning-solid", showsChevron: true)
                             }
-                            .akiContextMenu([AkiMenuItem(title: Copy.Sources.removeSource, icon: "trash", destructive: true) { try? model.engine.removeSource(id: source.id); model.refresh() }])
+                            .akiContextMenu([AkiMenuItem(title: Copy.Sources.removeSource, icon: "trash", destructive: true) { model.removeSource(source.id) }])
                         }
                         AkiButton(Copy.Sources.addSource, icon: "add", fullWidth: true) { pasting = true }
                     }
@@ -102,7 +108,7 @@ extension SourcesView {
                             AkiLink(value: repo) {
                                 AkiRow(title: repo.name, subtitle: repo.signed ? Copy.Sources.signed : Copy.Sources.notSigned, icon: "server-solid", showsChevron: true)
                             }
-                            .akiContextMenu([AkiMenuItem(title: Copy.Sources.removeRepository, icon: "trash", destructive: true) { try? model.engine.removeRepo(base: repo.base); model.refresh() }])
+                            .akiContextMenu([AkiMenuItem(title: Copy.Sources.removeRepository, icon: "trash", destructive: true) { model.removeRepo(repo.base) }])
                         }
                         AkiButton(Copy.Sources.addRepository, icon: "add", fullWidth: true) { adding = true }
                     }
@@ -146,6 +152,7 @@ struct RepoScreen: View {
         .background(AkiBackdrop())
         .akiNoNavigationBar()
         .hidesTabBar()
+        .analyticsScreen(.repo)
         .task { await load() }
     }
 
@@ -177,9 +184,13 @@ struct RepoScreen: View {
         defer { working.remove(source.id) }
         do {
             _ = try await model.engine.installFromRepo(base: repo.base, source: source.id)
+            Events.sourceInstalled(via: .list, ok: true)
             model.refresh()
             await load()
-        } catch { self.error = describe(error, Copy.Sources.couldNotAddSource) }
+        } catch {
+            Events.sourceInstalled(via: .list, ok: false)
+            self.error = describe(error, Copy.Sources.couldNotAddSource)
+        }
     }
 }
 
@@ -205,6 +216,7 @@ struct SourceSettingsView: View {
                             get: { settings.first { $0.id == setting.id }?.value ?? setting.value },
                             set: { value in
                                 try? model.engine.setSetting(source: source, id: setting.id, value: value)
+                                Events.sourceSettingChanged()
                                 settings = (try? model.engine.sourceSettings(source: source)) ?? settings
                                 model.settingsRevision += 1
                             }
@@ -219,11 +231,11 @@ struct SourceSettingsView: View {
         .akiNoNavigationBar()
         .hidesTabBar()
         .akiConfirm(Copy.Sources.removeSourceQuestion(model.name(of: source)), message: Copy.Sources.removeSourceMessage, confirm: Copy.Sources.removeSource, isPresented: $removing) {
-            try? model.engine.removeSource(id: source)
-            model.refresh()
+            model.removeSource(source)
             dismiss()
         }
         .akiSheet(isPresented: $signingIn) { SignInSheet(source: source) }
+        .analyticsScreen(.sourceSettings)
         .onAppear { settings = (try? model.engine.sourceSettings(source: source)) ?? [] }
         .task(id: model.sources.first { $0.id == source }?.signedIn) { signedInAs = try? model.engine.signedInAs(source: source) }
     }

@@ -1,5 +1,6 @@
 package live.akidev.manga.books
 
+import live.akidev.manga.analytics.*
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.ui.graphics.toArgb
@@ -36,9 +37,11 @@ fun BookModel.perform(action: BookAction, span: BookSpan, mark: Long?, words: St
             val old = marks.firstOrNull { it.id == mark }
             if (mark != null && old != null) runCatching { engine.setBookMark(mark, action.colour.toUByte(), old.note) }
             else runCatching { engine.addBookMark(info.id, span.chapter.toUInt(), span.start.toUInt(), span.end.toUInt(), action.colour.toUByte(), words) }
+            markChanged(if (old != null) AnalyticsMarkAction.Changed else AnalyticsMarkAction.Added, AnalyticsMarkKind.Highlight)
         }
         BookAction.Note -> {
             val id = mark ?: runCatching { engine.addBookMark(info.id, span.chapter.toUInt(), span.start.toUInt(), span.end.toUInt(), 0u, words) }.getOrNull()
+            if (mark == null) markChanged(AnalyticsMarkAction.Added, AnalyticsMarkKind.Note)
             reloadMarks()
             marks.firstOrNull { it.id == id }?.let { noteDraft = NoteDraft(it.id, it.quote) }
             return
@@ -49,18 +52,27 @@ fun BookModel.perform(action: BookAction, span: BookSpan, mark: Long?, words: St
             clipboard.setPrimaryClip(ClipData.newPlainText("Words from the book", words))
             return
         }
-        BookAction.Remove -> if (mark != null) runCatching { engine.removeBookMark(mark) }
+        BookAction.Remove -> if (mark != null) {
+            runCatching { engine.removeBookMark(mark) }
+            markChanged(AnalyticsMarkAction.Removed, AnalyticsMarkKind.Highlight)
+        }
     }
     reloadMarks()
 }
 
+private fun markChanged(action: AnalyticsMarkAction, kind: AnalyticsMarkKind) = Events.bookMarkChanged(action, kind)
+
 fun BookModel.saveNote(draft: NoteDraft, text: String) {
-    marks.firstOrNull { it.id == draft.id }?.let { runCatching { engine.setBookMark(draft.id, it.colour, text) } }
+    marks.firstOrNull { it.id == draft.id }?.let {
+        runCatching { engine.setBookMark(draft.id, it.colour, text) }
+        markChanged(if (text.isBlank()) AnalyticsMarkAction.Removed else if (it.note.isNullOrEmpty()) AnalyticsMarkAction.Added else AnalyticsMarkAction.Changed, AnalyticsMarkKind.Note)
+    }
     reloadMarks()
 }
 
 fun BookModel.remove(mark: BookHighlight) {
     runCatching { engine.removeBookMark(mark.id) }
+    markChanged(AnalyticsMarkAction.Removed, AnalyticsMarkKind.Highlight)
     reloadMarks()
 }
 

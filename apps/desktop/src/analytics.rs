@@ -99,7 +99,7 @@ pub fn start(install: String, first_run: bool) {
             tracing::warn!("[analytics] could not start");
             return;
         }
-        capture("app_opened", json!({ "first_run": first_run }));
+        crate::analytics_events::app_opened(Some(first_run));
         for event in waiting {
             posthog_rs::capture(event);
         }
@@ -193,7 +193,7 @@ pub async fn finish() {
         return;
     }
     let seconds = OPENED.get().map_or(0, |opened| opened.elapsed().as_secs());
-    capture("app_closed", json!({ "session_seconds": seconds }));
+    crate::analytics_events::app_closed(seconds as i64);
     let _ = tokio::time::timeout(Duration::from_secs(1), posthog_rs::shutdown()).await;
 }
 
@@ -238,26 +238,30 @@ impl Visit for Message {
 /// The screen a route is, with what identifies it (a title's id; for a search only how long
 /// the words were, never the words).
 pub fn screen_of(route: &crate::route::Route) {
+    use crate::analytics_events::Screen;
     use crate::route::Route;
     match route {
-        Route::Home => screen("home", Value::Null),
+        Route::Home => screen(Screen::Home.name(), Value::Null),
         Route::Browse { kind, term } if term.is_empty() => screen(
-            "browse",
+            Screen::Browse.name(),
             json!({ "kind": kind.map(|kind| format!("{kind:?}").to_lowercase()) }),
         ),
         Route::Browse { kind, term } => screen(
-            "search",
+            Screen::Search.name(),
             json!({
                 "kind": kind.map(|kind| format!("{kind:?}").to_lowercase()),
                 "term_length": term.chars().count(),
             }),
         ),
-        Route::Title { id } => screen("title", json!({ "title_id": id })),
-        Route::Watch { id } => screen("watch", json!({ "title_id": id })),
-        Route::Music { term } => screen("music", json!({ "term_length": term.chars().count() })),
-        Route::MusicAlbum { .. } => screen("music_album", Value::Null),
-        Route::MusicArtist { .. } => screen("music_artist", Value::Null),
-        Route::Settings => screen("settings", Value::Null),
-        Route::Library => screen("library", Value::Null),
+        Route::Title { id } => screen(Screen::Title.name(), json!({ "title_id": id })),
+        Route::Watch { id } => screen(Screen::Watch.name(), json!({ "title_id": id })),
+        Route::Music { term } => screen(
+            Screen::Music.name(),
+            json!({ "term_length": term.chars().count() }),
+        ),
+        Route::MusicAlbum { .. } => screen(Screen::MusicAlbum.name(), Value::Null),
+        Route::MusicArtist { .. } => screen(Screen::MusicArtist.name(), Value::Null),
+        Route::Settings => screen(Screen::Settings.name(), Value::Null),
+        Route::Library => screen(Screen::Library.name(), Value::Null),
     }
 }

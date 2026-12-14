@@ -1,5 +1,6 @@
 package live.akidev.manga.reader
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import uniffi.akimanga.ChapterEntry
 @Composable
 fun ReaderChaptersSheet(reader: ReaderModel, onOpen: (ChapterEntry) -> Unit, onDismiss: () -> Unit) {
     val app = LocalApp.current
+    TrackScreen(AnalyticsScreen.ReaderChaptersSheet)
     // Read state as it is now: the reader's own list was made when it opened.
     val chapters = remember { runCatching { app.engine.cachedChapters(reader.ref.source, reader.ref.id) }.getOrDefault(emptyList()).ifEmpty { reader.chapters } }
     val kept = remember {
@@ -107,6 +109,7 @@ fun ReaderSettingsSheet(reader: ReaderModel, onDismiss: () -> Unit) {
     val prefs = app.prefs
     val scope = rememberCoroutineScope()
     var coverSet by remember { mutableStateOf<Boolean?>(null) }
+    TrackScreen(AnalyticsScreen.ReaderSettingsSheet)
     AkiSheet(onDismiss) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             AkiText(Copy.Reader.readerSettings, AkiTextStyle.Title, isHeading = true)

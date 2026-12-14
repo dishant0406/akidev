@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 import os
@@ -37,6 +38,7 @@ struct ReaderView: View {
         .overlay(alignment: .top) { if model.chrome { topBar.transition(.opacity) } }
         .overlay(alignment: .bottom) { if model.chrome, model.currentSegment != nil { bottomBar.transition(.opacity) } }
         .environment(\.colorScheme, .dark)
+        .analyticsScreen(.reader)
         .statusBarHidden(!model.chrome)
         .akiAnimation(quick: true, value: model.chrome)
         .task { await model.open(model.current, page: model.page, offset: model.restore?.offset ?? 0) }

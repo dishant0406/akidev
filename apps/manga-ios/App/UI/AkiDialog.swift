@@ -57,6 +57,13 @@ extension View {
         }
     }
 
+    /// The same sheet, when the content sets its own heights (a survey that goes full height for a typed answer).
+    func akiSheet<Item: Identifiable, Sheet: View>(ownHeights item: Binding<Item?>, @ViewBuilder content: @escaping (Item) -> Sheet) -> some View {
+        sheet(item: item) { value in
+            content(value).presentationDragIndicator(.visible).presentationBackground(Aki.background)
+        }
+    }
+
     /// A screen that covers everything: the reader.
     func akiFullScreen<Item: Identifiable, Cover: View>(item: Binding<Item?>, onDismiss: @escaping () -> Void = {}, @ViewBuilder content: @escaping (Item) -> Cover) -> some View {
         fullScreenCover(item: item, onDismiss: onDismiss, content: content)

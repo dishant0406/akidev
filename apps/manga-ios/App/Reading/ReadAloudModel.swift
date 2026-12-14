@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import Observation
 import SwiftUI
@@ -78,18 +79,24 @@ final class ReadAloudModel {
             })
             installed = engine.voicesInstalled()
             if installed.count == 1 { prefs.voiceModel = model.id }
-        } catch { failure = describe(error, Copy.Listen.couldNotDownloadVoice) }
+            Events.voiceInstalled(ok: true)
+        } catch {
+            Events.voiceInstalled(ok: false)
+            failure = describe(error, Copy.Listen.couldNotDownloadVoice)
+        }
     }
 
     func use(_ model: VoiceModel) {
         prefs.voiceModel = model.id
         prefs.voiceName = ""
+        Events.voiceChosen()
     }
 
     /// Chooses a voice of the model in use, fetching it first if it is not on the phone yet; nothing is the model's own.
     func choose(_ voice: VoiceOption?) async {
         if let voice, !(await fetch(voice)) { return }
         prefs.voiceName = voice?.id ?? ""
+        Events.voiceChosen()
     }
 
     /// Says a sentence in a voice (the model's own when nothing), fetching the voice first if need be.
@@ -133,6 +140,7 @@ final class ReadAloudModel {
     func remove(_ model: VoiceModel) {
         do {
             try engine.removeVoice(id: model.id)
+            Events.voiceRemoved()
             installed = engine.voicesInstalled()
         } catch { failure = describe(error, Copy.Listen.couldNotRemoveVoice) }
     }

@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import Observation
 import SwiftUI
@@ -5,6 +6,7 @@ import SwiftUI
 enum ReadingMode: String, CaseIterable, Identifiable {
     case strip, paged, rtl
     var id: String { rawValue }
+    var analytics: AnalyticsReadingMode { AnalyticsReadingMode(rawValue: rawValue) ?? .strip }
     /// The same, short enough for a row of three pills.
     var shortTitle: String {
         switch self {
@@ -54,7 +56,7 @@ final class ReaderModel {
     var pagedIndex = 0
     var chrome = true
     /// The strip is scrolling by itself.
-    var autoScrolling = false
+    var autoScrolling = false { didSet { if autoScrolling != oldValue { Events.autoScrollToggled(on: autoScrolling) } } }
     /// The pages marked in this series.
     var bookmarks: [Bookmark] = []
     var error: (title: String, message: String)?
@@ -86,6 +88,9 @@ final class ReaderModel {
     @ObservationIgnored private var appending = false
     @ObservationIgnored private var warmed: Set<String> = []
     @ObservationIgnored private var peeked: Set<String> = []
+    /// When the chapter on screen was opened, for how long it took to read, and whether any chapter was opened yet (the first one comes from the series page).
+    @ObservationIgnored private var startedAt = Date()
+    @ObservationIgnored private var openedAny = false
 
     init(engine: Engine, ref: SeriesRef, chapters: [ChapterEntry], start: ReaderTarget) {
         self.engine = engine
@@ -152,13 +157,18 @@ final class ReaderModel {
             restoreToken += 1
             latest = (chapterID, at, offset)
             prefetchNewer()
+            Events.chapterStarted(mode: mode.analytics, from: openedAny ? .reader : Analytics.seriesFrom, resumed: at > 0 || offset > 0)
+            openedAny = true
+            startedAt = Date()
         } catch {
+            Events.readerFailed(kind: errorKind(error))
             self.error = describe(error, Copy.Reader.couldNotLoadChapter)
         }
     }
 
     func setMode(_ new: ReadingMode) {
         guard new != mode, let segment = currentSegment else { return }
+        Events.readerModeChanged(mode: new.analytics)
         autoScrolling = false
         UserDefaults.standard.set(new.rawValue, forKey: "mode.\(ref.source).\(ref.id)")
         let offset = latest?.chapter == current ? latest?.offset ?? 0 : 0
@@ -205,6 +215,7 @@ final class ReaderModel {
             try? engine.addBookmark(source: ref.source, series: ref.id, chapter: current, page: UInt32(page), offset: offset)
         }
         loadBookmarks()
+        Events.bookmarkToggled(on: isBookmarked)
     }
 
     // MARK: ahead
@@ -260,7 +271,8 @@ final class ReaderModel {
 
     /// The row at the top of the strip, or the page on screen: where the person is.
     func report(chapter: String, page: Int, offset: Double) {
-        guard !restoring else { return }
+        // A row that is no longer laid out (the strip just gave way to pages) is not the person moving to another chapter.
+        guard !restoring, segments.contains(where: { $0.chapterID == chapter }) else { return }
         // Called on every frame of a scroll; the work ahead only changes when the page does.
         let moved = chapter != current || self.page != page
         if chapter != current {
@@ -269,6 +281,8 @@ final class ReaderModel {
                 finish(current)
             }
             current = chapter
+            startedAt = Date()
+            Events.chapterStarted(mode: mode.analytics, from: .reader, resumed: false)
             prefetchNewer()
         }
         if self.page != page { self.page = page }
@@ -289,6 +303,7 @@ final class ReaderModel {
         // report positions that are not the person reading to the end.
         guard !restoring, segments.contains(where: { $0.chapterID == chapterID }), finished.insert(chapterID).inserted else { return }
         try? engine.setProgress(source: ref.source, series: ref.id, chapter: chapterID, page: 0, offset: 0, finished: true)
+        Events.chapterFinished(mode: mode.analytics, seconds: Int(Date().timeIntervalSince(startedAt)))
     }
 
     private func scheduleSave() {

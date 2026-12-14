@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import Foundation
 import Network
@@ -55,7 +56,13 @@ final class AutoDownloader {
         for item in queue {
             if Task.isCancelled { return }
             if !kept.contains("\(item.source)/\(item.series)/\(item.chapter)") {
-                do { try await engine.downloadChapter(source: item.source, series: item.series, chapter: item.chapter) } catch { continue }
+                do {
+                    try await engine.downloadChapter(source: item.source, series: item.series, chapter: item.chapter)
+                    Events.chapterDownloaded(ok: true, from: .auto)
+                } catch {
+                    Events.chapterDownloaded(ok: false, from: .auto)
+                    continue
+                }
             }
             queue.removeAll { $0 == item }
         }

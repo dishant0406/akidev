@@ -427,6 +427,9 @@ enum Copy {
         static let stopReadingAloud = "Stop reading aloud"
         static let notificationChannel = "Reading aloud"
     }
+    enum Notices {
+        static let storeLink = "https://apps.apple.com/app/akidev/id6825537136"
+    }
     enum Reader {
         static let readerSettings = "Reader settings"
         static let readingModeForSeries = "Reading mode for this series"
@@ -570,6 +573,10 @@ enum Copy {
         static let createBackup = "Create backup"
         static let restoreFromBackup = "Restore from backup"
         static let openCbzComic = "Open a CBZ comic file"
+        static let reports = "Help improve Akidev"
+        static let reportsSwitch = "Share usage and crash reports"
+        static let reportsHint = "Anonymous. Helps us fix crashes and improve Akidev."
+        static let reportsFooter = "We use these reports to fix crashes, find slow screens and see which features people use, so we know what to improve next. They carry no name, no email and no account. They never include what you search for, what you read or what you download. Turn this off at any time and Akidev works exactly the same. It still checks for news about new versions, using only its anonymous install id."
         static func akidevVersion(_ version: String) -> String { "Akidev \(version)" }
         static let aboutFontCredit = "Type: Nunito, SIL Open Font License."
         static let aboutDescription = "A reader with no content of its own. Sources come from lists you add. The people who make them, and the sites they read, are not affiliated with Akidev."
@@ -760,6 +767,26 @@ enum Copy {
         static let noSettingsForSource = "This source has no settings."
         static func fromHost(_ host: String) -> String { "From \(host)" }
     }
+    enum Survey {
+        static let close = "Close"
+        static let skip = "Skip"
+        static let next = "Next"
+        static let submit = "Submit"
+        static let done = "Done"
+        static let openLink = "Open link"
+        static func progress(_ number: Int, _ total: Int) -> String { "\(number)/\(total)" }
+        static let answerHere = "Your answer"
+        static func ratingLabel(_ number: Int) -> String { "Rating \(number)" }
+        static let emoji1 = "Very bad"
+        static let emoji2 = "Bad"
+        static let emoji3 = "Okay"
+        static let emoji4 = "Good"
+        static let emoji5 = "Very good"
+        static func progressDescription(_ number: Int, _ total: Int) -> String { "Question \(number) of \(total)" }
+        static let thankYou = "Thank you"
+        static let pickMany = "Pick as many as you like"
+        static let answerPlaceholder = "Type your answer"
+    }
     enum Ui {
         static let clearText = "Clear text"
         static func tabUnread(_ label: String, _ count: Int) -> String { "\(label), \(count) unread" }
@@ -790,5 +817,17 @@ enum Copy {
             static let placeholder = "github.com/owner/repository"
             static let confirm = "Continue"
         }
+    }
+    enum WhatsNew {
+        static let update = "Update"
+        static let gotIt = "Got it"
+        static let close = "Close"
+        static let notNow = "Not now"
+        static func version(_ version: String) -> String { "Version \(version)" }
+        static let tagNew = "New"
+        static let tagImproved = "Improved"
+        static let tagFixed = "Fixed"
+        static let tagInUpdate = "In the update"
+        static let missingTitle = "A newer version is out"
     }
 }

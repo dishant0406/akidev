@@ -1,3 +1,4 @@
+import AkiAnalytics
 import SwiftUI
 
 /// The first screen of a fresh install: the app ships with no source, so the way in is an address.
@@ -33,6 +34,7 @@ struct WelcomeView: View {
         }
         .padding(.horizontal, 28)
         .frame(maxWidth: .infinity, minHeight: 560)
+        .analyticsScreen(.welcome)
         .akiPrompt(Copy.Welcome.AddRepository.title, message: Copy.Welcome.AddRepository.message, placeholder: Copy.Welcome.AddRepository.placeholder, confirm: Copy.Welcome.AddRepository.confirm, text: $typed, isPresented: $typing) {
             model.propose(link: typed)
             typed = ""

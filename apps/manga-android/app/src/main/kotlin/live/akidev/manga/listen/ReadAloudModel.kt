@@ -1,5 +1,6 @@
 package live.akidev.manga.listen
 
+import live.akidev.manga.analytics.*
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
@@ -87,8 +88,10 @@ class ReadAloudModel(private val engine: Engine, private val prefs: Preferences,
                 }
             })
             installed = engine.voicesInstalled()
+            Events.voiceInstalled(ok = true)
             if (installed.size == 1) prefs.voiceModel = model.id
         } catch (error: Exception) {
+            Events.voiceInstalled(ok = false)
             failure = describe(error, Copy.Listen.couldNotDownloadVoice)
         }
         progress.remove(model.id)
@@ -97,12 +100,14 @@ class ReadAloudModel(private val engine: Engine, private val prefs: Preferences,
     fun use(model: VoiceModel) {
         prefs.voiceModel = model.id
         prefs.voiceName = ""
+        Events.voiceChosen()
     }
 
     /** Chooses a voice of the model in use, fetching it first if it is not on the phone yet; nothing is the model's own. */
     suspend fun choose(voice: VoiceOption?) {
         if (voice != null && !fetch(voice)) return
         prefs.voiceName = voice?.id ?: ""
+        Events.voiceChosen()
     }
 
     /** Says a sentence in a voice (the model's own when nothing), fetching the voice first if need be. */
@@ -169,6 +174,7 @@ class ReadAloudModel(private val engine: Engine, private val prefs: Preferences,
     fun remove(model: VoiceModel) {
         try {
             engine.removeVoice(model.id)
+            Events.voiceRemoved()
             installed = engine.voicesInstalled()
         } catch (error: Exception) {
             failure = describe(error, Copy.Listen.couldNotRemoveVoice)

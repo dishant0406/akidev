@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 
 import type { Choosing } from "@/lib/party/protocol";
 import { DAILY_LIMIT_MESSAGE } from "@/lib/play";
-import { track } from "@/lib/analytics";
+import { events } from "@/lib/analytics-events";
 import { PlaybackTelemetry, type PlaybackOutcome } from "@/lib/playback-telemetry";
 import { optionForChoice, preferRelease, readChoice, shiftCues, writeChoice } from "@/lib/subtitles";
 import { cn, formatSeconds } from "@/lib/utils";
@@ -175,8 +175,9 @@ const started = useRef(false);
       sample();
       const properties = session.finish(outcome);
 if (properties) {
-        track("playback_ended", { ...properties, stream_type: isHls ? "hls" : "file" });
-        if (outcome === "failed") track("playback_failed", { stage: "player", stream_type: isHls ? "hls" : "file", media_error: element.error?.code ?? null });
+        const { outcome: ended, ...numbers } = properties;
+        events.playbackEnded({ streamType: isHls ? "hls" : "file", outcome: String(ended), metrics: numbers as Record<string, number> });
+        if (outcome === "failed") events.playbackFailed({ stage: "player", streamType: isHls ? "hls" : "file", mediaError: element.error?.code ?? null });
       }
     };
     endTelemetry.current = finish;
@@ -184,7 +185,7 @@ if (properties) {
       if (element.seeking || pendingStart.current !== null || element.paused) return;
       if (session.frame(performance.now())) {
         started.current = true;
-        track("playback_started", { stream_type: isHls ? "hls" : "file", frame_measurement: "video_frame_callback" });
+        events.playbackStarted({ streamType: isHls ? "hls" : "file", frameMeasurement: "video_frame_callback" });
         callbacks.current.onStarted?.();
       }
     };
@@ -211,7 +212,7 @@ if (properties) {
       if (typeof element.requestVideoFrameCallback !== "function" && element.readyState >= 2 && !element.paused && !element.seeking && pendingStart.current === null && element.currentTime > fallbackPosition) {
         if (session.frame(performance.now())) {
           started.current = true;
-          track("playback_started", { stream_type: isHls ? "hls" : "file", frame_measurement: "advancing_picture_fallback" });
+          events.playbackStarted({ streamType: isHls ? "hls" : "file", frameMeasurement: "advancing_picture_fallback" });
           callbacks.current.onStarted?.();
         }
       }
@@ -340,6 +341,7 @@ void attach().catch(() => {
       decided.current = true;
       setActive(option);
       writeChoice(option?.lang ?? "off");
+      events.subtitlesChanged({ language: option?.lang ?? "off" });
       say(option ? `Subtitles: ${option.language}` : "Subtitles off");
     },
     [say],

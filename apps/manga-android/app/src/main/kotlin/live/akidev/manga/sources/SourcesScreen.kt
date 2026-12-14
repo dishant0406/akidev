@@ -1,5 +1,6 @@
 package live.akidev.manga.sources
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,7 @@ fun SourcesScreen() {
     var catalogues by remember { mutableStateOf(loadCatalogues(model)) }
     var catalogueProblem by remember { mutableStateOf<Problem?>(null) }
     val scope = rememberCoroutineScope()
+    TrackScreen(AnalyticsScreen.Sources)
 
     AkiRefreshable({ model.updateSources(); model.refresh() }, Modifier.fillMaxSize()) {
         AkiPage {
@@ -71,8 +73,10 @@ fun SourcesScreen() {
                 scope.launch {
                     try {
                         model.engine.addCatalogue(address)
+                        Events.catalogueAdded(ok = true)
                         catalogues = loadCatalogues(model)
                     } catch (failure: Exception) {
+                        Events.catalogueAdded(ok = false)
                         catalogueProblem = describe(failure)
                     }
                 }
@@ -116,7 +120,7 @@ private fun InstalledSection(onAdd: () -> Unit) {
         if (model.sources.isEmpty()) AkiCard(padding = 16.dp) { AkiText(Copy.Sources.noSourcesYet, tone = AkiTone.Muted) }
         for (source in model.sources) {
             val problem = model.sourceProblems[source.id]
-            val remove = AkiMenuItem(Copy.Sources.removeSource, "trash", destructive = true) { model.engine.removeSource(source.id); model.refresh() }
+            val remove = AkiMenuItem(Copy.Sources.removeSource, "trash", destructive = true) { model.removeSource(source.id) }
             AkiTapMenu(listOf(remove), onClick = { router.push(SourceSettingsRoute(source.id)) }) {
                 AkiRow(
                     source.name,
@@ -140,7 +144,7 @@ private fun RepositoriesSection(onAdd: () -> Unit) {
     ) {
         if (model.repos.isEmpty()) AkiCard(padding = 16.dp) { AkiText(Copy.Sources.noRepositoriesYet, tone = AkiTone.Muted) }
         for (repo in model.repos) {
-            val remove = AkiMenuItem(Copy.Sources.removeRepository, "trash", destructive = true) { model.engine.removeRepo(repo.base); model.refresh() }
+            val remove = AkiMenuItem(Copy.Sources.removeRepository, "trash", destructive = true) { model.removeRepo(repo.base) }
             AkiTapMenu(listOf(remove), onClick = { router.push(RepoRoute(repo)) }) {
                 AkiRow(repo.name, subtitle = if (repo.signed) Copy.Sources.signed else Copy.Sources.notSigned, icon = "server-solid", showsChevron = true)
             }

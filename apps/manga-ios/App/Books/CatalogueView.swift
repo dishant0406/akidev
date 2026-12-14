@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -51,6 +52,7 @@ struct CatalogueView: View {
         .background(AkiBackdrop())
         .akiNoNavigationBar()
         .hidesTabBar()
+        .analyticsScreen(.catalogue)
         .task { if feed == nil { await load(ref.url) } }
         .akiAlert(problem?.title ?? "", message: problem?.message, isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } }))
     }
@@ -77,6 +79,7 @@ struct CatalogueView: View {
             feed = found
             items = found.items
             next = found.next
+            Events.catalogueSearched(results: found.items.count)
         } catch {
             feed = CatalogueFeed(title: "", items: [], next: nil, search: search)
             items = []
@@ -130,8 +133,12 @@ struct CatalogueItemRow: View {
         defer { getting = false }
         do {
             _ = try await model.engine.getBook(url: url)
+            Events.bookAdded(via: .catalogue, ok: true)
             got = true
             akiAnnounce(Copy.Books.isInLibrary(item.title))
-        } catch { problem = describe(error, Copy.Books.couldNotDownload) }
+        } catch {
+            Events.bookAdded(via: .catalogue, ok: false)
+            problem = describe(error, Copy.Books.couldNotDownload)
+        }
     }
 }

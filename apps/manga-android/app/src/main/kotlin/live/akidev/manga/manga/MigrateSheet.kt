@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ fun MigrateSheet(ref: SeriesRef, onMoved: () -> Unit, onDismiss: () -> Unit) {
     var chosen by remember { mutableStateOf<Card?>(null) }
     var problem by remember { mutableStateOf<Problem?>(null) }
     var busy by remember { mutableStateOf(false) }
+    TrackScreen(AnalyticsScreen.MigrateSheet)
 
     suspend fun search() {
         val asked = target
@@ -66,10 +68,12 @@ fun MigrateSheet(ref: SeriesRef, onMoved: () -> Unit, onDismiss: () -> Unit) {
                 app.engine.details(target, card.id)
                 app.engine.chapters(target, card.id)
                 app.engine.migrate(ref.source, ref.id, target, card.id)
+                Events.seriesMigrated(ok = true)
                 app.refresh()
                 onMoved()
                 onDismiss()
             } catch (error: Exception) {
+                Events.seriesMigrated(ok = false)
                 problem = describe(error, Copy.Library.couldNotMoveSeries)
             }
             busy = false

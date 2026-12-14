@@ -1,5 +1,6 @@
 package live.akidev.manga.app
 
+import live.akidev.manga.analytics.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -19,13 +20,24 @@ class Pushed(val route: Route, val origin: Rect? = null) {
 }
 
 /** The screens pushed over the tab the person is on: the last one is shown, going back shows the one before. Screens under it keep their state. */
-class Router {
+class Router(private val from: () -> AnalyticsOrigin) {
     val stack = mutableStateListOf<Pushed>()
 
     /** The route on top, or null when the tabs are. */
     val top get() = stack.lastOrNull { !it.leaving }?.route
 
-    fun push(route: Route) {
+    fun push(route: Route, from: AnalyticsBookOpenFrom = AnalyticsBookOpenFrom.Shelf) {
+        if (route is BookReaderRoute) Events.bookOpened(from, resumed = route.book.progress > 0.0)
+        if (route is SeriesRoute) {
+            // Where the series was opened from: the screen on top, else the tab the person is on. Never which series.
+            val where = when (top) {
+                is PicksRoute, is PickRoute -> AnalyticsOrigin.Picks
+                is SeriesRoute -> AnalyticsOrigin.Series
+                is ReaderRoute -> AnalyticsOrigin.Reader
+                else -> from()
+            }
+            Events.seriesOpened(where)
+        }
         // A series, or the picks, opened from a card or a button zooms out of it.
         stack.add(Pushed(route, if (route is SeriesRoute || route is PicksRoute || route is PickRoute) AkiZoom.take() else null))
     }

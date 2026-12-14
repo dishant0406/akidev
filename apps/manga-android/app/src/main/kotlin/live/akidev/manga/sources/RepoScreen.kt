@@ -1,5 +1,6 @@
 package live.akidev.manga.sources
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,9 +47,11 @@ fun RepoScreen(repo: RepoInfo) {
         scope.launch {
             try {
                 model.engine.installFromRepo(repo.base, source.id)
+                Events.sourceInstalled(AnalyticsSourceInstallVia.List, ok = true)
                 model.refresh()
                 load()
             } catch (failure: Exception) {
+                Events.sourceInstalled(AnalyticsSourceInstallVia.List, ok = false)
                 error = describe(failure)
             }
             working = working - source.id

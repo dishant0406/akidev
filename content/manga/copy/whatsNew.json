@@ -1,0 +1,12 @@
+{
+  "update": "Update",
+  "gotIt": "Got it",
+  "close": "Close",
+  "notNow": "Not now",
+  "version": "Version {version}",
+  "tagNew": "New",
+  "tagImproved": "Improved",
+  "tagFixed": "Fixed",
+  "tagInUpdate": "In the update",
+  "missingTitle": "A newer version is out"
+}

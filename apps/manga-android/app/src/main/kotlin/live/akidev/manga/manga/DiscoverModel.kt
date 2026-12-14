@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -94,6 +95,7 @@ class DiscoverModel(private val app: AppModel) {
         AkiMenuItem(Copy.Home.removeFromHistory, "trash", destructive = true) {
             scope.launch {
                 app.io { runCatching { app.engine.forgetHistory(entry.source, entry.series) } }
+                Events.historyCleared(AnalyticsHistoryScope.Series)
                 afterHistoryChange()
             }
         },

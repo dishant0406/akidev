@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import SwiftUI
 
@@ -74,6 +75,7 @@ struct SeriesView: View {
         .akiAnimation(value: resumable?.label)
         .akiNoNavigationBar()
         .hidesTabBar()
+        .onAppear(perform: reportOpened)
         .task {
             await load()
             #if DEBUG
@@ -89,18 +91,27 @@ struct SeriesView: View {
         .onChange(of: signingIn) { if !signingIn, let next = afterSignIn { afterSignIn = nil; target = next } }
         .akiPhotoPicker(isPresented: $presented.equals(.cover)) { jpeg in
             try? model.engine.setCustomCover(source: ref.source, series: ref.id, jpeg: jpeg)
+            Events.coverChanged(action: .set)
             chosenCover = (try? model.engine.customCover(source: ref.source, series: ref.id)) ?? nil
             model.refresh()
         }
         .akiSheet(isPresented: $presented.equals(.categories)) { CategoryPicker(series: [CategoryPicker.Series(source: ref.source, id: ref.id)]) }
         .akiConfirm(Copy.Series.deleteDataQuestion(ref.title), message: Copy.Series.deleteDataHint, confirm: Copy.Series.deleteData, isPresented: $presented.equals(.forget)) {
             try? model.engine.forgetSeries(source: ref.source, series: ref.id)
+            Events.historyCleared(scope: .series)
             model.refresh()
             dismiss()
         }
         .akiFullScreen(item: $target, onDismiss: { Task { await refreshProgress() } }) { target in
             ReaderView(model: ReaderModel(engine: model.engine, ref: ref, chapters: chapters, start: target))
         }
+    }
+
+    /// The series page opened: where from, and when it came from a pick, which of its rows it was.
+    private func reportOpened() {
+        Events.screen(.series)
+        Analytics.seriesOpened()
+        if Analytics.seriesFrom == .picks { Events.pickReadStarted(from: ref.origin.hasPrefix("pick-action") ? .bestMatch : .list) }
     }
 
     // MARK: hero
@@ -370,7 +381,13 @@ struct SeriesView: View {
         Task {
             var failed = 0
             for chapter in list.reversed() {
-                do { try await model.engine.downloadChapter(source: ref.source, series: ref.id, chapter: chapter.id) } catch { failed += 1 }
+                do {
+                    try await model.engine.downloadChapter(source: ref.source, series: ref.id, chapter: chapter.id)
+                    Events.chapterDownloaded(ok: true, from: .manual)
+                } catch {
+                    failed += 1
+                    Events.chapterDownloaded(ok: false, from: .manual)
+                }
                 loadKept()
             }
             if failed == 0 { downloadsDone += 1; akiAnnounce(Copy.Series.downloaded) }
@@ -380,6 +397,7 @@ struct SeriesView: View {
 
     private func removeDownload(_ chapter: ChapterEntry) {
         try? model.engine.deleteDownload(source: ref.source, series: ref.id, chapter: chapter.id)
+        Events.downloadDeleted(scope: .chapter)
         loadKept()
     }
 
@@ -389,6 +407,7 @@ struct SeriesView: View {
 
     private func removeBookmark(_ mark: Bookmark) {
         try? model.engine.removeBookmark(source: ref.source, series: ref.id, chapter: mark.chapter, page: mark.page)
+        Events.bookmarkToggled(on: false)
         loadBookmarks()
     }
 
@@ -402,6 +421,7 @@ struct SeriesView: View {
         do {
             try await model.engine.setInLibrary(source: ref.source, id: ref.id, saved: !saved)
             saved.toggle()
+            Events.libraryChanged(action: saved ? .added : .removed, from: .series)
             savedTaps += 1
             akiAnnounce(saved ? Copy.Series.addedToLibrary : Copy.Series.removedFromLibrary)
             if saved { putOnSaveCategory() }
@@ -411,6 +431,7 @@ struct SeriesView: View {
 
     private func clearCover() {
         try? model.engine.clearCustomCover(source: ref.source, series: ref.id)
+        Events.coverChanged(action: .cleared)
         chosenCover = nil
         model.refresh()
     }

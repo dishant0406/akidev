@@ -1,5 +1,6 @@
 package live.akidev.manga.manga
 
+import live.akidev.manga.analytics.*
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +41,7 @@ fun UpdatesScreen() {
     val updates = app.updatesScreen
     val part = LocalMangaPart.current
     val scope = rememberCoroutineScope()
+    TrackScreen(AnalyticsScreen.Updates)
 
     LaunchedEffect(Unit) { app.refresh() }
     LaunchedEffect(part?.part) {

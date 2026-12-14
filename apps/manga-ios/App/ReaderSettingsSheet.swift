@@ -1,3 +1,4 @@
+import AkiAnalytics
 import SwiftUI
 
 /// What can be changed while reading: how pages are laid out, the backdrop, which way the screen turns. Each choice is a
@@ -36,6 +37,7 @@ struct ReaderSettingsSheet: View {
                 AkiButton(coverSet == true ? Copy.Reader.coverChanged : coverSet == false ? Copy.Reader.couldNotUseCover : Copy.Reader.useCoverPage, icon: "image", fullWidth: true) {
                     Task {
                         coverSet = await model.useCurrentPageAsCover()
+                        if coverSet == true { Events.coverChanged(action: .set) }
                         app.refresh()
                         akiAnnounce(coverSet == true ? Copy.Reader.coverChanged : Copy.Reader.couldNotUseCover)
                     }
@@ -43,6 +45,7 @@ struct ReaderSettingsSheet: View {
             }
             .padding(24)
         }
+        .analyticsScreen(.readerSettingsSheet)
     }
 
     private func choice<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {

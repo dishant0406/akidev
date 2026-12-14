@@ -1,3 +1,4 @@
+import AkiAnalytics
 import AkiManga
 import Foundation
 
@@ -25,13 +26,18 @@ extension AppModel {
                 if ext == "epub" {
                     let book = try await Task.detached { try engine.importBook(path: copy.path) }.value
                     booksRevision += 1
+                    Events.bookAdded(via: .file, ok: true)
                     fileNotice = (Copy.Share.addedToBooks, book.title)
                 } else {
                     _ = try await Task.detached { try engine.importFile(path: copy.path) }.value
                     refresh()
+                    Events.cbzOpened(ok: true)
                     fileNotice = (Copy.Settings.addedToLibrary, Copy.Settings.findInLibrary)
                 }
-            } catch { fileNotice = describe(error, Copy.Settings.couldNotOpenThisFile) }
+            } catch {
+                if ext == "epub" { Events.bookAdded(via: .file, ok: false) } else { Events.cbzOpened(ok: false) }
+                fileNotice = describe(error, Copy.Settings.couldNotOpenThisFile)
+            }
         }
     }
 }
