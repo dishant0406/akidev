@@ -19,6 +19,10 @@ android {
         // The engine is built for 64-bit ARM phones only (and the emulator on an Apple-silicon Mac); JNA's own library comes for each of these.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
+        // Usage reports. The token only lets events in, so it is not a secret: a release build gets it from the environment
+        // (POSTHOG_TOKEN), and a build without one never reports. POSTHOG_HOST is only changed to test against a local server.
+        buildConfigField("String", "POSTHOG_TOKEN", "\"${System.getenv("POSTHOG_TOKEN") ?: ""}\"")
+        buildConfigField("String", "POSTHOG_HOST", "\"${System.getenv("POSTHOG_HOST") ?: "https://us.i.posthog.com"}\"")
     }
 
     // The upload key lives outside the repository (~/.akidev-keys); without it the release build is only unsigned.
@@ -40,7 +44,10 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     // Phones with 32-bit ARM or Intel processors are not supported (the engine is arm64 only). The app keeps nothing in cloud backups (allowBackup is off), so it needs no extraction rules. Target 36 is the release the app was tested on; 37 is only the compile level Haze needs.
     lint { disable += listOf("ChromeOsAbiSupport", "OldTargetApi", "DataExtractionRules") }
 }
@@ -64,6 +71,7 @@ dependencies {
     implementation(libs.fragment)
     // Reads src/main/baseline-prof.txt on install, so the first start does not interpret the whole interface.
     implementation(libs.profileinstaller)
+    implementation(libs.posthog)
 
     baselineProfile(project(":baselineprofile"))
 

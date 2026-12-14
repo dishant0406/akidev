@@ -20,6 +20,7 @@ camerax = "1.6.2"
 zxing = "3.5.4"
 installReferrer = "2.2"
 fragment = "1.8.9"
+posthog = "4.3.4"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
@@ -47,6 +48,7 @@ camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" 
 fragment = { module = "androidx.fragment:fragment", version.ref = "fragment" }
 installreferrer = { module = "com.android.installreferrer:installreferrer", version.ref = "installReferrer" }
 zxing = { module = "com.google.zxing:core", version.ref = "zxing" }
+posthog = { module = "com.posthog:posthog-android", version.ref = "posthog" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

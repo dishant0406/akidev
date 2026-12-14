@@ -13,8 +13,6 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>Akidev</string>
-	<key>LSSupportsOpeningDocumentsInPlace</key>
-	<false/>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -69,6 +67,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_akidev._tcp</string>
@@ -78,6 +78,10 @@
 	<string>Akidev uses the camera only to scan a code from a friend’s phone. It does not record or keep any picture.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Akidev uses your local network to send books and series to a friend’s phone on the same Wi-Fi, and to receive from that phone.</string>
+	<key>PostHogHost</key>
+	<string>$(POSTHOG_HOST)</string>
+	<key>PostHogToken</key>
+	<string>$(POSTHOG_TOKEN)</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

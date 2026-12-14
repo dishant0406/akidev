@@ -1511,3 +1511,14 @@ The first versions of both pages looked bad (the owner said so, twice). Each got
 - **Sources are plain text** (`r/manhwa · Instagram`), no Reddit or Instagram logos. The core builds the line once (`picks::from_line`). No comment text and no user names, ever.
 - **Cover size.** The job now takes AniList's `extraLarge` cover (460 px). Our first idea, swapping `medium` for `large` in the address, broke 6 of 48 covers (that file does not exist). The job's saved titles carry `v: 2` so older ones are asked again once.
 - **Left out on purpose:** rank-change arrows (we keep no yesterday list), thread quotes, view counts, "See all" screens, dots on the carousel, a coloured band.
+
+## Usage reports in the phone apps (2026-12-14)
+
+Both phone apps now send anonymous usage and crash reports through PostHog, behind a switch in Settings. This is step 2 of `docs/plans/POSTHOG_MOBILE_PLAN.md`. Only the wrapper, the start-up and the switch exist so far. No event beyond `app_opened` is sent yet.
+
+- **On by default, with a switch to turn it off.** The owner asked for a switch that explains why we collect. We chose on-by-default, because a default-off switch would give us almost no data. The copy says what the reports are for and what they never hold. Alternative rejected: ask on first launch. It adds a screen before the person has seen the app.
+- **Flags are not analytics.** The owner said flags must not be opt-out, so What's New can still reach everyone. The SDKs already work this way: opting out stops events and surveys but not flags. We proved it on both platforms. The Settings footer tells people that the app still asks for news about new versions, with only its install id.
+- **Settings is the one truth for the choice.** Android never lets the SDK save the opt-out (`persistOptOut = false`) and passes the choice at every start. On iOS that setting is private, so the app syncs the SDK to Settings right after `setup`. Alternative rejected: use the private setting. It has no stability promise.
+- **A build with no token never reports.** The token is not a secret, but a debug build should not add events to the real project. So the token comes from the build environment (`POSTHOG_TOKEN`) and an empty one makes every call do nothing.
+- **Nothing automatic.** Screens, lifecycle, taps and deep links are off, there are no person profiles, and `disableGeoIp` is on. We send named events with counts and kinds only. Never search words, typed text, titles the person typed, or file paths.
+- **iOS keeps the SDK in its own package target** (`AkiAnalytics`, in `Packages/AkiManga`), with only the `Surveys` trait. That kept session replay and the crash reporter out, which saved 557 KB. Size cost measured: +341 KB on Android and +740 KB on iOS.

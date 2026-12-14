@@ -660,3 +660,18 @@ Edge cases:
 3. A tap on any card opens the title page, which zooms out of that card.
 4. **Edge cases.** A kind pill that empties a section hides it. All sections empty shows "No Manhua picks today" with "Show all kinds". No data and no kept copy shows "No picks right now" with "Try again". A kept copy with no network shows it with the offline line. A list older than 3 days hides "now". A missing cover shows a grey box, a missing rating hides the chip, a missing synopsis hides that line. Large text stacks the cover above the words in the hero and wide card and hides the synopsis in rows.
 5. The files: `PicksScreen.swift` and `UI/AkiPicks.swift` on iOS; `PicksScreen.kt` and `PicksCards.kt` on Android.
+
+## Usage reports: start-up and the Settings switch (2026-12-14)
+
+1. **App start.** iOS: `AkiMangaApp` runs `Analytics.start(enabled:)` in a `.task` with `model.prefs.shareReports`. Android: `AkiApplication.onCreate` runs `Analytics.start(this, prefs.shareReports)`.
+2. `start` returns at once if there is no token or it already ran. Otherwise it sets up PostHog, syncs the opt-out to Settings, and sends `app_opened` if reports are on.
+3. **The switch.** Settings has a "Help improve Akidev" section (`reportsSection` on iOS, `reportsSection()` on Android). Flipping it saves `shareReports` and calls `Analytics.setEnabled`, which runs `optIn()` or `optOut()`.
+4. **Off:** no events are sent, now or after a restart. The queue file keeps nothing new. The app still asks PostHog for feature flags, which carry the install id, app version, OS version, device type and time zone (no place, since `disableGeoIp` is on).
+5. **On again:** events resume at once. On iOS the SDK's own saved opt-out is cleared by the sync step at the next start.
+
+**Edge cases**
+- No token in the build: every call does nothing, and the switch still works and saves.
+- No network: the SDK keeps events in a file and sends them later (iOS: 20 events or 30 seconds, at most 1000 kept). An off switch stops new events from being kept at all.
+- Reinstall: preferences are cleared, so the switch is on again.
+
+**Not verified:** release builds with R8 and the real token, dark mode and large text for the new section, VoiceOver and TalkBack for the switch, and the privacy page and store forms (step 6).

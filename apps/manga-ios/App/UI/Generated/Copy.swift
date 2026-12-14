@@ -570,6 +570,10 @@ enum Copy {
         static let createBackup = "Create backup"
         static let restoreFromBackup = "Restore from backup"
         static let openCbzComic = "Open a CBZ comic file"
+        static let reports = "Help improve Akidev"
+        static let reportsSwitch = "Share usage and crash reports"
+        static let reportsHint = "Anonymous. Helps us fix crashes and improve Akidev."
+        static let reportsFooter = "We use these reports to fix crashes, find slow screens and see which features people use, so we know what to improve next. They carry no name, no email and no account. They never include what you search for, what you read or what you download. Turn this off at any time and Akidev works exactly the same. It still checks for news about new versions, using only its anonymous install id."
         static func akidevVersion(_ version: String) -> String { "Akidev \(version)" }
         static let aboutFontCredit = "Type: Nunito, SIL Open Font License."
         static let aboutDescription = "A reader with no content of its own. Sources come from lists you add. The people who make them, and the sites they read, are not affiliated with Akidev."

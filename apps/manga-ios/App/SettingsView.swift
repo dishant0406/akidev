@@ -43,6 +43,7 @@ struct SettingsView: View {
                     appearanceSection
                     dataSection
                     mangaGroup
+                    reportsSection
                     aboutSection
                 } else {
                     appearanceSection
@@ -55,6 +56,7 @@ struct SettingsView: View {
                     updatesSection
                     downloadsSection
                     dataSection
+                    reportsSection
                     aboutSection
                 }
             }
@@ -181,6 +183,15 @@ struct SettingsView: View {
                         }
                         AkiButton(Copy.Settings.restoreFromBackup, icon: "restore", fullWidth: true) { restoring = true }
                         AkiButton(Copy.Settings.openCbzComic, icon: "zip", fullWidth: true) { importing = true }
+                    }
+                }
+    }
+
+    @ViewBuilder private var reportsSection: some View {
+        @Bindable var prefs = model.prefs
+                AkiSection(title: Copy.Settings.reports, footer: Copy.Settings.reportsFooter) {
+                    AkiCard(padding: 16) {
+                        AkiSwitch(title: Copy.Settings.reportsSwitch, subtitle: Copy.Settings.reportsHint, isOn: $prefs.shareReports)
                     }
                 }
     }

@@ -1,3 +1,4 @@
+import AkiAnalytics
 import BackgroundTasks
 import SwiftUI
 import UserNotifications
@@ -79,6 +80,7 @@ struct AkiMangaApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
+                .task { Analytics.start(enabled: model.prefs.shareReports) }
                 // Yellow is too light for text: alert buttons, menu rows and the cursor take the ink colour. Yellow is only ever a fill.
                 .tint(Aki.text)
                 .fontDesign(.rounded)

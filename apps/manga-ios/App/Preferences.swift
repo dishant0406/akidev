@@ -1,3 +1,4 @@
+import AkiAnalytics
 import Foundation
 import Observation
 import SwiftUI
@@ -80,6 +81,8 @@ final class Preferences {
     /// How books look: the type, the margins and the theme.
     var bookStyle: BookStyle { didSet { defaults.set(try? JSONEncoder().encode(bookStyle), forKey: "bookStyle") } }
     var keepAwake: Bool { didSet { defaults.set(keepAwake, forKey: "keepAwake") } }
+    /// Anonymous usage and crash reports: on until the person turns them off.
+    var shareReports: Bool { didSet { defaults.set(shareReports, forKey: "shareReports"); Analytics.setEnabled(shareReports) } }
     /// A notification when a saved series gets new chapters (the person is asked for permission when turning it on).
     var notifyUpdates: Bool { didSet { defaults.set(notifyUpdates, forKey: "notifyUpdates") } }
     /// Keep new chapters of saved series on the device without being asked.
@@ -114,6 +117,7 @@ final class Preferences {
         orientation = OrientationLock(rawValue: defaults.string(forKey: "orientation") ?? "") ?? .auto
         bookStyle = defaults.data(forKey: "bookStyle").flatMap { try? JSONDecoder().decode(BookStyle.self, from: $0) } ?? Self.firstBookStyle
         keepAwake = defaults.bool(forKey: "keepAwake")
+        shareReports = defaults.object(forKey: "shareReports") as? Bool ?? true
         saveCategory = Int64(defaults.integer(forKey: "saveCategory"))
         librarySort = LibrarySort(rawValue: defaults.string(forKey: "librarySort") ?? "") ?? .recent
         libraryReversed = defaults.bool(forKey: "libraryReversed")

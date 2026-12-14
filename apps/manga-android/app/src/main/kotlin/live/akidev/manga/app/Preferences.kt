@@ -76,6 +76,9 @@ class Preferences(context: Context) {
     var saveCategory by long("saveCategory", 0)
     var keepAwake by boolean("keepAwake", false)
 
+    /** Anonymous usage and crash reports: on until the person turns them off. */
+    var shareReports by boolean("shareReports", true)
+
     /** A notification when a saved series gets new chapters. */
     var notifyUpdates by boolean("notifyUpdates", false)
 

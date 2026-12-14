@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import live.akidev.manga.analytics.Analytics
 import live.akidev.manga.app.Appearance
 import live.akidev.manga.app.LocalApp
 import live.akidev.manga.app.LocalRouter
@@ -103,6 +104,7 @@ fun SettingsScreen() {
             item { ReadingSection() }
             item { UpdatesSection { enableAlerts(app, context, askForAlerts) } }
             item { DownloadsSection(downloaded, scope) }
+            reportsSection()
             aboutSection()
         } else {
             appearanceSection()
@@ -120,6 +122,7 @@ fun SettingsScreen() {
                     { message = describe(it) },
                 )
             }, onRestore = importer, onComic = comicImporter)
+            reportsSection()
             aboutSection()
         }
     }
@@ -277,6 +280,17 @@ private fun LazyListScope.dataSection(onBackup: () -> Unit, onRestore: () -> Uni
                 AkiButton(Copy.Settings.createBackup, icon = "server", fullWidth = true, onClick = onBackup)
                 AkiButton(Copy.Settings.restoreFromBackup, icon = "restore", fullWidth = true, onClick = onRestore)
                 AkiButton(Copy.Settings.openCbzComic, icon = "zip", fullWidth = true, onClick = onComic)
+            }
+        }
+    }
+}
+
+private fun LazyListScope.reportsSection() {
+    item {
+        val prefs = LocalApp.current.prefs
+        AkiSection(Copy.Settings.reports, footer = Copy.Settings.reportsFooter) {
+            AkiCard(padding = 16.dp) {
+                AkiSwitch(Copy.Settings.reportsSwitch, prefs.shareReports, { prefs.shareReports = it; Analytics.setEnabled(it) }, subtitle = Copy.Settings.reportsHint)
             }
         }
     }
