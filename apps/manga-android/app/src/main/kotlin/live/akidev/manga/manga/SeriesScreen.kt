@@ -122,7 +122,7 @@ fun SeriesScreen(ref: SeriesRef) {
             enter = if (reduceMotion) fadeIn() else slideInVertically { it } + fadeIn(), exit = if (reduceMotion) fadeOut() else slideOutVertically { it } + fadeOut(),
         ) {
             series.resumable?.let { next ->
-                AkiButton(next.label, Modifier.navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp), icon = "play-solid", variant = AkiButtonVariant.Primary, size = AkiButtonSize.Large) { open(next.target) }
+                AkiButton(next.label, Modifier.navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp), icon = "play-solid", variant = AkiButtonVariant.Primary, size = AkiButtonSize.Large, lines = 1) { open(next.target) }
             }
         }
     }

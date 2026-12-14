@@ -365,9 +365,19 @@ class AppModel(private val context: Context) {
         UpdateWorker.schedule(context, prefs.notifyUpdates || prefs.autoDownload)
     }
 
-    /** Updates installed sources whose repository has a newer version; quiet if there is nothing or no network. */
-    suspend fun updateSources() {
-        val updated = runCatching { engine.updateSources() }.getOrDefault(emptyList())
+    private var lastSourcesCheckMs = 0L
+
+    /**
+     * Updates installed sources whose repository has a newer version, and keeps Akidev's own list's sources the same as the list (the engine
+     * installs what it gained and removes what it dropped). Quiet if there is nothing or no network. A check that is not [force]d (opening the
+     * Sources tab) waits ten minutes after the last one.
+     */
+    suspend fun updateSources(force: Boolean = true) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastSourcesCheckMs < 10 * 60_000) return
+        lastSourcesCheckMs = now
+        // Off the main thread: the first call builds the network client and reads the saved lists, about 50 ms that the first screen must not wait for.
+        val updated = runCatching { withContext(Dispatchers.IO) { engine.updateSources() } }.getOrDefault(emptyList())
         if (updated.isNotEmpty()) {
             Events.sourcesUpdated(updated.size)
             refresh()

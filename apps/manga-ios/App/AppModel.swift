@@ -242,6 +242,7 @@ final class AppModel {
     var updateFailures: [UpdateFailure] = []
     var refreshing = false
     private var lastRefresh: Date?
+    private var lastSourcesCheck: Date?
 
     /// Changes when a source is installed, removed or updated (not when the library changes).
     var sourcesKey: String { sources.map { "\($0.id)@\($0.version)" }.joined(separator: ",") + "#\(settingsRevision)" }
@@ -332,8 +333,12 @@ final class AppModel {
         sources.first { $0.id == source }?.name ?? source
     }
 
-    /// Updates installed sources whose repository has a newer version; quiet if there is nothing or no network.
-    func updateSources() async {
+    /// Updates installed sources whose repository has a newer version, and keeps Akidev's own list's sources the same as the list
+    /// (the engine installs what it gained and removes what it dropped). Quiet if there is nothing or no network. A check that
+    /// is not `force`d (opening the Sources tab) waits ten minutes after the last one.
+    func updateSources(force: Bool = true) async {
+        if !force, let last = lastSourcesCheck, Date().timeIntervalSince(last) < 600 { return }
+        lastSourcesCheck = Date()
         if let updated = try? await engine.updateSources(), !updated.isEmpty {
             Events.sourcesUpdated(count: updated.count)
             refresh()

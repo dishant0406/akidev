@@ -31,6 +31,8 @@ fun AkiButton(
     enabled: Boolean = true,
     /** What a screen reader says when the title alone is not enough ("Install Solo Leveling" for "Install"); it starts with the title. */
     description: String? = null,
+    /** Most lines the title may take (the end is cut with "…"). Null: it wraps as far as it needs. */
+    lines: Int? = null,
     onClick: () -> Unit,
 ) {
     val tone = when (variant) {
@@ -51,6 +53,6 @@ fun AkiButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) AkiIcon(icon, size = 15.dp, tone = tone, play = AkiPlays.count(title), playOnAppear = AkiPlays.isRecent(title))
-        AkiText(title, AkiTextStyle.BodyStrong, tone = tone, align = TextAlign.Center)
+        AkiText(title, AkiTextStyle.BodyStrong, tone = tone, lines = lines, align = TextAlign.Center)
     }
 }

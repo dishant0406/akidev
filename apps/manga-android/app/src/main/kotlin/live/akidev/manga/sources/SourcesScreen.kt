@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,7 @@ fun SourcesScreen() {
     var catalogueProblem by remember { mutableStateOf<Problem?>(null) }
     val scope = rememberCoroutineScope()
     TrackScreen(AnalyticsScreen.Sources)
+    LaunchedEffect(Unit) { model.updateSources(force = false) }
 
     AkiRefreshable({ model.updateSources(); model.refresh() }, Modifier.fillMaxSize()) {
         AkiPage {

@@ -862,6 +862,42 @@ impl Engine {
         Ok(info)
     }
 
+    /// Makes what Akidev's list put on this phone follow the list: a source the list gained is installed, and a
+    /// source it dropped is removed. The ids the list offered last time are kept, so a source a person removed by
+    /// hand is not put back. A list with no sources is a broken list: it changes nothing. Ids that changed go in `changed`.
+    async fn mirror_list(&self, base: &str, index: &repo::Index, changed: &mut Vec<String>) {
+        if index.sources.is_empty() {
+            return;
+        }
+        let seen: Option<Vec<String>> = self
+            .store
+            .listing(LIST_SEEN, base)
+            .ok()
+            .flatten()
+            .and_then(|text| serde_json::from_str(&text).ok());
+        let mut seen_now = Vec::new();
+        for offered in &index.sources {
+            let is_new = seen.as_ref().is_none_or(|ids| !ids.contains(&offered.id));
+            if is_new && !offered.nsfw && self.installed_version(&offered.id).is_none() {
+                if self.install_one(base, index, &offered.id).await.is_err() {
+                    continue; // Not marked as seen, so the next sync tries again.
+                }
+                changed.push(offered.id.clone());
+            }
+            seen_now.push(offered.id.clone());
+        }
+        for (id, origin) in self.store.origins().unwrap_or_default() {
+            let dropped = !index.sources.iter().any(|offered| offered.id == id);
+            if origin.as_deref() == Some(base) && dropped && self.remove_source(id.clone()).is_ok()
+            {
+                changed.push(id);
+            }
+        }
+        if let Ok(text) = serde_json::to_string(&seen_now) {
+            let _ = self.store.keep_listing(LIST_SEEN, base, &text, now_ms());
+        }
+    }
+
     /// The source a document makes, and the text it is kept as. One pasted on its own has the themes it
     /// extends merged in and is kept that way, so it stands alone; one from a repository keeps what it was
     /// given, so it follows its theme's updates.
@@ -924,6 +960,15 @@ impl Engine {
 }
 
 const PICKS_KEPT: &str = "akidev-picks";
+
+/// Where the sync of Akidev's own list (see `mirror_list`) keeps the ids the list offered last time.
+const LIST_SEEN: &str = "akidev-list-seen";
+
+/// Akidev's own list: on its site, or on the GitHub repository it is published from (what older apps added).
+fn is_akidev_list(base: &str) -> bool {
+    base.starts_with(picks::AKIDEV_LIST)
+        || base.starts_with("https://raw.githubusercontent.com/dishant0406/manga-sources/")
+}
 
 impl Engine {
     /// The address of Akidev's own source list, when it was added.
@@ -1238,6 +1283,7 @@ impl Engine {
     pub fn remove_repo(&self, base: String) -> Result<()> {
         if base.starts_with(picks::AKIDEV_LIST) {
             self.store.forget_source(PICKS_KEPT)?;
+            self.store.forget_source(LIST_SEEN)?;
         }
         Ok(self.store.remove_repo(&base)?)
     }
@@ -1269,7 +1315,8 @@ impl Engine {
         Ok(self.install_one(&base, &fetched.index, &source).await?)
     }
 
-    /// Updates every installed source whose repository offers a newer version. Returns the ids updated.
+    /// Updates every installed source whose repository offers a newer version. Akidev's own list is also kept the
+    /// same as the list: what it gained is installed and what it dropped is removed. Returns the ids that changed.
     /// A repository that cannot be reached is skipped, not a failure.
     pub async fn update_sources(&self) -> Result<Vec<String>> {
         let mut updated = Vec::new();
@@ -1277,6 +1324,9 @@ impl Engine {
             let Ok(fetched) = repo::fetch_index(&base).await else {
                 continue;
             };
+            if is_akidev_list(&base) {
+                self.mirror_list(&base, &fetched.index, &mut updated).await;
+            }
             for offered in &fetched.index.sources {
                 let Some((Some(origin), version)) = self.store.origin(&offered.id)? else {
                     continue;
@@ -2115,6 +2165,7 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     fn list(first: &str) -> PageList {
         PageList {
@@ -2144,6 +2195,131 @@ mod tests {
         assert_eq!(cache.lists.len(), PageCache::MOST);
         assert!(cache.get("a", start).is_none());
         assert!(cache.get("k0", start).is_some());
+    }
+
+    /// Serves the files of a folder over plain http on this machine, and returns its address.
+    async fn serve_folder(dir: PathBuf) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            loop {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let dir = dir.clone();
+                tokio::spawn(async move {
+                    let mut buffer = vec![0u8; 4096];
+                    let read = socket.read(&mut buffer).await.unwrap_or(0);
+                    let head = String::from_utf8_lossy(&buffer[..read]).to_string();
+                    let path = head.split_whitespace().nth(1).unwrap_or("/");
+                    let (status, body) = match std::fs::read(dir.join(path.trim_start_matches('/')))
+                    {
+                        Ok(body) => ("200 OK", body),
+                        Err(_) => ("404 Not Found", Vec::new()),
+                    };
+                    let head = format!(
+                        "HTTP/1.1 {status}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
+                        body.len()
+                    );
+                    let _ = socket.write_all(head.as_bytes()).await;
+                    let _ = socket.write_all(&body).await;
+                    let _ = socket.shutdown().await;
+                });
+            }
+        });
+        address
+    }
+
+    /// Writes a list folder that offers exactly these sources, and returns its index.
+    fn publish(dir: &Path, ids: &[&str]) -> repo::Index {
+        let _ = std::fs::remove_dir_all(dir.join("sources"));
+        std::fs::create_dir_all(dir.join("themes")).unwrap();
+        std::fs::create_dir_all(dir.join("sources")).unwrap();
+        std::fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../manga/testdata/themes/madara.json"),
+            dir.join("themes/madara.json"),
+        )
+        .unwrap();
+        std::fs::write(dir.join("repo.json"), r#"{"name":"Akidev sources"}"#).unwrap();
+        for id in ids {
+            let source = format!(
+                r#"{{"extends":"madara","id":"{id}","name":"{id}","version":1,"lang":["en"],"base_url":"http://127.0.0.1:1","rate_per_second":20}}"#
+            );
+            std::fs::write(dir.join(format!("sources/{id}.json")), source).unwrap();
+        }
+        let index = repo::build_index(dir, None).unwrap();
+        std::fs::write(
+            dir.join("index.json"),
+            serde_json::to_string(&index).unwrap(),
+        )
+        .unwrap();
+        index
+    }
+
+    fn installed(engine: &Engine) -> Vec<String> {
+        let mut ids: Vec<String> = engine
+            .sources()
+            .into_iter()
+            .map(|source| source.id)
+            .collect();
+        ids.sort();
+        ids
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn akidev_list_installs_what_it_gains_and_removes_what_it_drops() {
+        let temp = std::env::temp_dir().join(format!("akimanga-mirror-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        let (list_dir, data_dir) = (temp.join("list"), temp.join("data"));
+        let base = format!("{}/", serve_folder(list_dir.clone()).await);
+        let engine = Engine::new(data_dir.to_string_lossy().to_string()).unwrap();
+        let mut changed = Vec::new();
+
+        // The first sync installs what the list offers.
+        let index = publish(&list_dir, &["a"]);
+        engine.mirror_list(&base, &index, &mut changed).await;
+        assert_eq!(
+            (installed(&engine), changed.clone()),
+            (vec!["a".to_string()], vec!["a".to_string()])
+        );
+
+        // The list gains a source: it is installed on the next sync, and "a" is left alone.
+        changed.clear();
+        let index = publish(&list_dir, &["a", "b"]);
+        engine.mirror_list(&base, &index, &mut changed).await;
+        assert_eq!(
+            (installed(&engine), changed.clone()),
+            (vec!["a".into(), "b".into()], vec!["b".to_string()])
+        );
+
+        // A person removes "a" by hand: the list still offers it, but it is not put back.
+        changed.clear();
+        engine.remove_source("a".into()).unwrap();
+        engine.mirror_list(&base, &index, &mut changed).await;
+        assert_eq!(
+            (installed(&engine), changed.is_empty()),
+            (vec!["b".to_string()], true)
+        );
+
+        // A broken list with no sources changes nothing.
+        let mut empty = index.clone();
+        empty.sources.clear();
+        engine.mirror_list(&base, &empty, &mut changed).await;
+        assert_eq!(
+            (installed(&engine), changed.is_empty()),
+            (vec!["b".to_string()], true)
+        );
+
+        // The list drops "b" and gains "c": "c" is installed and "b" is removed.
+        let index = publish(&list_dir, &["c"]);
+        engine.mirror_list(&base, &index, &mut changed).await;
+        assert_eq!(
+            (installed(&engine), changed),
+            (
+                vec!["c".to_string()],
+                vec!["c".to_string(), "b".to_string()]
+            )
+        );
+        let _ = std::fs::remove_dir_all(&temp);
     }
 }
 

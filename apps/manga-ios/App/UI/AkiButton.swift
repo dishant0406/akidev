@@ -26,14 +26,17 @@ struct AkiButton: View {
     var variant: AkiButtonVariant = .glass
     var size: AkiButtonSize = .regular
     var fullWidth = false
+    /// Most lines the title may take (the end is cut with "…"). Nil: it wraps as far as it needs.
+    var lines: Int?
     let action: () -> Void
 
-    init(_ title: String, icon: String? = nil, variant: AkiButtonVariant = .glass, size: AkiButtonSize = .regular, fullWidth: Bool = false, action: @escaping () -> Void) {
+    init(_ title: String, icon: String? = nil, variant: AkiButtonVariant = .glass, size: AkiButtonSize = .regular, fullWidth: Bool = false, lines: Int? = nil, action: @escaping () -> Void) {
         self.title = title
         self.icon = icon
         self.variant = variant
         self.size = size
         self.fullWidth = fullWidth
+        self.lines = lines
         self.action = action
     }
 
@@ -41,7 +44,7 @@ struct AkiButton: View {
         Button { AkiPlays.shared.press(title); action() } label: {
             HStack(spacing: 8) {
                 if let icon { AkiIcon(icon, size: 15, tone: tone, play: AkiPlays.shared.count(title), playOnAppear: AkiPlays.shared.isRecent(title)) }
-                AkiText(title, .bodyStrong, tone: tone, align: .center)
+                AkiText(title, .bodyStrong, tone: tone, lines: lines, align: .center)
             }
             .padding(.horizontal, 20)
             .frame(maxWidth: fullWidth ? .infinity : nil)

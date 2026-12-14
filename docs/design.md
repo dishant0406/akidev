@@ -1532,3 +1532,46 @@ Why this way: a typo in a name or a value outside the list now fails to compile,
 Trade-offs: the map is one more file to edit, and a few names changed to fit all apps (`where` became `place`, the web search event is `site_search_done`). Every input must be an enum, bool, number, bucket or a short `code` with a note, so free text cannot be sent by mistake. `content/analytics/check-events.sh` fails if app code sends a string name, and `generate.py --check` fails if a generated file is old.
 
 Streaming apps keep the privacy page as the limit. Web does not pass `title_id` on its events on purpose, even though the shared playback events allow it, because web stays away from a viewing record.
+
+## Akidev's source list now follows the list (2026-12-14)
+
+Basically, a phone that added Akidev's own source list used to keep exactly the sources it got that day. The list is edited all the time (a site dies, a new one is added), and the phone only ever updated the versions of what it already had. So a new source never came, and a dropped one (Flame Comics) stayed forever.
+
+- Chosen: on every sync, `Engine::update_sources` also calls `mirror_list` for Akidev's list. A source the list gained is installed. A source the list dropped is removed. The owner picked this over "add new, keep dropped" and "only show a badge".
+- Akidev's list is `https://sources.akidev.live/read/v1/`, or the GitHub repository it is published from (older apps added that one). Every other list a person adds works as before: versions only.
+- A source a person removed by hand is not put back. The engine keeps the ids the list offered at the last sync (a `listing` row named `akidev-list-seen`, with the list address as its kind). Only an id that was not in that record counts as new. The very first sync has no record, so it counts everything as new once.
+- Adult (18+) sources are never installed by the sync, as with the "Add Akidev sources" button. They stay a choice the person makes.
+- A list with no sources is treated as broken and changes nothing. A list that cannot be reached or does not verify is skipped, as before. So a server problem cannot empty the phone.
+- A source that fails to install is not marked as seen, so the next sync tries again. A source that needs a newer app fails the same way, and installs after the app updates.
+- Removing a source keeps the person's library rows, history and downloads. The series just have no source until the person moves them (the Migrate screen) or deletes them.
+- When it runs: at app start (as before), on pull to refresh, and now when the Sources tab opens. The tab check waits ten minutes after the last one, so switching tabs does not ask the network each time.
+- Reports: the existing `sources_updated` event now counts every id that changed (updated, installed or removed). No new event, because the person does no new action: the sync has no screen of its own, and the Sources tab already sends its screen event.
+- Rejected: a flag on each list saying "mirror this one". It would need a new field on both apps. The list address already says it.
+- Trade-off: a source that was dropped by mistake is removed from every phone on its next sync, and comes back on the sync after it returns to the list. The signed list and a short cache time (60 seconds) keep that window small.
+
+**The Continue pill stays on one line (2026-12-14).** The series page pill ("Continue · Chapter 76 · The Awakened Guardian of the Forest") wrapped to two lines when a chapter name was long. `AkiButton` has a new `lines` option, and that pill uses `lines: 1`, so the end of the name is cut with "…". At the biggest accessibility text sizes on iPhone the limit is lifted, as for all text, so the full name still shows. Rejected: shortening the label to "Continue · Chapter 76". Some sources have no number in the name, so the number alone would say less.
+
+## Start-up speed: what was slow and what we fixed (2026-12-14)
+
+Basically, we measured the start before changing anything, found that most of the wait was not PostHog and not the list sync, and fixed the three things that really cost time. All numbers are from the Android emulator and the iOS simulator, with a library of 300 series and 50,000 downloaded pages. No real phone was used, so only the before and after are fair to compare. The size of the Android app did not change: `app-release.apk` is 20,680,671 bytes before and after.
+
+- The big one: `downloads::clear_unfinished` ran at every start and looked at every downloaded page. It only needs to remove half-written chapter folders (`<chapter>.part`), and those sit beside the finished chapters, three levels down. It now lists only those levels and never opens a chapter. With 50,000 pages, the engine start fell from 258–274 ms to 25–46 ms on Android (`Engine(...)` timed in the app). On iOS it fell from 488–827 ms to 10–12 ms. On the Mac, a 90,000-page tree went from about 300 ms to about 4 ms. The cost grew with every page a person downloaded, so heavy users gained the most.
+- PostHog start-up moved to one background thread on Android (`Analytics.kt`). It cost about 24 ms on the main thread before the first screen. Now it costs about 1 ms. Events still arrive, in the same order, because one thread does all of them.
+- The first `updateSources` call now runs on the IO thread on Android. Its first call built the network client on the main thread (about 50 ms in the trace).
+- Whole-process result on Android (Perfetto trace, `Application` code on the main thread, 5 cold starts each): about 350–380 ms before, 92–139 ms after. The first frame itself did not get faster in the emulator, because its time is spent on the emulated graphics card, not the app.
+- PostHog's real price is small. Against the version before PostHog, the start was about 30–45 ms slower (about 5%) and the app was about 540 KB bigger. We kept the SDK.
+- Rejected: moving `clear_unfinished` to a background thread. A running download could have its `.part` folder deleted by it. Listing fewer levels is safe and fast.
+- Rejected: regenerating the baseline profile now. The compile-mode test showed little difference, and the old profile still helps. It stays a later job.
+- Not done: the library query (about 12 ms) and the other start work on the main thread (about 50 ms). Both are small next to the first frame.
+- Not measured: iOS PostHog start-up, iOS scrolling, and anything on a real phone.
+
+## Start-up speed on iOS, and the broken picks loader on Android (2026-12-14)
+
+Basically, we measured the four things we had skipped, and fixed the loader that looked broken.
+
+- Android picks loader: the screen gave the spinner a minimum height of 200 dp, and the spinner draws itself at 24 dp. The height won, so the spinner became a thin tall oval at the top left. It now sits in a box with that minimum height, centred. Other screens already did it this way. iOS shows a skeleton there, so it had no such fault.
+- iOS PostHog: `Analytics.start` took about 22 ms on the main thread, as on Android. Every call into the SDK now goes through one serial queue (`live.akidev.analytics` in `Analytics.swift`), so the first screen does not wait. The calls run in the order they were made, so nothing is lost. The main-thread cost is now about 0 ms, and a fake server saw the config, flags and events requests at every start. The gain is small, and it is inside the noise of the first-frame stall.
+- iOS `updateSources` at start: it does not block the main thread. The main thread stalled the same way with and without it (3 to 4 stalls, about 500 to 590 ms in total, in 5 runs each). So no change was made.
+- iOS first frame: the main thread is busy for about 450 to 510 ms in one block right after launch. A 4 second sample shows it is SwiftUI laying out the first screen. We did not find one view to blame, so we did not change it. This is the biggest iOS cost left.
+- iOS scrolling: 8 swipes on Discover gave one stall above 16 ms (41 ms, on the first swipe). On the simulator it is smooth.
+- Not done: a real phone. The simulator uses the Mac's processor and graphics, so it is faster than a phone.

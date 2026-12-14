@@ -685,3 +685,42 @@ Edge cases:
 5. Screens use PostHog's `$screen` event with `$screen_name`. Web uses `$pageview`.
 
 Edge cases: if the person turns off "Share usage and crash reports" in Settings, the wrapper stops all events, and feature flags still load. A build without a PostHog token never sends. To add an event: edit `content/analytics/events.json`, run `python3 content/analytics/generate.py`, call the new function. If someone sends a string name, `bash content/analytics/check-events.sh` fails.
+
+## Akidev's source list stays the same as the list (2026-12-14)
+
+What the person sees: the Sources tab always matches Akidev's list. A new source appears without a tap. A dropped source goes away.
+
+1. **When it runs.** At app start (the start-up task in `AppModel`, on both apps), on pull to refresh on the Sources tab, and when the Sources tab opens. The tab check is `updateSources(force: false)`, and it waits ten minutes after the last check. A pull and the start-up check always run.
+2. **The engine.** `Engine::update_sources` (`crates/manga-ffi/src/lib.rs`) reads the index of every added list with `repo::fetch_index`. A list that cannot be reached, or whose signature does not match, is skipped. For each list it updates the sources that have a newer version.
+3. **Akidev's own list.** If `is_akidev_list(base)` is true, `mirror_list` runs first:
+   - It stops at once if the list has no sources.
+   - It reads the ids the list offered last time (`listing` row `akidev-list-seen`).
+   - For each offered source that is not in that record, is not adult and is not installed, it calls `install_one`. If that fails, the id is not recorded, so the next sync tries again.
+   - For each installed source that came from this list (`installed.repo` is the list address) and that the list no longer offers, it calls `remove_source`.
+   - It saves the ids the list offers now.
+4. **What comes back.** `update_sources` returns the ids that were installed, removed or updated. If the list is not empty, the app sends `sources_updated` with the count and re-reads its sources (`refresh()`), so the Sources tab changes at once.
+
+Edge cases:
+- **First sync after the update.** There is no record, so every offered normal source that is not installed is installed once. This can bring back a source a person removed by hand before the update. After that it is remembered.
+- **A person removes a source by hand.** It is in the record, so it is not put back, even though the list still offers it.
+- **No network, or the list address is down.** Nothing changes, and no message shows.
+- **A source needs a newer app.** It is not installed, and it is tried again on the next sync. It installs after the app updates.
+- **Adult sources.** The sync never installs them. The iPhone app never lists them.
+- **A dropped source with series in the library.** The source is removed. The series stay in the library and History, but they cannot load chapters. The person can move them with Migrate, or delete them.
+- **The person removes Akidev's list.** `remove_repo` clears the record. Sources already installed stay, and they stop updating.
+
+Not covered by the sync: lists a person adds by link. They still update versions only.
+
+
+## Start-up: what runs, in order (2026-12-14)
+
+Basically, this is what the phone does between the tap on the icon and the first screen, and what changed.
+
+1. The app process starts. Android runs `AkiApplication.onCreate`. iOS runs `AppModel.init`.
+2. The engine opens (`Engine::new` in `crates/manga-ffi/src/lib.rs`). It opens the database, loads themes and sources, and calls `downloads::clear_unfinished`. That last call now lists only `<source>/<series>` folders and removes `*.part` folders. It never opens a finished chapter. It used to walk every page file.
+3. The models are built (library, updates, books, read aloud).
+4. PostHog starts. On Android it starts on its own thread, so the first screen does not wait for it. On iOS it starts from the first view's `.task`.
+5. The first screen draws.
+6. Only after that, in the background, the app asks for the source list (`updateSources`, on the IO thread on Android) and then checks the library for new chapters (`refreshLibrary`).
+
+Edge cases: if there is no `downloads` folder, the clean-up does nothing. If a chapter was half downloaded when the app stopped, its `.part` folder is removed at the next start, and the chapter downloads again. If `POSTHOG_TOKEN` is missing, the SDK never starts, so step 4 costs nothing.

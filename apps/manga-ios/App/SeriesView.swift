@@ -67,7 +67,7 @@ struct SeriesView: View {
             VStack { controls; Spacer() }
 
             if let next = resumable {
-                AkiButton(next.label, icon: "play-solid", variant: .primary, size: .large) { target = next.target }
+                AkiButton(next.label, icon: "play-solid", variant: .primary, size: .large, lines: 1) { target = next.target }
                     .padding(.horizontal, 24).padding(.bottom, 12)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }

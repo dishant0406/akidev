@@ -53,6 +53,7 @@ struct SourcesView: View {
             .akiDestination(for: VoiceChoiceRoute.self) { _ in VoiceChoiceView() }
             .akiSheet(isPresented: $pasting) { SourceAddSheet(address: nil) }
             .onAppear(perform: loadCatalogues)
+            .task { await model.updateSources(force: false) }
             .analyticsScreen(.sources)
             .akiPrompt(Copy.Books.addBookCatalogue, message: Copy.Sources.addCatalogueMessage, placeholder: Copy.Books.catalogueAddressPlaceholder, confirm: Copy.Books.addCatalogueConfirm, text: $catalogueAddress, isPresented: $addingCatalogue) {
                 let address = catalogueAddress
