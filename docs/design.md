@@ -1598,3 +1598,15 @@ Basically, two things were off. An Android crash report carries the error messag
 - **Privacy page.** `apps/web/src/app/manga/privacy/page.tsx` uses the new switch name, and its Crash reports section says the message is never sent.
 - **Rejected:** turning crash capture off on Android. It would have removed "Crash logs" from the Play Data safety form and restarted the Play review a third time. Turning crash capture on for iPhone: it needs the same filter, brings back the crash library (about 557 KB) and adds "Crash Data" to the App Store answers.
 - **Not done.** The privacy page change is not deployed until it is merged. The Play Data safety form still lists "Crash logs", which stays true once Exception autocapture is on. Turning it on is a PostHog project setting that only the owner changes.
+
+## What's New for 1.12 and the first survey, both run from PostHog (2026-12-15)
+
+Basically, both can now change with no app release. We write them in PostHog, and the apps read them. This is what we chose and why.
+
+- **What's New is two flags.** `whats-new-android` and `whats-new-ios` are remote-config flags. Each holds one JSON payload with `version`, `new` and `missing`. The 1.12 payload has four items for people on 1.12 and three for people on an older build. Apps older than 1.12 have no What's New code, so they show nothing. We read the real flags endpoint to check the payload.
+- **The survey is a normal PostHog survey.** It is named "Reader feedback, version 1.12". It has a five-face rating, "What do you read most?" and "What should we improve first?". The last two are choices, so nobody types. That keeps the privacy page true. It is a popover that runs once. It starts after the event `chapter_finished`, and it waits 14 days before another survey. It stops after 250 answers.
+- **"After 3 or 4 reads" is not possible without an app release.** PostHog cannot count events for one install, because we keep no person profiles. The mobile SDK has no count trigger either. So the survey starts after the first finished chapter. If we want a real count, 1.13 adds a reads number to `chapter_finished`, and the survey then filters on it in PostHog.
+- **Rejected: a filter on the length of the read.** The idea was to count only reads of a minute or more. The mobile SDK supports it, but the PostHog tools drop that filter when they save the survey. The survey now starts after any finished chapter. We can add the filter later in the PostHog screen.
+- **The hidden targeting flag.** PostHog makes a flag for each survey, such as `survey-targeting-...-custom`, and the SDK shows the survey only if that flag is on. A draft survey has no such flag in the answer. It appears when the survey launches. A test server must serve it, or the survey never shows.
+- **Not built:** a delay before the sheet opens. Our survey sheet ignores PostHog's "popup delay" setting, so it opens at once.
+

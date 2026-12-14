@@ -68,6 +68,15 @@ export default function MangaPrivacyPage() {
         <p>The app adds no repository and no source by itself. Only add ones you trust.</p>
       </Section>
 
+      <Section title="Short questions">
+        <p>
+          Now and then the app may ask one short question, such as how you like reading in Akidev. You answer by tapping a face or a
+          choice, and you can skip it or close it. Your answers are sent to PostHog with the same random install number. They carry no
+          name, no email and no account. The questions never ask you to type anything. With the &ldquo;Share usage reports&rdquo;
+          switch off, the app asks none.
+        </p>
+      </Section>
+
       <Section title="Crash reports">
         <p>
           On Android, when the switch is on, a crash report is sent to PostHog. It holds the type of error and where in the

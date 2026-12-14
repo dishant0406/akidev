@@ -726,3 +726,13 @@ Basically, this is what the phone does between the tap on the icon and the first
 6. Only after that, in the background, the app asks for the source list (`updateSources`, on the IO thread on Android) and then checks the library for new chapters (`refreshLibrary`).
 
 Edge cases: if there is no `downloads` folder, the clean-up does nothing. If a chapter was half downloaded when the app stopped, its `.part` folder is removed at the next start, and the chapter downloads again. If `POSTHOG_TOKEN` is missing, the SDK never starts, so step 4 costs nothing.
+
+## Survey and What's New: what a phone does (2026-12-15)
+
+1. **Start-up.** The app starts PostHog. PostHog gives it the survey list (`/array/<token>/config`) and the flags (`/flags`). This works with reports off, but a survey never shows then, because surveys count as reports.
+2. **What's New.** The app reads the flag payload for its own platform. Same version as the payload: it shows `new` once. Older version: it shows `missing` once a day, with an Update button. Newer version: it shows nothing. Bad or missing JSON: it shows nothing and does not crash.
+3. **The survey.** The reader finishes a chapter, and the app sends `chapter_finished`. PostHog's code sees that this event starts the survey. It checks the hidden targeting flag, the 14-day wait and the "seen" record on the phone. If all pass, it hands the survey to `SurveyHost` (Android) or `SurveySheet` (iPhone).
+4. **The sheet.** The app shows the survey only when it is calm: no reader open, no other sheet, and What's New already shown or not due. Each answer goes back to PostHog. The last one shows "Thank you".
+5. **Edge cases.** Offline: the cached survey and flags still work, and the answers go out later. Reports off: no survey shows. A person closes the sheet: PostHog records "dismissed", and the survey does not return on that phone. A reinstall can show it again.
+6. **Where to change it.** In PostHog: Surveys, "Reader feedback, version 1.12", and the two `whats-new-*` flags. Nothing in the apps changes.
+
