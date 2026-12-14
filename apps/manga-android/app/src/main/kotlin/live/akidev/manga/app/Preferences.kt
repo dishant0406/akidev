@@ -80,6 +80,10 @@ class Preferences(context: Context) {
     /** Anonymous usage and crash reports: on until the person turns them off. */
     var shareReports by boolean("shareReports", true)
 
+    /** The version whose "What's new" sheet was shown last (empty: none yet), and the day the "you are missing out" sheet was shown last (yyyy-MM-dd). */
+    var whatsNewSeen by string("whatsNewSeen", "")
+    var whatsNewMissingDay by string("whatsNewMissingDay", "")
+
     /** A notification when a saved series gets new chapters. */
     var notifyUpdates by boolean("notifyUpdates", false, AnalyticsSettingId.NotifyUpdates)
 

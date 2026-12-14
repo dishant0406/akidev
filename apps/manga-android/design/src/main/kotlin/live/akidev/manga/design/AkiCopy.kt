@@ -429,6 +429,9 @@ object Copy {
         const val stopReadingAloud = "Stop reading aloud"
         const val notificationChannel = "Reading aloud"
     }
+    object Notices {
+        const val storeLink = "https://apps.apple.com/app/akidev/id6825537136"
+    }
     object Reader {
         const val readerSettings = "Reader settings"
         const val readingModeForSeries = "Reading mode for this series"
@@ -766,6 +769,26 @@ object Copy {
         const val noSettingsForSource = "This source has no settings."
         fun fromHost(host: String): String = "From ${host}"
     }
+    object Survey {
+        const val close = "Close"
+        const val skip = "Skip"
+        const val next = "Next"
+        const val submit = "Submit"
+        const val done = "Done"
+        const val openLink = "Open link"
+        fun progress(number: Int, total: Int): String = "${number}/${total}"
+        const val answerHere = "Your answer"
+        fun ratingLabel(number: Int): String = "Rating ${number}"
+        const val emoji1 = "Very bad"
+        const val emoji2 = "Bad"
+        const val emoji3 = "Okay"
+        const val emoji4 = "Good"
+        const val emoji5 = "Very good"
+        fun progressDescription(number: Int, total: Int): String = "Question ${number} of ${total}"
+        const val thankYou = "Thank you"
+        const val pickMany = "Pick as many as you like"
+        const val answerPlaceholder = "Type your answer"
+    }
     object Ui {
         const val clearText = "Clear text"
         fun tabUnread(label: String, count: Int): String = "${label}, ${count} unread"
@@ -796,5 +819,17 @@ object Copy {
             const val placeholder = "github.com/owner/repository"
             const val confirm = "Continue"
         }
+    }
+    object WhatsNew {
+        const val update = "Update"
+        const val gotIt = "Got it"
+        const val close = "Close"
+        const val notNow = "Not now"
+        fun version(version: String): String = "Version ${version}"
+        const val tagNew = "New"
+        const val tagImproved = "Improved"
+        const val tagFixed = "Fixed"
+        const val tagInUpdate = "In the update"
+        const val missingTitle = "A newer version is out"
     }
 }

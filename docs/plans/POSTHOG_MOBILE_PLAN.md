@@ -395,3 +395,152 @@ Done on both apps: the wrapper, start-up, the Settings switch and its copy.
 - Put `POSTHOG_TOKEN` in the release steps for Play and for TestFlight (the iOS script already passes it through).
 - Step 6: the privacy page and the store forms must say what the Settings footer says, including what the flags request sends while reports are off.
 - Steps 3 to 5 and 7: events, the survey sheet, What's New, symbol upload, and the airplane-mode test.
+
+## Round 3: the look of "What's New" and surveys (research 2026-12-14)
+
+The first build works but looks bad. What's New is a title with grey cards stacked under it. The
+survey sheet cuts off the typed answer when the keyboard opens. This section is the design brief.
+I ran 7 Google Images searches and scrolled 2 to 5 screens in each (about 25 screens of results).
+I opened two full articles: Plotline's feature announcement examples and Appcues' release notes
+examples. I also tried Dribbble and Mobbin. Dribbble's search page loads its pictures lazily, so I
+read little from it. Mobbin hides its gallery behind a login, so I could not open it. Most other
+sources below I saw only as a thumbnail and a caption in Google Images, so for those I trust the
+picture, not the article text.
+
+### What the good examples have in common
+
+**What's New**
+
+1. **One clear hero, then a short list.** Venmo ("Discover what's new on Venmo", swipe pages with
+   dots), Netflix Downloads ("Let's get started", big number control, one blue button), WordPress
+   ("What's New", version line, 2 to 3 items, one Continue button). The title is large. The rest
+   is quiet.
+2. **Each item has an icon or a small picture on the left, a bold line, and one grey line under it.**
+   WordPress, Apple's own What's New sheet and Apple's HIG all use this. No card around each item.
+   Cards around every row is what makes ours feel like a settings list.
+3. **One main button, and it is full width.** "Continue" or "Got it". A text button below it is for
+   the lesser choice. A close X sits in a corner. Netflix and Duolingo add an exit button on big
+   overlays, so people never feel trapped.
+4. **Three sizes for three jobs** (Plotline, Userpilot): a full-screen overlay for a big launch
+   (Duolingo, Netflix), a half-screen carousel for a feature with a few steps (Headway, with a
+   mascot and dots), and a small spotlight or banner for one small thing. We need the first two
+   sizes only. Most releases are a list of 2 to 4 items, so the default is the half-height sheet.
+5. **Words matter** (Appcues): lead with what the person can do now, bold the feature name, label
+   each item New, Improved or Fixed, and keep each item to two or three short sentences.
+6. **"You are missing out" is a different mood from "What's new".** It must look like an invitation
+   to update, not a warning. Same layout, an accent colour on the button, and the store button first.
+
+**Surveys**
+
+1. **One question on one screen,** with a thin progress bar at the top (Duolingo "Pick a goal":
+   progress bar, big tappable rows, a wide green CONTINUE). Never a form with all questions.
+2. **Rating:** five faces or stars in a row, large touch targets, the label under the chosen one
+   ("Great") (Mobbin and Mopinion examples, Uber trip rating). For 0 to 10 (NPS), eleven number
+   chips in two rows or one scroll row, with "Not likely" at the left end and "Extremely likely"
+   at the right end (Pendo, 1Flow, Usersnap).
+3. **Choice:** each option is a full-width tappable row, the chosen row is filled with the accent.
+   For many short options, use wrapped chips (Expedia "What didn't you like?"). A multiple choice
+   shows a check at the end of the row.
+4. **Open text:** a large rounded field with a placeholder, a character hint, and the submit button
+   always visible above the keyboard. Our bug is here.
+5. **Skip and close are visible** but quiet. A thank-you state at the end (a check, one sentence,
+   then the sheet closes by itself after a short time or on tap).
+6. **The sheet grows with the question.** Rating and choice stay at medium height. Open text goes
+   full height. The progress bar and the buttons never scroll away.
+
+### Why the input gets cut off (what to fix)
+
+- The sheet has a fixed height and the keyboard covers the field and the submit button.
+- Fix on iOS: put the field in a `ScrollView`, use the keyboard-safe area (`.scrollDismissesKeyboard`,
+  `safeAreaInset(edge: .bottom)` for the button bar, `.presentationDetents([.large])` for text).
+- Fix on Android: `imePadding()` on the sheet content, `windowInsetsPadding` for the bottom bar,
+  `BringIntoViewRequester` for the focused field, and the button bar outside the scrolling part.
+- Test with the largest text size and with the keyboard open on a small phone (iPhone SE size and
+  a 5-inch Android) before calling it done.
+
+### The design to build
+
+**What's New sheet (both apps, same layout).**
+
+- Half-height sheet that grows to fit, with a grabber. Corner radius from the kit (the app already
+  has one radius scale).
+- Top: a round icon badge (the app's own icon set, accent colour) or a small hero picture, then the
+  title in the large type style, then the version in the muted style ("Version 1.12").
+- A list of items, no cards. Each row has an icon in a soft round tile on the left, the bold title,
+  one or two lines of muted body, and an optional small tag (New, Improved, Fixed) on the title
+  line.
+- Bottom bar, always visible: the main button (Got it, or Update in the "missing" case), and for
+  "missing" a ghost button "Not now". A close X at the top right on both.
+- More than 4 items: the list scrolls and the bottom bar stays. More than 8 items are cut (already
+  in the rules).
+- Entrance: the normal sheet slide, then the rows fade up one after another (40 ms apart, 200 ms
+  each). Reduced motion turns this off.
+- "Missing" version: the title is "A newer version is out", the icon is the arrow-up badge, the
+  tag on each item is "In the update", and the main button uses the accent fill.
+
+**Payload additions** (optional, old payloads keep working):
+
+```json
+{ "title": "…", "items": [ { "icon": "bolt", "tag": "new", "title": "…", "body": "…" } ] }
+```
+
+`icon` is a name from a fixed list in the app (about 12 names: bolt, book, bell, sparkle, search,
+download, heart, globe, shield, gear, play, star). An unknown name shows the default sparkle. `tag`
+is one of `new`, `improved`, `fixed`. Anything else shows no tag. We do not allow images from the
+payload in this round: a remote picture adds a network call, a privacy question and a layout that
+can break. We can add `hero` later with a placeholder and a size limit.
+
+**Survey sheet (both apps, same layout).**
+
+- Header: a thin progress bar (the accent colour) and a close X. No "Question 1 of 3" text, only
+  the bar and a quiet "1/3" for screen readers and sighted people.
+- Question text in the Heading style, large and left aligned. A muted description line under it.
+- The answer area by type:
+  - Rating, 5 faces or stars: 5 large targets (at least 48 pt), the chosen one scales up a little
+    and the label shows under the row. 0 to 10: 11 chips with the two end labels.
+  - Single choice: full-width rows, the chosen row filled. Tapping a row selects it and enables Next.
+  - Multiple choice: the same rows with a check box at the end, and a hint "Pick as many as you like".
+  - Open text: a rounded field, at least 4 lines tall, grows to 8, with a placeholder. The sheet
+    goes full height and lifts above the keyboard.
+  - Link: a large button with the link text, and a ghost "Skip".
+- Bottom bar, always visible: a main Next or Submit button, disabled until a required question has
+  an answer. A quiet "Skip" for optional questions.
+- End: a thank-you state with a check mark, one line from the survey if it has one, and a Done
+  button. The sheet closes itself after 2.5 seconds if nobody taps.
+- Motion: question to question slides sideways 24 pt with a fade. The progress bar animates.
+  Reduced motion uses a plain fade.
+
+**Fixed words** (Next, Submit, Skip, Not now, Got it, Update, Done, Thank you) stay in the copy
+files, so the apps stay translatable.
+
+### Order of work
+
+1. iOS agent finishes (it is still running), so both apps have the same logic.
+2. Both apps get the new look: `WhatsNewSheet`, `SurveySheet`, one shared small `ProgressBar` and an
+   icon-tile component in the kit. The decision code and tests do not change, except the new `icon`
+   and `tag` fields in the payload parser and its tests.
+3. Test on small phones, large text, dark mode and with the keyboard open. Take screenshots for the
+   owner.
+
+### Sources
+
+Opened and read in full:
+- Plotline, "5 Mobile App Feature Announcement Examples" (Netflix, Headway; Duolingo, MobiKwik and
+  Jar are named in its contents list, and I read the first two examples only)
+- Appcues, "13 release notes examples (and what makes them work)", the writing advice part
+
+Seen as thumbnails with captions in Google Images (picture only, article not read):
+- Appcues (Venmo "Discover what's new"), Userpilot (modal examples, 3-tier update framework),
+  UX Collective ("Sheet, dialog, or snackbar"), Wolt (multi-page bottom sheet), Mopinion, Zonka,
+  Usersnap, Pendo and 1Flow (NPS and rating sheets), Dribbble ("User Feedback Form Bottom Sheet",
+  "User Review & Rating Flow"), Figma community kits (Bottom Sheet Library, Survey Scale 1-10,
+  Rating Scale UI Kit), GitHub (WordPress "What's New" announcement modal)
+- Real apps in screenshots: Duolingo (goal picker, progress bar), Uber and Expedia (rating faces
+  and reason chips), Netflix (Downloads overlay), WordPress and Venmo (What's New)
+
+### Not checked
+
+- I looked at pictures and read articles. I did not run those apps myself.
+- Mobbin and Pageflows need a login, so the best collections of real in-app What's New sheets were
+  out of reach.
+- I have not mocked the design yet. The next step is to build it and look at screenshots.

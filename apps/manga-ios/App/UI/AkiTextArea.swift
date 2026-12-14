@@ -7,6 +7,8 @@ struct AkiTextArea: View {
     var prose = false
     /// The name VoiceOver reads for the box.
     var label = ""
+    /// Grey words shown while the box is empty.
+    var placeholder = ""
 
     var body: some View {
         TextEditor(text: $text)
@@ -19,6 +21,11 @@ struct AkiTextArea: View {
             .frame(height: height)
             .accessibilityLabel(label)
             .padding(10)
+            .overlay(alignment: .topLeading) {
+                if text.isEmpty && !placeholder.isEmpty {
+                    AkiText(placeholder, .body, tone: .muted).padding(.horizontal, 15).padding(.top, 18).allowsHitTesting(false)
+                }
+            }
             .akiGlass(.rounded(18), interactive: false)
     }
 }

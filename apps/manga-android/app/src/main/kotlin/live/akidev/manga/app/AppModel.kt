@@ -26,6 +26,7 @@ import live.akidev.manga.updates.AutoDownloader
 import live.akidev.manga.updates.NewChapters
 import live.akidev.manga.updates.UpdateAlerts
 import live.akidev.manga.updates.UpdateWorker
+import live.akidev.manga.whatsnew.WhatsNewModel
 import uniffi.akimanga.AppLink
 import uniffi.akimanga.Engine
 import uniffi.akimanga.LibraryEntry
@@ -66,6 +67,7 @@ class AppModel(private val context: Context) {
     init { engine.setSessionKeeper(SessionKeystore(context)) }
     val prefs = Preferences(context)
     val glass = GlassGovernor(prefs)
+    val whatsNew = WhatsNewModel(prefs)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val downloader = AutoDownloader(context, engine) { prefs.downloadOnWifiOnly }
 
@@ -119,6 +121,8 @@ class AppModel(private val context: Context) {
         if (prefs.readerKind == null && (engine.sources().isNotEmpty() || engine.repos().isNotEmpty() || engine.books().isNotEmpty())) {
             prefs.readerKind = ReaderKind.Manga
         }
+        // After the line above: a person who has things already is not a new install.
+        whatsNew.firstStart()
         tab = tabs.first()
         refresh()
         scheduleBackgroundWork()

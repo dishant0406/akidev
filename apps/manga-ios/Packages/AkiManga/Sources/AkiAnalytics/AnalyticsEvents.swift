@@ -228,6 +228,11 @@ public enum AnalyticsSettingId: String {
     case bookReversed = "book_reversed"
 }
 
+public enum AnalyticsWhatsNewKind: String {
+    case new = "new"
+    case missing = "missing"
+}
+
 public enum AnalyticsScreen: String {
     case onboardingKind = "onboarding_kind"
     case welcome = "welcome"
@@ -270,6 +275,8 @@ public enum AnalyticsScreen: String {
     case shareSheet = "share_sheet"
     case shareScan = "share_scan"
     case settings = "settings"
+    case whatsNewSheet = "whats_new_sheet"
+    case surveySheet = "survey_sheet"
 }
 
 private func bucket(_ n: Int, _ table: [(Int, String)]) -> String {
@@ -713,6 +720,26 @@ public enum Events {
         p["place"] = place
         p["kind"] = kind.rawValue
         Analytics.track("error_shown", p)
+    }
+
+    /// The What's New sheet is shown.
+    public static func whatsNewShown(kind: AnalyticsWhatsNewKind, version: String) {
+        var p: [String: Any] = [:]
+        p["kind"] = kind.rawValue
+        p["version"] = version
+        Analytics.track("whats_new_shown", p)
+    }
+
+    /// The What's New sheet is closed.
+    public static func whatsNewClosed(kind: AnalyticsWhatsNewKind) {
+        var p: [String: Any] = [:]
+        p["kind"] = kind.rawValue
+        Analytics.track("whats_new_closed", p)
+    }
+
+    /// The update button in What's New is tapped.
+    public static func whatsNewUpdateTapped() {
+        Analytics.track("whats_new_update_tapped")
     }
 
 }

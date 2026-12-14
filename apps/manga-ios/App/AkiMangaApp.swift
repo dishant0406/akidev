@@ -80,7 +80,7 @@ struct AkiMangaApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
-                .task { Analytics.start(enabled: model.prefs.shareReports) }
+                .task { Analytics.start(enabled: model.prefs.shareReports); model.startNotices() }
                 // Yellow is too light for text: alert buttons, menu rows and the cursor take the ink colour. Yellow is only ever a fill.
                 .tint(Aki.text)
                 .fontDesign(.rounded)
@@ -137,6 +137,8 @@ struct RootView: View {
         .akiSheet(item: $model.pendingRepo) { RepoAddSheet(pending: $0) }
         .akiSheet(item: $model.pendingSource) { SourceAddSheet(address: $0.address) }
         .akiSheet(item: $model.sharing) { ShareView(item: $0.item) }
+        .akiSheet(item: $model.whatsNew) { WhatsNewSheet(shown: $0) }
+        .akiSheet(ownHeights: $model.survey) { SurveySheet(run: $0) }
         .akiAlert(model.fileNotice?.title ?? "", message: model.fileNotice?.message, isPresented: Binding(get: { model.fileNotice != nil }, set: { if !$0 { model.fileNotice = nil } }))
         #if DEBUG
         // `-orientation landscape` turns the screen at start, to look at a landscape layout from a script.

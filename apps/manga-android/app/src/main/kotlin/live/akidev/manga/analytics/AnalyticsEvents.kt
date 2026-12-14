@@ -228,6 +228,11 @@ enum class AnalyticsSettingId(val value: String) {
     BookReversed("book_reversed");
 }
 
+enum class AnalyticsWhatsNewKind(val value: String) {
+    New("new"),
+    Missing("missing");
+}
+
 enum class AnalyticsScreen(val value: String) {
     OnboardingKind("onboarding_kind"),
     Welcome("welcome"),
@@ -269,7 +274,9 @@ enum class AnalyticsScreen(val value: String) {
     ListenBar("listen_bar"),
     ShareSheet("share_sheet"),
     ShareScan("share_scan"),
-    Settings("settings");
+    Settings("settings"),
+    WhatsNewSheet("whats_new_sheet"),
+    SurveySheet("survey_sheet");
 }
 
 private fun bucket(n: Int, table: List<Pair<Int, String>>): String = table.lastOrNull { n >= it.first }?.second ?: table[0].second
@@ -692,5 +699,23 @@ object Events {
         p["kind"] = kind.value
         Analytics.track("error_shown", p)
     }
+
+    /** The What's New sheet is shown. */
+    fun whatsNewShown(kind: AnalyticsWhatsNewKind, version: String) {
+        val p = mutableMapOf<String, Any>()
+        p["kind"] = kind.value
+        p["version"] = version
+        Analytics.track("whats_new_shown", p)
+    }
+
+    /** The What's New sheet is closed. */
+    fun whatsNewClosed(kind: AnalyticsWhatsNewKind) {
+        val p = mutableMapOf<String, Any>()
+        p["kind"] = kind.value
+        Analytics.track("whats_new_closed", p)
+    }
+
+    /** The update button in What's New is tapped. */
+    fun whatsNewUpdateTapped() = Analytics.track("whats_new_update_tapped")
 
 }

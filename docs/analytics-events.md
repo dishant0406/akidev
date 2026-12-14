@@ -54,6 +54,8 @@ The full list of screens and events, written from `content/analytics/events.json
 | `music` | desktop | Desktop music tab |
 | `music_album` | desktop | Desktop album |
 | `music_artist` | desktop | Desktop artist |
+| `whats_new_sheet` | ios, android | The What's New sheet |
+| `survey_sheet` | ios, android | A survey sheet |
 
 ## Events
 
@@ -142,3 +144,6 @@ The full list of screens and events, written from `content/analytics/events.json
 | `sources_loaded` | desktop | Sources were found for a title. | `title_id`: a short id: a title id<br>`count`: a whole number |
 | `sources_failed` | desktop | No sources could be found for a title. | `title_id`: a short id: a title id |
 | `subtitle_chosen` | desktop | A subtitle was chosen. | `language`: a short id: a language code<br>`provider`: a short id: the subtitle provider's id |
+| `whats_new_shown` | ios, android | The What's New sheet is shown. | `kind`: one of `new`, `missing`<br>`version`: a short id: the app version being announced, such as 1.12 |
+| `whats_new_closed` | ios, android | The What's New sheet is closed. | `kind`: one of `new`, `missing` |
+| `whats_new_update_tapped` | ios, android | The update button in What's New is tapped. | - |

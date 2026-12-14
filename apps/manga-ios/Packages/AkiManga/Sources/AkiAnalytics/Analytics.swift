@@ -22,6 +22,8 @@ public enum Analytics {
         config.personProfiles = .never
         config.disableGeoIp = true
         config.optOut = !enabled
+        // Surveys are drawn by the app (see Surveys.swift), not by the SDK.
+        config.surveysConfig.surveysDelegate = SurveyDelegate()
         PostHogSDK.shared.setup(config)
         // The SDK also keeps its own saved opt-out, and that wins at start. Settings is the truth, so make the SDK match it.
         setEnabled(enabled)
@@ -70,6 +72,26 @@ public enum Analytics {
         case 6...20: "6-20"
         default: "21+"
         }
+    }
+
+    /// The JSON of a remote-config flag, or nil when there is none. Reading it sends no event, and it works while reports are off.
+    public static func flagPayload(_ key: String) -> Any? {
+        PostHogSDK.shared.getFeatureFlagResult(key, sendFeatureFlagEvent: false)?.payload
+    }
+
+    /// Runs `body` on the main thread each time the flags load (the saved ones at start, then the fresh ones).
+    public static func onFlags(_ body: @escaping () -> Void) {
+        PostHogSDK.shared.onFeatureFlags { _ in body() }
+    }
+
+    /// The app sets this to take surveys. A survey that comes before it is set waits and is handed over then.
+    public nonisolated(unsafe) static var surveyHandler: ((SurveyRun) -> Void)? {
+        didSet { if let run = waitingSurvey, let surveyHandler { waitingSurvey = nil; surveyHandler(run) } }
+    }
+    nonisolated(unsafe) private static var waitingSurvey: SurveyRun?
+
+    static func deliver(_ run: SurveyRun) {
+        if let surveyHandler { surveyHandler(run) } else { waitingSurvey = run }
     }
 
     public static func setEnabled(_ enabled: Bool) {

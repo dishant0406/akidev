@@ -70,6 +70,8 @@ import live.akidev.manga.sources.RepoScreen
 import live.akidev.manga.sources.SourceSettingsScreen
 import live.akidev.manga.sources.SourcesScreen
 import live.akidev.manga.design.akiReduceMotion
+import live.akidev.manga.whatsnew.WhatsNewSheet
+import kotlinx.coroutines.delay
 
 /** The whole app: the tabs with the floating bar, the screens pushed over them, and the first-run question. */
 @Composable
@@ -94,6 +96,7 @@ fun AkiApp(model: AppModel) {
                     model.pendingCard?.let { pending -> CardSheet(pending) { model.pendingCard = null } }
                     model.sharing?.let { sharing -> ShareSheet(sharing) { model.sharing = null } }
                     model.notice?.let { AkiAlert(it.title, it.message) { model.notice = null } }
+                    NewsAndSurveys(model, router)
                     AnimatedVisibility(model.prefs.readerKind == null, enter = fadeIn(), exit = fadeOut()) { OnboardingScreen() }
                     AkiMenuLayer(menus)
                     AkiDialogLayer(dialogs)
@@ -101,6 +104,29 @@ fun AkiApp(model: AppModel) {
             }
         }
     }
+}
+
+/**
+ * The What's New sheet and then a survey, one sheet at a time, and only over the tabs: never over onboarding, a pushed screen (the reader is one),
+ * or another sheet. A survey waits until What's New has had its look.
+ */
+@Composable
+private fun NewsAndSurveys(model: AppModel, router: Router) {
+    val calm = model.prefs.readerKind != null && router.top == null && model.pendingRepo == null && model.pendingSource == null &&
+        model.pendingCard == null && model.sharing == null && model.notice == null
+    val news = model.whatsNew
+    LaunchedEffect(calm, Analytics.flagsLoaded) {
+        if (!calm) return@LaunchedEffect
+        // The first screen gets a moment to fill in.
+        delay(1500)
+        news.check()
+        // Flags can come late or never (offline): the survey does not wait for them for ever.
+        if (!Analytics.flagsLoaded) delay(5000)
+        news.settled = true
+    }
+    news.showing?.let { WhatsNewSheet(it, news::close) }
+    val survey = SurveyHost.active
+    if (survey != null && calm && news.settled && news.showing == null) SurveySheet(survey)
 }
 
 /** Where a series opens from, by the tab the person is on. */

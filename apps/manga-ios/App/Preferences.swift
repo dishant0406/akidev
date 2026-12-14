@@ -99,6 +99,9 @@ final class Preferences {
             if shareReports && !oldValue { Events.reportsTurnedOn() }
         }
     }
+    /// The version whose "What's New" was last shown, and the day (`yyyy-MM-dd`) the "you are missing out" note was last shown. Kept here only.
+    var whatsNewSeen: String? { didSet { defaults.set(whatsNewSeen, forKey: "whatsNewSeen") } }
+    var whatsNewMissingDay: String? { didSet { defaults.set(whatsNewMissingDay, forKey: "whatsNewMissingDay") } }
     /// A notification when a saved series gets new chapters (the person is asked for permission when turning it on).
     var notifyUpdates: Bool {
         didSet {
@@ -146,6 +149,8 @@ final class Preferences {
         bookStyle = defaults.data(forKey: "bookStyle").flatMap { try? JSONDecoder().decode(BookStyle.self, from: $0) } ?? Self.firstBookStyle
         keepAwake = defaults.bool(forKey: "keepAwake")
         shareReports = defaults.object(forKey: "shareReports") as? Bool ?? true
+        whatsNewSeen = defaults.string(forKey: "whatsNewSeen")
+        whatsNewMissingDay = defaults.string(forKey: "whatsNewMissingDay")
         saveCategory = Int64(defaults.integer(forKey: "saveCategory"))
         librarySort = LibrarySort(rawValue: defaults.string(forKey: "librarySort") ?? "") ?? .recent
         libraryReversed = defaults.bool(forKey: "libraryReversed")

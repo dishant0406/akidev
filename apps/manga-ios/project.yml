@@ -19,7 +19,28 @@ settings:
 packages:
   AkiManga:
     path: Packages/AkiManga
+schemes:
+  AkiMangaApp:
+    build:
+      targets:
+        AkiMangaApp: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [AkiMangaTests]
 targets:
+  # Plain unit tests for logic that needs no screen. They compile the one file they test, so they run without starting the app.
+  AkiMangaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+      - App/WhatsNewModel.swift
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: live.akidev.manga.tests
   # Named apart from the AkiManga package so the two schemes do not collide.
   AkiMangaApp:
     type: application

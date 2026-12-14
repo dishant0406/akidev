@@ -3,6 +3,9 @@ package live.akidev.manga.analytics
 import android.app.Application
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.posthog.PersonProfiles
 import com.posthog.PostHog
 import com.posthog.android.PostHogAndroid
@@ -26,6 +29,10 @@ object Analytics {
     private var lastError = ""
     private var lastErrorMs = 0L
 
+    /** Turns true when the flags have been read from PostHog (or from the copy kept from last time), so a screen can look at them again. */
+    var flagsLoaded by mutableStateOf(false)
+        private set
+
     /** Starts the SDK. [enabled] is what the person chose in Settings, which is the one place that choice is kept. */
     fun start(app: Application, enabled: Boolean) {
         if (started || BuildConfig.POSTHOG_TOKEN.isEmpty()) return
@@ -41,9 +48,13 @@ object Analytics {
             optOut = !enabled
             // Crashes go to PostHog error tracking by themselves: the Settings text promises crash reports.
             errorTrackingConfig.autoCapture = true
+            // Surveys are drawn by our own sheet (see SurveyHost): PostHog decides when one is due, we show it.
+            surveys = true
+            surveysConfig.surveysDelegate = SurveyHost
         }
         PostHogAndroid.setup(app, config)
         PostHog.register("app", "manga")
+        PostHog.onFeatureFlags { flagsLoaded = true }
         Events.appOpened()
     }
 
@@ -100,6 +111,12 @@ object Analytics {
         is IOException -> AnalyticsErrorKind.Storage
         else -> AnalyticsErrorKind.Other
     }
+
+    /**
+     * The JSON payload of a remote-config flag: a JSON text or an already read map, or null (no flag, flags not loaded, no token).
+     * It works with reports switched off. It never sends the "flag was called" event.
+     */
+    fun flagPayload(key: String): Any? = if (started) PostHog.getFeatureFlagResult(key, sendFeatureFlagEvent = false)?.payload else null
 
     fun setEnabled(enabled: Boolean) = if (enabled) PostHog.optIn() else PostHog.optOut()
 }

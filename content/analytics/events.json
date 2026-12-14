@@ -42,7 +42,8 @@
   "stream_type": ["hls", "file"],
   "frame_measurement": ["video_frame_callback", "advancing_picture_fallback", "gpui_render_submission"],
   "playback_stage": ["player", "no_source"],
-  "update_result": ["current", "failed"]
+  "update_result": ["current", "failed"],
+  "whats_new_kind": ["new", "missing"]
  },
  "buckets": {
   "count": [{"min": 0, "label": "0"}, {"min": 1, "label": "1"}, {"min": 2, "label": "2-5"}, {"min": 6, "label": "6-20"}, {"min": 21, "label": "21+"}],
@@ -97,7 +98,9 @@
   "watch": {"platforms": ["desktop"], "doc": "Desktop watch page"},
   "music": {"platforms": ["desktop"], "doc": "Desktop music tab"},
   "music_album": {"platforms": ["desktop"], "doc": "Desktop album"},
-  "music_artist": {"platforms": ["desktop"], "doc": "Desktop artist"}
+  "music_artist": {"platforms": ["desktop"], "doc": "Desktop artist"},
+  "whats_new_sheet": {"platforms": ["ios", "android"], "doc": "The What's New sheet"},
+  "survey_sheet": {"platforms": ["ios", "android"], "doc": "A survey sheet"}
  },
  "events": {
   "app_opened": {"platforms": ["ios", "android", "desktop"], "doc": "A cold start.", "props": {"first_run": {"type": "bool", "optional": true}}},
@@ -182,6 +185,9 @@
   "update_checked": {"platforms": ["desktop"], "doc": "The automatic update check found nothing, or failed.", "props": {"result": {"type": "enum", "of": "update_result"}}},
   "sources_loaded": {"platforms": ["desktop"], "doc": "Sources were found for a title.", "props": {"title_id": {"type": "code", "note": "a title id"}, "count": {"type": "int"}}},
   "sources_failed": {"platforms": ["desktop"], "doc": "No sources could be found for a title.", "props": {"title_id": {"type": "code", "note": "a title id"}}},
-  "subtitle_chosen": {"platforms": ["desktop"], "doc": "A subtitle was chosen.", "props": {"language": {"type": "code", "note": "a language code"}, "provider": {"type": "code", "note": "the subtitle provider's id"}}}
+  "subtitle_chosen": {"platforms": ["desktop"], "doc": "A subtitle was chosen.", "props": {"language": {"type": "code", "note": "a language code"}, "provider": {"type": "code", "note": "the subtitle provider's id"}}},
+  "whats_new_shown": {"platforms": ["ios", "android"], "doc": "The What's New sheet is shown.", "props": {"kind": {"type": "enum", "of": "whats_new_kind"}, "version": {"type": "code", "note": "the app version being announced, such as 1.12"}}},
+  "whats_new_closed": {"platforms": ["ios", "android"], "doc": "The What's New sheet is closed.", "props": {"kind": {"type": "enum", "of": "whats_new_kind"}}},
+  "whats_new_update_tapped": {"platforms": ["ios", "android"], "doc": "The update button in What's New is tapped.", "props": {}}
  }
 }

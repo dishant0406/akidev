@@ -2,6 +2,7 @@ import AkiAnalytics
 import AkiManga
 import Foundation
 import Observation
+import UIKit
 
 @MainActor @Observable
 final class AppModel {
@@ -34,6 +35,12 @@ final class AppModel {
     var addingBook = false
     /// The share screen while it is open, and what it was opened to send (nothing, when it was opened to receive).
     var sharing: SharePresented?
+    /// The What's New sheet and the survey sheet, one at a time (see `startNotices`).
+    var whatsNew: WhatsNewPresented?
+    var survey: SurveyRun?
+    private var noticesStart = Date()
+    private var flagsSeen = false
+    private var whatsNewWaiting = false
     /// What opening a file from another app did, to tell the person.
     var fileNotice: (title: String, message: String)?
     /// Bumped when a book arrives from outside the Books screen (from a friend), so the shelf reads it again.
@@ -53,10 +60,12 @@ final class AppModel {
         let prefs = prefs
         downloader = AutoDownloader(engine: engine, wifiOnly: { prefs.downloadOnWifiOnly })
         readAloud = ReadAloudModel(engine: engine, prefs: prefs)
+        let neverOnboarded = prefs.readerKind == nil
         // Someone who already has sources or books is not asked what they read: they keep the app as it was.
         if prefs.readerKind == nil, !engine.sources().isEmpty || !((try? engine.repos()) ?? []).isEmpty || !((try? engine.books()) ?? []).isEmpty {
             prefs.readerKind = .manga
         }
+        if let version = versionToMarkSeen(lastSeen: prefs.whatsNewSeen, isNewInstall: neverOnboarded && prefs.readerKind == nil, appVersion: Self.appVersion) { prefs.whatsNewSeen = version }
         tab = AppTab.order(for: prefs.readerKind).first ?? .home
         refresh()
         AppDelegate.refresh = { [weak self] in await self?.refreshLibrary(force: true, background: true) }
@@ -90,6 +99,61 @@ final class AppModel {
             Task { await installDemo(from: demo) }
         }
         #endif
+    }
+
+    static var appVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+
+    /// Starts What's New and the surveys, once the SDK is running. Both wait until nothing else is on screen, and a survey waits for What's New.
+    func startNotices() {
+        noticesStart = Date()
+        Analytics.surveyHandler = { [weak self] run in self?.queue(run) }
+        Analytics.onFlags { [weak self] in self?.checkWhatsNew() }
+    }
+
+    private func checkWhatsNew() {
+        flagsSeen = true
+        guard !whatsNewWaiting else { return }
+        let decision = decideWhatsNew(payload: Analytics.flagPayload("whats-new-ios"), appVersion: Self.appVersion, lastSeen: prefs.whatsNewSeen, lastMissingDay: prefs.whatsNewMissingDay, today: dayString())
+        let shown: WhatsNewPresented
+        switch decision {
+        case .nothing: return
+        case .new(let content, let version): shown = WhatsNewPresented(kind: .new, version: version, content: content)
+        case .missing(let content, let version): shown = WhatsNewPresented(kind: .missing, version: version, content: content)
+        }
+        whatsNewWaiting = true
+        Task {
+            // A short pause, so the sheet does not jump up while the first screen is still drawing.
+            try? await Task.sleep(for: .seconds(2))
+            await waitUntilFree()
+            // Remembered when shown: a swipe or the button, either way it has been seen.
+            if shown.kind == .new { prefs.whatsNewSeen = shown.version } else { prefs.whatsNewMissingDay = dayString() }
+            whatsNew = shown
+            whatsNewWaiting = false
+        }
+    }
+
+    private func queue(_ run: SurveyRun) {
+        Task {
+            // Wait a little for the flags, so What's New can go first.
+            while !flagsSeen && Date().timeIntervalSince(noticesStart) < 10 { try? await Task.sleep(for: .seconds(1)) }
+            while whatsNewWaiting || !isFree { try? await Task.sleep(for: .seconds(1)) }
+            // The SDK may have stopped it while it waited (reports switched off).
+            if !run.isClosed { survey = run }
+        }
+    }
+
+    /// Nothing on top: the welcome screens are done, no sheet, alert or reader is up, no notice is showing, and the app is in front.
+    private func waitUntilFree() async {
+        while !isFree {
+            try? await Task.sleep(for: .seconds(1))
+        }
+    }
+
+    private var isFree: Bool {
+        guard prefs.readerKind != nil, whatsNew == nil, survey == nil, pendingRepo == nil, pendingSource == nil, sharing == nil else { return false }
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+        // Any sheet, alert or full-screen cover (the reader) is a presented controller over the root.
+        return scene?.keyWindow?.rootViewController?.presentedViewController == nil && scene != nil
     }
 
     /// Re-reads what is installed (a few rows) at once, and the library off the main thread: it grows with the person's
