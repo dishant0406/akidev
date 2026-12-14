@@ -5,7 +5,7 @@ import { REPO_URL } from "@/constants/site";
 
 export const metadata: Metadata = {
   title: "Privacy policy | Akidev for iPhone and Android",
-  description: "What the Akidev reader for iPhone and Android does and does not do with your data: nothing is collected.",
+  description: "What the Akidev reader for iPhone and Android sends about how it is used, what it never sends, and how to turn it off.",
 };
 
 const link = "text-ink underline decoration-ink/30 underline-offset-4 transition-colors hover:decoration-ink";
@@ -14,12 +14,36 @@ export default function MangaPrivacyPage() {
   return (
     <Page
       title="Privacy."
-      lead="The Akidev app for iPhone and Android collects nothing about you. It has no accounts, no analytics, no advertising and no tracking. This is all of it."
+      lead="The Akidev app for iPhone and Android has no accounts and no advertising, and it does not track you. It sends anonymous usage reports, so we can fix crashes and improve the app. You can turn them off in Settings. This is all of it."
     >
       <Section title="What we collect">
         <p>
-          Nothing. The app does not send anything about you, your device or your reading to Akidev or to anyone we work with. We run no
-          server for the app.
+          The app sends anonymous reports about how it is used, to PostHog (US cloud), a service we use to read them. A report says that
+          something happened: the app opened, a screen was shown, a chapter was started or finished, a source was added, a download
+          finished, or an error appeared. It carries counts, kinds, on or off values and timings. Each report also carries the app
+          version, your phone&apos;s system version and device type, and your time zone.
+        </p>
+        <p>
+          An install is a random number made at the first start and kept on your phone. It is not linked to a name, an email, an account
+          or your phone&apos;s advertising identifier. The app asks PostHog not to work out a place from your connection.
+        </p>
+      </Section>
+
+      <Section title="What we never send">
+        <p>
+          The reports never include what you search for, the titles you read, the names or addresses of your sources, file names, links,
+          notes or anything you typed. We run no server for the app that holds your library or your reading.
+        </p>
+      </Section>
+
+      <Section title="Turning it off">
+        <p>
+          Settings has a switch named &ldquo;Share usage and crash reports&rdquo;. It is on by default. When you turn it off, the app
+          sends no reports, and it works exactly the same.
+        </p>
+        <p>
+          With the switch off, the app still asks PostHog whether there is news to show about a new version. That request carries the
+          random install number, the app version, your system version, device type and time zone. It sends no reports.
         </p>
       </Section>
 
@@ -46,14 +70,18 @@ export default function MangaPrivacyPage() {
 
       <Section title="Crash reports">
         <p>
-          The app has no crash reporting of its own. If you chose to share diagnostics with developers in your phone&apos;s settings
-          (Apple on iPhone, Google on Android), the platform may pass us an anonymous crash report under its own terms.
+          On Android, when the switch is on, a crash report is sent to PostHog. It holds the kind of error, its message and where in
+          the code it happened. The iPhone app sends no crash reports of its own yet.
+        </p>
+        <p>
+          If you chose to share diagnostics with developers in your phone&apos;s settings (Apple on iPhone, Google on Android), the
+          platform may also pass us an anonymous crash report under its own terms.
         </p>
       </Section>
 
       <Section title="Children">
         <p>
-          The app does not knowingly collect information from anyone. Because it reads whatever sources you add, some of what you can
+          The app does not knowingly collect information about anyone&apos;s identity. Because it reads whatever sources you add, some of what you can
           open may be for adults; sources marked 18+ stay hidden until you turn them on in Settings.
         </p>
       </Section>

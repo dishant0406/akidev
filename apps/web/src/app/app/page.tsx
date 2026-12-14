@@ -96,7 +96,7 @@ const OPENS = [
   },
 ];
 
-const PRIVATE = ["No accounts.", "No ads.", "No analytics.", "No tracking."];
+const PRIVATE = ["No accounts.", "No ads.", "No tracking.", "Usage reports you can turn off."];
 
 // Plain answers, in the words of the store listing and the app. They are for people first. Each question is one that
 // a person types into a search box or asks an assistant.
@@ -123,7 +123,7 @@ const FAQ = [
   },
   {
     q: "Does Akidev cost money, or need an account?",
-    a: "It is free on the App Store and Google Play. It has no accounts, no ads, no analytics and no tracking.",
+    a: "It is free on the App Store and Google Play. It has no accounts, no ads and no tracking. It sends anonymous usage reports, which you can turn off in Settings.",
   },
   {
     q: "Which phones does it run on?",

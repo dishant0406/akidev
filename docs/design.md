@@ -1575,3 +1575,14 @@ Basically, we measured the four things we had skipped, and fixed the loader that
 - iOS first frame: the main thread is busy for about 450 to 510 ms in one block right after launch. A 4 second sample shows it is SwiftUI laying out the first screen. We did not find one view to blame, so we did not change it. This is the biggest iOS cost left.
 - iOS scrolling: 8 swipes on Discover gave one stall above 16 ms (41 ms, on the first swipe). On the simulator it is smooth.
 - Not done: a real phone. The simulator uses the Mac's processor and graphics, so it is faster than a phone.
+
+## The manga privacy page now says the apps send usage reports (2026-12-15)
+
+Basically, the page at `akidev.live/manga/privacy` said the phone apps collect nothing and have no analytics. Version 1.12 sends anonymous usage reports through PostHog, so the page, the app page and the Play listing text were wrong. We fixed the words, not the code.
+
+- The page now says what is sent (counts, kinds, on or off values, timings, plus app version, system version, device type and time zone), the random install number, and what is never sent (search words, titles, source names, links, typed text).
+- It names the Settings switch, says it is on by default, and says the news-about-new-versions request still runs with the switch off.
+- Crash reports: Android sends them (error type, message, place in the code). The iPhone app sends none of its own yet. The Settings text says "crash reports", so this is still open for iPhone.
+- `apps/web/src/app/app/page.tsx` and `content/manga/store/android/LISTING.md` lost "no analytics". "No tracking" stays, because the app does not follow people across other apps or sites.
+- Not done by this change: the App Store privacy answers and the Play Data safety form. Only the owner can edit them in the two consoles.
+- Open question: an Android crash message can contain a source address, which goes against the rule that the manga apps never send source names. The reports should be scrubbed, or crash capture turned off.

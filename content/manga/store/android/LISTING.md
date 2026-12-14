@@ -21,7 +21,7 @@ Books
 - Read aloud: a voice that runs on your phone, with the sentence marked as you listen
 
 Private by design
-- No accounts, no ads, no analytics, no tracking
+- No accounts, no ads, no tracking. Anonymous usage reports, which you can turn off in Settings
 - Everything you read and save stays on your phone; back it up to a file when you want to move it
 
 Akidev does not include, offer or endorse any source or catalogue. Add only what you have the right to read.
