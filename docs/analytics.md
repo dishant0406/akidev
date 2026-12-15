@@ -38,3 +38,18 @@ These follow the privacy policy at `apps/web/src/app/privacy/page.tsx`, which al
 Existing events: web `download_clicked`, `add_sources_clicked`, `open_in_app_clicked`, `add_link_copied`, `add_app_missing`, `in_app_browser_seen`, `playback_started`, `playback_ended`, `playback_failed`, `$pageview`. Desktop `app_opened`, `app_closed`, `update_installed`, `$screen` for each route.
 
 Gaps are added below as they are built, in the same `object_action` style.
+
+## Dashboards in PostHog (2026-12-15)
+
+Two dashboards read the events in this map. Both follow the journey of a person: reach, activate, engage, retain, health.
+
+- **Streaming: web and desktop** (dashboard 2508151): visitors and sources, title to play funnel, playback quality, hand-off to the apps, desktop retention and updates, web errors and speed, page paths.
+- **Manga and Books: iOS and Android** (dashboard 2508185): reach (with server-side source-list fetches), first session funnel, reading, picks, books, retention, screens and paths, failures, What's New and the survey.
+
+Things to know when you read them:
+- **Web visitors are close to pageviews.** Most visits come from Instagram, and each browser counts as a new person. The 15 to 22 November peak sits in the 30-day charts.
+- **There is no lifecycle chart.** It needs person profiles, and we keep none. The tiles use first-run opens and weekly active people instead.
+- **Phone reports are optional.** The server count of source-list fetches (`sources_index_fetched`) also covers people who turned reports off, so use it for reach.
+- **The phone apps do not send `first_run` on `app_opened`.** The first session funnel starts at the first reader choice.
+- **A new event gets a tile in the same change.** If you add an event to `events.json`, add or extend a tile on the matching dashboard.
+
