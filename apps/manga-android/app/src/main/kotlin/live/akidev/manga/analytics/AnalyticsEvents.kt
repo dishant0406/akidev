@@ -11,6 +11,11 @@ enum class AnalyticsTab(val value: String) {
     Manga("manga");
 }
 
+enum class AnalyticsWelcomeAction(val value: String) {
+    Akidev("akidev"),
+    Address("address");
+}
+
 enum class AnalyticsReaderKind(val value: String) {
     Manga("manga"),
     Books("books");
@@ -34,6 +39,22 @@ enum class AnalyticsSourceListVia(val value: String) {
     DeepLink("deep_link"),
     Qr("qr"),
     Paste("paste");
+}
+
+enum class AnalyticsErrorKind(val value: String) {
+    Network("network"),
+    Timeout("timeout"),
+    Blocked("blocked"),
+    Parse("parse"),
+    NotFound("not_found"),
+    Storage("storage"),
+    Auth("auth"),
+    Other("other"),
+    LoadFailed("load_failed"),
+    Busy("busy"),
+    PlayFailed("play_failed"),
+    NoSource("no_source"),
+    CatalogueUnreachable("catalogue_unreachable");
 }
 
 enum class AnalyticsSourceInstallVia(val value: String) {
@@ -105,22 +126,6 @@ enum class AnalyticsDownloadFrom(val value: String) {
 enum class AnalyticsDownloadScope(val value: String) {
     Chapter("chapter"),
     All("all");
-}
-
-enum class AnalyticsErrorKind(val value: String) {
-    Network("network"),
-    Timeout("timeout"),
-    Blocked("blocked"),
-    Parse("parse"),
-    NotFound("not_found"),
-    Storage("storage"),
-    Auth("auth"),
-    Other("other"),
-    LoadFailed("load_failed"),
-    Busy("busy"),
-    PlayFailed("play_failed"),
-    NoSource("no_source"),
-    CatalogueUnreachable("catalogue_unreachable");
 }
 
 enum class AnalyticsPicksOpenFrom(val value: String) {
@@ -285,6 +290,9 @@ private val countBuckets = listOf(0 to "0", 1 to "1", 2 to "2-5", 6 to "6-20", 2
 private val msBuckets = listOf(0 to "<500", 500 to "500-2000", 2000 to "2000+")
 private val secondsBuckets = listOf(0 to "<60", 60 to "60-300", 300 to "300-900", 900 to "900+")
 private val rankBuckets = listOf(1 to "1", 2 to "2-3", 4 to "4-12")
+private val loadMsBuckets = listOf(0 to "<1000", 1000 to "1000-2999", 3000 to "3000-7999", 8000 to "8000+")
+private val progressBuckets = listOf(0 to "0-24", 25 to "25-49", 50 to "50-74", 75 to "75+")
+private val waitSecondsBuckets = listOf(0 to "<5", 5 to "5-14", 15 to "15-44", 45 to "45+")
 
 /** One function per event in events.json. Call these, never `Analytics.track` with a string. */
 object Events {
@@ -304,6 +312,22 @@ object Events {
         Analytics.track("tab_selected", p)
     }
 
+    /** A button on the Welcome screen is tapped. */
+    fun welcomeAction(action: AnalyticsWelcomeAction) {
+        val p = mutableMapOf<String, Any>()
+        p["action"] = action.value
+        Analytics.track("welcome_action", p)
+    }
+
+    /** Adding the Akidev source list from Welcome ends. */
+    fun welcomeInstallDone(ok: Boolean, installed: Int, wait: Int) {
+        val p = mutableMapOf<String, Any>()
+        p["ok"] = ok
+        p["installed_bucket"] = bucket(installed, countBuckets)
+        p["wait_bucket"] = bucket(wait, waitSecondsBuckets)
+        Analytics.track("welcome_install_done", p)
+    }
+
     /** Onboarding or Settings. */
     fun readerKindChosen(kind: AnalyticsReaderKind, firstTime: Boolean) {
         val p = mutableMapOf<String, Any>()
@@ -320,11 +344,12 @@ object Events {
     }
 
     /** A source list is added. */
-    fun sourceListAdded(kind: AnalyticsSourceListKind, via: AnalyticsSourceListVia, ok: Boolean) {
+    fun sourceListAdded(kind: AnalyticsSourceListKind, via: AnalyticsSourceListVia, ok: Boolean, failure: AnalyticsErrorKind? = null) {
         val p = mutableMapOf<String, Any>()
         p["kind"] = kind.value
         p["via"] = via.value
         p["ok"] = ok
+        if (failure != null) p["failure"] = failure.value
         Analytics.track("source_list_added", p)
     }
 
@@ -332,10 +357,11 @@ object Events {
     fun sourceListRemoved() = Analytics.track("source_list_removed")
 
     /** A source is installed. */
-    fun sourceInstalled(via: AnalyticsSourceInstallVia, ok: Boolean) {
+    fun sourceInstalled(via: AnalyticsSourceInstallVia, ok: Boolean, failure: AnalyticsErrorKind? = null) {
         val p = mutableMapOf<String, Any>()
         p["via"] = via.value
         p["ok"] = ok
+        if (failure != null) p["failure"] = failure.value
         Analytics.track("source_installed", p)
     }
 
@@ -425,6 +451,25 @@ object Events {
         p["from"] = from.value
         p["resumed"] = resumed
         Analytics.track("chapter_started", p)
+    }
+
+    /** The first picture of a chapter shows, measured from the moment the reader began opening it. Strip mode only. */
+    fun chapterFirstPicture(loadMs: Int) {
+        val p = mutableMapOf<String, Any>()
+        p["load_ms_bucket"] = bucket(loadMs, loadMsBuckets)
+        Analytics.track("chapter_first_picture", p)
+    }
+
+    /** The reader is closed before the chapter is finished (pressing Home or closing the app is not counted). loaded is true when the page list arrived. continued is true when the chapter was reached by reading on. pictures_failed counts failed picture loads in this reading session (strip mode). */
+    fun chapterLeft(mode: AnalyticsReadingMode, loaded: Boolean, continued: Boolean, picturesFailed: Int, howFar: Int, seconds: Int) {
+        val p = mutableMapOf<String, Any>()
+        p["mode"] = mode.value
+        p["loaded"] = loaded
+        p["continued"] = continued
+        p["pictures_failed_bucket"] = bucket(picturesFailed, countBuckets)
+        p["how_far_bucket"] = bucket(howFar, progressBuckets)
+        p["seconds_bucket"] = bucket(seconds, secondsBuckets)
+        Analytics.track("chapter_left", p)
     }
 
     /** The last page of a chapter is reached. */

@@ -104,6 +104,9 @@ const COUNT_BUCKETS: &[(i64, &str)] = &[(0, "0"), (1, "1"), (2, "2-5"), (6, "6-2
 const MS_BUCKETS: &[(i64, &str)] = &[(0, "<500"), (500, "500-2000"), (2000, "2000+")];
 const SECONDS_BUCKETS: &[(i64, &str)] = &[(0, "<60"), (60, "60-300"), (300, "300-900"), (900, "900+")];
 const RANK_BUCKETS: &[(i64, &str)] = &[(1, "1"), (2, "2-3"), (4, "4-12")];
+const LOAD_MS_BUCKETS: &[(i64, &str)] = &[(0, "<1000"), (1000, "1000-2999"), (3000, "3000-7999"), (8000, "8000+")];
+const PROGRESS_BUCKETS: &[(i64, &str)] = &[(0, "0-24"), (25, "25-49"), (50, "50-74"), (75, "75+")];
+const WAIT_SECONDS_BUCKETS: &[(i64, &str)] = &[(0, "<5"), (5, "5-14"), (15, "15-44"), (45, "45+")];
 
 // One function per event in events.json. Call these, never `capture` with a string.
 

@@ -20,6 +20,9 @@ const countBuckets: [number, string][] = [[0, "0"], [1, "1"], [2, "2-5"], [6, "6
 const msBuckets: [number, string][] = [[0, "<500"], [500, "500-2000"], [2000, "2000+"]];
 const secondsBuckets: [number, string][] = [[0, "<60"], [60, "60-300"], [300, "300-900"], [900, "900+"]];
 const rankBuckets: [number, string][] = [[1, "1"], [2, "2-3"], [4, "4-12"]];
+const loadMsBuckets: [number, string][] = [[0, "<1000"], [1000, "1000-2999"], [3000, "3000-7999"], [8000, "8000+"]];
+const progressBuckets: [number, string][] = [[0, "0-24"], [25, "25-49"], [50, "50-74"], [75, "75+"]];
+const waitSecondsBuckets: [number, string][] = [[0, "<5"], [5, "5-14"], [15, "15-44"], [45, "45+"]];
 
 type Value = string | number | boolean | null;
 const clean = (p: Record<string, Value | undefined>) => Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) as Record<string, Value>;

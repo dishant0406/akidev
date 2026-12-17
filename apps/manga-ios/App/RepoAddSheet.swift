@@ -56,8 +56,10 @@ struct RepoAddSheet: View {
         guard !adding else { return }
         adding = true
         defer { adding = false }
+        var listIsIn = false
         do {
             let added = try await model.engine.addRepo(link: pending.address)
+            listIsIn = true
             model.reportRepoAdded(pending.address, via: pending.via, ok: true)
             for source in install {
                 _ = try await model.engine.installFromRepo(base: added.info.base, source: source)
@@ -67,7 +69,9 @@ struct RepoAddSheet: View {
             model.tab = .sources
             dismiss()
         } catch {
-            model.reportRepoAdded(pending.address, via: pending.via, ok: false)
+            if error is CancellationError { return }
+            if listIsIn { Events.sourceInstalled(via: .list, ok: false, failure: errorKind(error)) }
+            else { model.reportRepoAdded(pending.address, via: pending.via, ok: false, failure: error) }
             self.error = describe(error, Copy.Sources.couldNotAddRepository)
         }
     }

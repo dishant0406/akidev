@@ -736,3 +736,12 @@ Edge cases: if there is no `downloads` folder, the clean-up does nothing. If a c
 5. **Edge cases.** Offline: the cached survey and flags still work, and the answers go out later. Reports off: no survey shows. A person closes the sheet: PostHog records "dismissed", and the survey does not return on that phone. A reinstall can show it again.
 6. **Where to change it.** In PostHog: Surveys, "Reader feedback, version 1.12", and the two `whats-new-*` flags. Nothing in the apps changes.
 
+## Flow: Welcome and the reader events (2026-12-17)
+
+1. The Welcome screen shows (`welcome` screen event). A tap on "Add Akidev sources" sends `welcome_action` (`akidev`) in `WelcomeScreen.kt` and `WelcomeView.swift`, then calls `installAkidevSources` in `AppModel`. A tap on "Type a link" sends `welcome_action` (`address`).
+2. `installAkidevSources` adds the list, then installs each source. It counts the installs and the seconds. At the end it sends `welcome_install_done` with `ok` (true or false), how many were installed and the wait.
+3. If adding the list fails, `source_list_added` is sent with `ok = false` and a `failure` kind. If an install fails after the list was added, `source_installed` is sent with `ok = false` and a `failure` kind. The add sheet then opens so the person sees why. If the work is cancelled (the person leaves), nothing is sent.
+4. The reader opens a chapter (`ReaderModel.open`). `chapter_started` is sent when the page list arrives. The first picture that shows sends `chapter_first_picture`. Each failed picture adds one to a counter. Strip mode only.
+5. When the person closes the reader without finishing the chapter, `chapter_left` is sent once: how far (page over pages), how many seconds, whether the page list arrived, whether the chapter was reached by reading on, and how many pictures failed. On iOS this happens in `close()` in `ReaderView.swift`. On Android it happens in `flush()`, called when the reader screen leaves.
+6. Edge cases. Pressing Home or closing the app sends nothing. A finished chapter sends nothing. If the page list never arrived, `chapter_left` has `loaded = false`. With reports switched off, none of these events are sent.
+

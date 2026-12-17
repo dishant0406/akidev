@@ -43,13 +43,17 @@
   "frame_measurement": ["video_frame_callback", "advancing_picture_fallback", "gpui_render_submission"],
   "playback_stage": ["player", "no_source"],
   "update_result": ["current", "failed"],
-  "whats_new_kind": ["new", "missing"]
+  "whats_new_kind": ["new", "missing"],
+  "welcome_action": ["akidev", "address"]
  },
  "buckets": {
   "count": [{"min": 0, "label": "0"}, {"min": 1, "label": "1"}, {"min": 2, "label": "2-5"}, {"min": 6, "label": "6-20"}, {"min": 21, "label": "21+"}],
   "ms": [{"min": 0, "label": "<500"}, {"min": 500, "label": "500-2000"}, {"min": 2000, "label": "2000+"}],
   "seconds": [{"min": 0, "label": "<60"}, {"min": 60, "label": "60-300"}, {"min": 300, "label": "300-900"}, {"min": 900, "label": "900+"}],
-  "rank": [{"min": 1, "label": "1"}, {"min": 2, "label": "2-3"}, {"min": 4, "label": "4-12"}]
+  "rank": [{"min": 1, "label": "1"}, {"min": 2, "label": "2-3"}, {"min": 4, "label": "4-12"}],
+  "load_ms": [{"min": 0, "label": "<1000"}, {"min": 1000, "label": "1000-2999"}, {"min": 3000, "label": "3000-7999"}, {"min": 8000, "label": "8000+"}],
+  "progress": [{"min": 0, "label": "0-24"}, {"min": 25, "label": "25-49"}, {"min": 50, "label": "50-74"}, {"min": 75, "label": "75+"}],
+  "wait_seconds": [{"min": 0, "label": "<5"}, {"min": 5, "label": "5-14"}, {"min": 15, "label": "15-44"}, {"min": 45, "label": "45+"}]
  },
  "screens": {
   "onboarding_kind": {"platforms": ["ios", "android"], "doc": "First start: what do you read?"},
@@ -105,11 +109,13 @@
  "events": {
   "app_opened": {"platforms": ["ios", "android", "desktop"], "doc": "A cold start.", "props": {"first_run": {"type": "bool", "optional": true}}},
   "tab_selected": {"platforms": ["ios", "android"], "doc": "A tab is tapped.", "props": {"tab": {"type": "enum", "of": "tab"}}},
+  "welcome_action": {"platforms": ["ios", "android"], "doc": "A button on the Welcome screen is tapped.", "props": {"action": {"type": "enum", "of": "welcome_action"}}},
+  "welcome_install_done": {"platforms": ["ios", "android"], "doc": "Adding the Akidev source list from Welcome ends.", "props": {"ok": {"type": "bool"}, "installed_bucket": {"type": "bucket", "of": "count"}, "wait_bucket": {"type": "bucket", "of": "wait_seconds"}}},
   "reader_kind_chosen": {"platforms": ["ios", "android"], "doc": "Onboarding or Settings.", "props": {"kind": {"type": "enum", "of": "reader_kind"}, "first_time": {"type": "bool"}}},
   "deep_link_opened": {"platforms": ["ios", "android"], "doc": "The app opens from a link.", "props": {"kind": {"type": "enum", "of": "deep_link_kind"}}},
-  "source_list_added": {"platforms": ["ios", "android"], "doc": "A source list is added.", "props": {"kind": {"type": "enum", "of": "source_list_kind"}, "via": {"type": "enum", "of": "source_list_via"}, "ok": {"type": "bool"}}},
+  "source_list_added": {"platforms": ["ios", "android"], "doc": "A source list is added.", "props": {"kind": {"type": "enum", "of": "source_list_kind"}, "via": {"type": "enum", "of": "source_list_via"}, "ok": {"type": "bool"}, "failure": {"type": "enum", "of": "error_kind", "optional": true}}},
   "source_list_removed": {"platforms": ["ios", "android"], "doc": "A source list is removed."},
-  "source_installed": {"platforms": ["ios", "android"], "doc": "A source is installed.", "props": {"via": {"type": "enum", "of": "source_install_via"}, "ok": {"type": "bool"}}},
+  "source_installed": {"platforms": ["ios", "android"], "doc": "A source is installed.", "props": {"via": {"type": "enum", "of": "source_install_via"}, "ok": {"type": "bool"}, "failure": {"type": "enum", "of": "error_kind", "optional": true}}},
   "source_removed": {"platforms": ["ios", "android"], "doc": "A source is removed."},
   "source_signed_in": {"platforms": ["ios", "android"], "doc": "Sign-in to a source was tried.", "props": {"ok": {"type": "bool"}}},
   "source_setting_changed": {"platforms": ["ios", "android"], "doc": "A source's own setting changes (no names, no values)."},
@@ -123,6 +129,8 @@
   "cover_changed": {"platforms": ["ios", "android"], "doc": "A custom cover is set or cleared.", "props": {"action": {"type": "enum", "of": "cover_action"}}},
   "history_cleared": {"platforms": ["ios", "android"], "doc": "History is forgotten.", "props": {"scope": {"type": "enum", "of": "history_scope"}}},
   "chapter_started": {"platforms": ["ios", "android"], "doc": "The reader opens a chapter.", "props": {"mode": {"type": "enum", "of": "reading_mode"}, "from": {"type": "enum", "of": "origin"}, "resumed": {"type": "bool"}}},
+  "chapter_first_picture": {"platforms": ["ios", "android"], "doc": "The first picture of a chapter shows, measured from the moment the reader began opening it. Strip mode only.", "props": {"load_ms_bucket": {"type": "bucket", "of": "load_ms"}}},
+  "chapter_left": {"platforms": ["ios", "android"], "doc": "The reader is closed before the chapter is finished (pressing Home or closing the app is not counted). loaded is true when the page list arrived. continued is true when the chapter was reached by reading on. pictures_failed counts failed picture loads in this reading session (strip mode).", "props": {"mode": {"type": "enum", "of": "reading_mode"}, "loaded": {"type": "bool"}, "continued": {"type": "bool"}, "pictures_failed_bucket": {"type": "bucket", "of": "count"}, "how_far_bucket": {"type": "bucket", "of": "progress"}, "seconds_bucket": {"type": "bucket", "of": "seconds"}}},
   "chapter_finished": {"platforms": ["ios", "android"], "doc": "The last page of a chapter is reached.", "props": {"mode": {"type": "enum", "of": "reading_mode"}, "seconds_bucket": {"type": "bucket", "of": "seconds"}}},
   "reader_mode_changed": {"platforms": ["ios", "android"], "doc": "The person changes the reading mode.", "props": {"mode": {"type": "enum", "of": "reading_mode"}}},
   "reader_setting_changed": {"platforms": ["ios", "android"], "doc": "A reader setting changes.", "props": {"setting": {"type": "enum", "of": "reader_setting"}}},

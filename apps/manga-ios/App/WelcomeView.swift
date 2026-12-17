@@ -21,12 +21,13 @@ struct WelcomeView: View {
                 AkiButton(installing ? Copy.Sources.adding : Copy.Welcome.akidevSourcesButton, icon: "add", variant: .primary, fullWidth: true) {
                     guard !installing else { return }
                     installing = true
+                    Events.welcomeAction(action: .akidev)
                     Task {
                         await model.installAkidevSources(link: Copy.Welcome.akidevSourcesLink)
                         installing = false
                     }
                 }
-                AkiButton(Copy.Welcome.typeAddressButton, icon: "keyboard", fullWidth: true) { typing = true }
+                AkiButton(Copy.Welcome.typeAddressButton, icon: "keyboard", fullWidth: true) { Events.welcomeAction(action: .address); typing = true }
             }
             .padding(.top, 8)
             AkiText(Copy.Welcome.caption, .caption, tone: .muted, align: .center)

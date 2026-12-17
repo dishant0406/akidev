@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import live.akidev.manga.app.AppTab
 import live.akidev.manga.app.LocalApp
@@ -79,8 +80,10 @@ fun RepoAddSheet(pending: PendingRepo, onDismiss: () -> Unit) {
                     if (adding) return@AkiButton
                     adding = true
                     scope.launch {
+                        var listIsIn = false
                         try {
                             val added = model.engine.addRepo(pending.address)
+                            listIsIn = true
                             model.listAdded(pending.address, pending.via, true)
                             for (source in toInstall) {
                                 model.engine.installFromRepo(added.info.base, source.id)
@@ -90,7 +93,9 @@ fun RepoAddSheet(pending: PendingRepo, onDismiss: () -> Unit) {
                             model.tab = AppTab.Sources
                             onDismiss()
                         } catch (failure: Exception) {
-                            model.listAdded(pending.address, pending.via, false)
+                            if (failure is CancellationException) throw failure
+                            if (listIsIn) Events.sourceInstalled(AnalyticsSourceInstallVia.List, ok = false, failure = Analytics.errorKind(failure))
+                            else model.listAdded(pending.address, pending.via, false, failure)
                             preview = RepoPreview.Failed(describe(failure, Copy.Sources.couldNotAddRepository))
                         }
                         adding = false

@@ -80,7 +80,7 @@ fun SourceAddSheet(address: String?, onDismiss: () -> Unit) {
                 model.tab = AppTab.Sources
                 onDismiss()
             } catch (failure: Exception) {
-                Events.sourceInstalled(if (address != null) AnalyticsSourceInstallVia.Link else AnalyticsSourceInstallVia.File, ok = false)
+                Events.sourceInstalled(if (address != null) AnalyticsSourceInstallVia.Link else AnalyticsSourceInstallVia.File, ok = false, failure = Analytics.errorKind(failure))
                 step = PasteStep.Failed(describe(failure))
             }
             installing = false

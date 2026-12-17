@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -192,8 +193,8 @@ class AppModel(private val context: Context) {
     }
 
     /** A source list was added (or could not be): only whether it is Akidev's own list, never its address. */
-    fun listAdded(address: String, via: AnalyticsSourceListVia, ok: Boolean) {
-        Events.sourceListAdded(if (address == Copy.Welcome.akidevSourcesLink) AnalyticsSourceListKind.Akidev else AnalyticsSourceListKind.Custom, via, ok)
+    fun listAdded(address: String, via: AnalyticsSourceListVia, ok: Boolean, failure: Throwable? = null) {
+        Events.sourceListAdded(if (address == Copy.Welcome.akidevSourcesLink) AnalyticsSourceListKind.Akidev else AnalyticsSourceListKind.Custom, via, ok, failure?.let(Analytics::errorKind))
     }
 
     fun removeSource(id: String) {
@@ -210,17 +211,28 @@ class AppModel(private val context: Context) {
 
     /** Adds the Akidev source list and installs all its sources in one go. If that fails, the usual add sheet opens so the person sees why. */
     suspend fun installAkidevSources(link: String) {
+        var listIsIn = false
+        var installed = 0
+        val began = System.currentTimeMillis()
+        val seconds = { ((System.currentTimeMillis() - began) / 1000).toInt() }
         try {
             val view = engine.addRepo(link)
+            listIsIn = true
             listAdded(link, AnalyticsSourceListVia.Button, true)
             for (source in view.sources) {
                 if (!source.nsfw && (source.state == SourceState.NOT_INSTALLED || source.state == SourceState.UPDATE_AVAILABLE)) {
                     engine.installFromRepo(view.info.base, source.id)
                     Events.sourceInstalled(AnalyticsSourceInstallVia.List, ok = true)
+                    installed++
                 }
             }
+            Events.welcomeInstallDone(ok = true, installed = installed, wait = seconds())
             refresh()
         } catch (failure: Exception) {
+            if (failure is CancellationException) throw failure
+            Events.welcomeInstallDone(ok = false, installed = installed, wait = seconds())
+            if (listIsIn) Events.sourceInstalled(AnalyticsSourceInstallVia.List, ok = false, failure = Analytics.errorKind(failure))
+            else listAdded(link, AnalyticsSourceListVia.Button, false, failure)
             refresh()
             propose(link, AnalyticsSourceListVia.Button)
         }

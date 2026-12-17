@@ -22,7 +22,7 @@ struct ReaderView: View {
             if !model.segments.isEmpty {
                 switch model.mode {
                 case .strip: StripReader(model: model)
-                case .paged, .rtl: PagedReader(model: model, close: { dismiss() })
+                case .paged, .rtl: PagedReader(model: model, close: { close() })
                 }
             } else if let error = model.error {
                 AkiEmptyState(title: error.title, message: error.message, action: (Copy.Home.tryAgain, { Task { await model.open(model.current, page: model.page, offset: 0) } }))
@@ -55,10 +55,16 @@ struct ReaderView: View {
         .onDisappear { model.flush(); UIApplication.shared.isIdleTimerDisabled = false; AppDelegate.lock(.portrait); AppDelegate.lock(OrientationLock.auto.mask) }
     }
 
+    /// Closes the reader, saying first how far the person got.
+    private func close() {
+        model.left()
+        dismiss()
+    }
+
     private var topBar: some View {
         AkiGlassGroup(spacing: 12) {
             HStack(spacing: 12) {
-                AkiIconButton(symbol: "back", label: Copy.Series.back, onMedia: true, scrim: Aki.scrimStrong) { dismiss() }
+                AkiIconButton(symbol: "back", label: Copy.Series.back, onMedia: true, scrim: Aki.scrimStrong) { close() }
                 AkiTap(action: { sheet = .chapters }) {
                     VStack(alignment: .leading, spacing: 0) {
                         AkiText(model.ref.title, .captionStrong, tone: .onMedia, lines: 1)
@@ -320,7 +326,7 @@ private struct StripRows: View {
         ForEach(items) { item in
             switch item.kind {
             case .page(let index, let url, let headers):
-                AkiImage(url: url, headers: headers, placeholder: model.aspects[url].map { 1 / $0 } ?? model.typicalHeightRatio, onAspect: { model.noteAspect($0, of: url) }, pageNumber: index)
+                AkiImage(url: url, headers: headers, placeholder: model.aspects[url].map { 1 / $0 } ?? model.typicalHeightRatio, onAspect: { model.noteAspect($0, of: url) }, onResult: { model.pictureResult($0) }, pageNumber: index)
                     .frame(width: width)
                     .onGeometryChange(for: RowSpan.self) { RowSpan(frame: $0.frame(in: .scrollView)) } action: { span in
                         if span != .off { model.report(chapter: item.chapter, page: index, offset: span.offset) }
@@ -348,7 +354,7 @@ private struct StripRows: View {
                 if let note { AkiText(note, .caption, tone: .muted) }
             } else {
                 AkiText(Copy.Reader.youAreUpToDate, .title, tone: .onMedia).accessibilityAddTraits(.isHeader)
-                AkiButton(Copy.Reader.backToSeries) { dismiss() }.padding(.top, 6)
+                AkiButton(Copy.Reader.backToSeries) { model.left(); dismiss() }.padding(.top, 6)
             }
         }
         .frame(width: width)

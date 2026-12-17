@@ -51,7 +51,7 @@ fun RepoScreen(repo: RepoInfo) {
                 model.refresh()
                 load()
             } catch (failure: Exception) {
-                Events.sourceInstalled(AnalyticsSourceInstallVia.List, ok = false)
+                Events.sourceInstalled(AnalyticsSourceInstallVia.List, ok = false, failure = Analytics.errorKind(failure))
                 error = describe(failure)
             }
             working = working - source.id

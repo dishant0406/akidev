@@ -96,7 +96,7 @@ fun StripReader(reader: ReaderModel) {
                     when (val row = rows[index]) {
                         is Row.Page -> AkiImage(
                             row.url, Modifier.fillMaxWidth(), row.headers, placeholder = reader.aspects[row.url]?.let { 1 / it } ?: reader.typicalHeightRatio,
-                            onAspect = { reader.noteAspect(it, row.url) }, pageNumber = row.index, description = Copy.Series.pageNumber(row.index + 1),
+                            onAspect = { reader.noteAspect(it, row.url) }, onResult = reader::pictureResult, pageNumber = row.index, description = Copy.Series.pageNumber(row.index + 1),
                         )
                         is Row.End -> ChapterEnd(reader, row.segment)
                     }

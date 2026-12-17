@@ -42,12 +42,13 @@ fun WelcomeScreen() {
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AkiButton(if (installing) Copy.Sources.adding else Copy.Welcome.akidevSourcesButton, Modifier.fillMaxWidth(), icon = "add", variant = AkiButtonVariant.Primary, fullWidth = true, enabled = !installing) {
                 installing = true
+                Events.welcomeAction(AnalyticsWelcomeAction.Akidev)
                 scope.launch {
                     model.installAkidevSources(Copy.Welcome.akidevSourcesLink)
                     installing = false
                 }
             }
-            AkiButton(Copy.Welcome.typeAddressButton, Modifier.fillMaxWidth(), icon = "keyboard", fullWidth = true) { typing = true }
+            AkiButton(Copy.Welcome.typeAddressButton, Modifier.fillMaxWidth(), icon = "keyboard", fullWidth = true) { Events.welcomeAction(AnalyticsWelcomeAction.Address); typing = true }
         }
         AkiText(Copy.Welcome.caption, AkiTextStyle.Caption, tone = AkiTone.Muted, align = TextAlign.Center)
     }

@@ -12,6 +12,8 @@ struct AkiImage: View {
     var free = false
     /// Told the width-to-height ratio once known (the reader needs it to restore a position).
     var onAspect: ((CGFloat) -> Void)?
+    /// Told whether the picture arrived or failed (the reader counts these).
+    var onResult: ((Bool) -> Void)?
     /// A reader page: the dark placeholder with its number and a way to retry, instead of the plain cover block.
     var pageNumber: Int?
     @State private var image: UIImage?
@@ -67,14 +69,17 @@ struct AkiImage: View {
         if let kept = ImageLoader.shared.cached(parsed, widthPx: max(widthPoints, 1) * scale) {
             image = kept
             onAspect?(kept.size.width / kept.size.height)
+            onResult?(true)
             return
         }
         let loaded = await ImageLoader.shared.image(parsed, headers: headers, widthPx: max(widthPoints, 1) * scale)
         if let loaded {
             image = loaded
             onAspect?(loaded.size.width / loaded.size.height)
+            onResult?(true)
         } else {
             failed = true
+            onResult?(false)
         }
     }
 }

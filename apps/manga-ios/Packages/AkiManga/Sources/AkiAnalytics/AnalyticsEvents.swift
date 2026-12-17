@@ -11,6 +11,11 @@ public enum AnalyticsTab: String {
     case manga = "manga"
 }
 
+public enum AnalyticsWelcomeAction: String {
+    case akidev = "akidev"
+    case address = "address"
+}
+
 public enum AnalyticsReaderKind: String {
     case manga = "manga"
     case books = "books"
@@ -34,6 +39,22 @@ public enum AnalyticsSourceListVia: String {
     case deepLink = "deep_link"
     case qr = "qr"
     case paste = "paste"
+}
+
+public enum AnalyticsErrorKind: String {
+    case network = "network"
+    case timeout = "timeout"
+    case blocked = "blocked"
+    case parse = "parse"
+    case notFound = "not_found"
+    case storage = "storage"
+    case auth = "auth"
+    case other = "other"
+    case loadFailed = "load_failed"
+    case busy = "busy"
+    case playFailed = "play_failed"
+    case noSource = "no_source"
+    case catalogueUnreachable = "catalogue_unreachable"
 }
 
 public enum AnalyticsSourceInstallVia: String {
@@ -105,22 +126,6 @@ public enum AnalyticsDownloadFrom: String {
 public enum AnalyticsDownloadScope: String {
     case chapter = "chapter"
     case all = "all"
-}
-
-public enum AnalyticsErrorKind: String {
-    case network = "network"
-    case timeout = "timeout"
-    case blocked = "blocked"
-    case parse = "parse"
-    case notFound = "not_found"
-    case storage = "storage"
-    case auth = "auth"
-    case other = "other"
-    case loadFailed = "load_failed"
-    case busy = "busy"
-    case playFailed = "play_failed"
-    case noSource = "no_source"
-    case catalogueUnreachable = "catalogue_unreachable"
 }
 
 public enum AnalyticsPicksOpenFrom: String {
@@ -287,6 +292,9 @@ private let countBuckets: [(Int, String)] = [(0, "0"), (1, "1"), (2, "2-5"), (6,
 private let msBuckets: [(Int, String)] = [(0, "<500"), (500, "500-2000"), (2000, "2000+")]
 private let secondsBuckets: [(Int, String)] = [(0, "<60"), (60, "60-300"), (300, "300-900"), (900, "900+")]
 private let rankBuckets: [(Int, String)] = [(1, "1"), (2, "2-3"), (4, "4-12")]
+private let loadMsBuckets: [(Int, String)] = [(0, "<1000"), (1000, "1000-2999"), (3000, "3000-7999"), (8000, "8000+")]
+private let progressBuckets: [(Int, String)] = [(0, "0-24"), (25, "25-49"), (50, "50-74"), (75, "75+")]
+private let waitSecondsBuckets: [(Int, String)] = [(0, "<5"), (5, "5-14"), (15, "15-44"), (45, "45+")]
 
 /// One function per event in events.json. Call these, never `Analytics.track` with a string.
 public enum Events {
@@ -306,6 +314,22 @@ public enum Events {
         Analytics.track("tab_selected", p)
     }
 
+    /// A button on the Welcome screen is tapped.
+    public static func welcomeAction(action: AnalyticsWelcomeAction) {
+        var p: [String: Any] = [:]
+        p["action"] = action.rawValue
+        Analytics.track("welcome_action", p)
+    }
+
+    /// Adding the Akidev source list from Welcome ends.
+    public static func welcomeInstallDone(ok: Bool, installed: Int, wait: Int) {
+        var p: [String: Any] = [:]
+        p["ok"] = ok
+        p["installed_bucket"] = bucket(installed, countBuckets)
+        p["wait_bucket"] = bucket(wait, waitSecondsBuckets)
+        Analytics.track("welcome_install_done", p)
+    }
+
     /// Onboarding or Settings.
     public static func readerKindChosen(kind: AnalyticsReaderKind, firstTime: Bool) {
         var p: [String: Any] = [:]
@@ -322,11 +346,12 @@ public enum Events {
     }
 
     /// A source list is added.
-    public static func sourceListAdded(kind: AnalyticsSourceListKind, via: AnalyticsSourceListVia, ok: Bool) {
+    public static func sourceListAdded(kind: AnalyticsSourceListKind, via: AnalyticsSourceListVia, ok: Bool, failure: AnalyticsErrorKind? = nil) {
         var p: [String: Any] = [:]
         p["kind"] = kind.rawValue
         p["via"] = via.rawValue
         p["ok"] = ok
+        if let failure { p["failure"] = failure.rawValue }
         Analytics.track("source_list_added", p)
     }
 
@@ -336,10 +361,11 @@ public enum Events {
     }
 
     /// A source is installed.
-    public static func sourceInstalled(via: AnalyticsSourceInstallVia, ok: Bool) {
+    public static func sourceInstalled(via: AnalyticsSourceInstallVia, ok: Bool, failure: AnalyticsErrorKind? = nil) {
         var p: [String: Any] = [:]
         p["via"] = via.rawValue
         p["ok"] = ok
+        if let failure { p["failure"] = failure.rawValue }
         Analytics.track("source_installed", p)
     }
 
@@ -433,6 +459,25 @@ public enum Events {
         p["from"] = from.rawValue
         p["resumed"] = resumed
         Analytics.track("chapter_started", p)
+    }
+
+    /// The first picture of a chapter shows, measured from the moment the reader began opening it. Strip mode only.
+    public static func chapterFirstPicture(loadMs: Int) {
+        var p: [String: Any] = [:]
+        p["load_ms_bucket"] = bucket(loadMs, loadMsBuckets)
+        Analytics.track("chapter_first_picture", p)
+    }
+
+    /// The reader is closed before the chapter is finished (pressing Home or closing the app is not counted). loaded is true when the page list arrived. continued is true when the chapter was reached by reading on. pictures_failed counts failed picture loads in this reading session (strip mode).
+    public static func chapterLeft(mode: AnalyticsReadingMode, loaded: Bool, continued: Bool, picturesFailed: Int, howFar: Int, seconds: Int) {
+        var p: [String: Any] = [:]
+        p["mode"] = mode.rawValue
+        p["loaded"] = loaded
+        p["continued"] = continued
+        p["pictures_failed_bucket"] = bucket(picturesFailed, countBuckets)
+        p["how_far_bucket"] = bucket(howFar, progressBuckets)
+        p["seconds_bucket"] = bucket(seconds, secondsBuckets)
+        Analytics.track("chapter_left", p)
     }
 
     /// The last page of a chapter is reached.

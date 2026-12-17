@@ -84,6 +84,11 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
     private val peeked = HashSet<String>()
     private var openedBefore = false
     private var startedMs = 0L
+    private val openedMs = System.currentTimeMillis()
+    private var openBeganMs = 0L
+    private var firstPicturePending = false
+    private var picturesFailed = 0
+    private var continued = false
 
     /** The width of the screen in pixels, set by the screen, for the size pictures are fetched at ahead of being shown. */
     var screenWidthPx = 1080
@@ -145,6 +150,7 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
         error = null
         val first = !openedBefore
         openedBefore = true
+        val began = System.currentTimeMillis()
         try {
             val list = pageList(chapterId)
             val at = page.coerceIn(0, maxOf(list.images.size - 1, 0))
@@ -160,11 +166,22 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
             restoreToken += 1
             latest = Triple(chapterId, at, offset)
             prefetchNewer()
+            continued = false
+            openBeganMs = began
+            firstPicturePending = true
             started(if (first) AnalyticsOrigin.Series else AnalyticsOrigin.Reader, resumed = at > 0 || offset > 0.0)
         } catch (failure: Exception) {
             error = describe(failure)
             Events.readerFailed(Analytics.errorKind(failure))
         }
+    }
+
+    /** A picture on screen arrived or failed: the first one that arrives ends the wait for the chapter, and the failures are counted. */
+    fun pictureResult(ok: Boolean) {
+        if (!ok) { picturesFailed++; return }
+        if (!firstPicturePending) return
+        firstPicturePending = false
+        Events.chapterFirstPicture((System.currentTimeMillis() - openBeganMs).toInt())
     }
 
     private fun started(from: AnalyticsOrigin, resumed: Boolean) {
@@ -305,6 +322,7 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
             if (at in 0 until was) finish(current)
             current = chapter
             prefetchNewer()
+            continued = true
             started(AnalyticsOrigin.Reader, resumed = false)
         }
         if (this.page != page) this.page = page
@@ -343,8 +361,15 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
     /** Writes the position down now. */
     fun flush() {
         saveJob?.cancel()
-        val (chapter, page, offset) = latest ?: return
+        // The reader is closing. Say how far the person got without finishing, or that the pages never showed.
+        val seconds = { since: Long -> ((System.currentTimeMillis() - since) / 1000).toInt() }
+        val (chapter, page, offset) = latest ?: run {
+            Events.chapterLeft(mode.analytic, loaded = false, continued = false, picturesFailed = picturesFailed, howFar = 0, seconds = seconds(openedMs))
+            return
+        }
         if (chapter in finished) return
+        val total = segments.firstOrNull { it.chapterId == chapter }?.pages?.images?.size ?: 0
+        Events.chapterLeft(mode.analytic, loaded = true, continued = continued, picturesFailed = picturesFailed, howFar = if (total > 0) minOf((page + 1) * 100 / total, 100) else 0, seconds = seconds(startedMs))
         runCatching { engine.setProgress(ref.source, ref.id, chapter, page.toUInt(), offset, false) }
     }
 }

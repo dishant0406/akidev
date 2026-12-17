@@ -38,6 +38,8 @@ fun AkiImage(
     fill: Boolean = false,
     free: Boolean = false,
     onAspect: ((Float) -> Unit)? = null,
+    /** Told whether the picture arrived or failed (the reader counts these). */
+    onResult: ((Boolean) -> Unit)? = null,
     /** A reader page: a placeholder with its number and a way to retry, instead of the plain block. */
     pageNumber: Int? = null,
     /** What a screen reader says about the picture. Leave it null when the title is written next to it: then the picture is decoration. */
@@ -54,9 +56,13 @@ fun AkiImage(
         if (url == null || widthPx == 0) return@LaunchedEffect
         failed = false
         val found = AkiImageLoader.cached(url, widthPx) ?: AkiImageLoader.image(url, headers, widthPx)
-        if (found == null) failed = true else {
+        if (found == null) {
+            failed = true
+            onResult?.invoke(false)
+        } else {
             loaded = found
             onAspect?.invoke(found.width.toFloat() / found.height)
+            onResult?.invoke(true)
         }
     }
 

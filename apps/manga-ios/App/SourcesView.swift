@@ -189,7 +189,7 @@ struct RepoScreen: View {
             model.refresh()
             await load()
         } catch {
-            Events.sourceInstalled(via: .list, ok: false)
+            Events.sourceInstalled(via: .list, ok: false, failure: errorKind(error))
             self.error = describe(error, Copy.Sources.couldNotAddSource)
         }
     }

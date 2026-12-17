@@ -203,8 +203,8 @@ final class AppModel {
     }
 
     /// Reports a source list added (or failing to be): `akidev` for our own list, `custom` for any other. The address itself is never sent.
-    func reportRepoAdded(_ address: String, via: AnalyticsSourceListVia, ok: Bool) {
-        Events.sourceListAdded(kind: address == Copy.Welcome.akidevSourcesLink ? .akidev : .custom, via: via, ok: ok)
+    func reportRepoAdded(_ address: String, via: AnalyticsSourceListVia, ok: Bool, failure: Error? = nil) {
+        Events.sourceListAdded(kind: address == Copy.Welcome.akidevSourcesLink ? .akidev : .custom, via: via, ok: ok, failure: failure.map { errorKind($0) })
     }
 
     func removeSource(_ id: String) {
@@ -221,16 +221,25 @@ final class AppModel {
 
     /// Adds the Akidev source list and installs all its sources in one go. If that fails, the usual add sheet opens so the person sees why.
     func installAkidevSources(link: String) async {
+        var listIsIn = false
+        var installed = 0
+        let began = Date()
         do {
             let view = try await engine.addRepo(link: link)
+            listIsIn = true
             reportRepoAdded(link, via: .button, ok: true)
             for source in view.sources where !source.nsfw && (source.state == .notInstalled || source.state == .updateAvailable) {
                 _ = try await engine.installFromRepo(base: view.info.base, source: source.id)
                 Events.sourceInstalled(via: .list, ok: true)
+                installed += 1
             }
+            Events.welcomeInstallDone(ok: true, installed: installed, wait: Int(Date().timeIntervalSince(began)))
             refresh()
         } catch {
-            reportRepoAdded(link, via: .button, ok: false)
+            if error is CancellationError { return }
+            Events.welcomeInstallDone(ok: false, installed: installed, wait: Int(Date().timeIntervalSince(began)))
+            if listIsIn { Events.sourceInstalled(via: .list, ok: false, failure: errorKind(error)) }
+            else { reportRepoAdded(link, via: .button, ok: false, failure: error) }
             refresh()
             propose(link: link, via: .button)
         }

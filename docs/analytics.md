@@ -53,3 +53,7 @@ Things to know when you read them:
 - **The phone apps do not send `first_run` on `app_opened`.** The first session funnel starts at the first reader choice.
 - **A new event gets a tile in the same change.** If you add an event to `events.json`, add or extend a tile on the matching dashboard.
 
+## Phone events for finding drop-off (2026-12-17)
+
+`welcome_action`, `welcome_install_done`, `chapter_first_picture` and `chapter_left` need a new release (1.13). The `failure` kind on `source_list_added` and `source_installed` does too. Version 1.12 cannot send them. Read them as a funnel: `welcome` screen views, then `welcome_action`, then `welcome_install_done` with `ok`. For chapters: `chapter_started`, then `chapter_first_picture`, then `chapter_finished` or `chapter_left`.
+

@@ -63,11 +63,13 @@ The full list of screens and events, written from `content/analytics/events.json
 |---|---|---|---|
 | `app_opened` | ios, android, desktop | A cold start. | `first_run`: true or false (optional) |
 | `tab_selected` | ios, android | A tab is tapped. | `tab`: one of `home`, `library`, `books`, `updates`, `sources`, `browse`, `manga` |
+| `welcome_action` | ios, android | A button on the Welcome screen is tapped. | `action`: one of `akidev`, `address` |
+| `welcome_install_done` | ios, android | Adding the Akidev source list from Welcome ends. | `ok`: true or false<br>`installed_bucket`: a count as a bucket: `0`, `1`, `2-5`, `6-20`, `21+`<br>`wait_bucket`: a count as a bucket: `<5`, `5-14`, `15-44`, `45+` |
 | `reader_kind_chosen` | ios, android | Onboarding or Settings. | `kind`: one of `manga`, `books`<br>`first_time`: true or false |
 | `deep_link_opened` | ios, android | The app opens from a link. | `kind`: one of `source_list`, `series`, `book`, `other` |
-| `source_list_added` | ios, android | A source list is added. | `kind`: one of `akidev`, `custom`<br>`via`: one of `button`, `typed`, `deep_link`, `qr`, `paste`<br>`ok`: true or false |
+| `source_list_added` | ios, android | A source list is added. | `kind`: one of `akidev`, `custom`<br>`via`: one of `button`, `typed`, `deep_link`, `qr`, `paste`<br>`ok`: true or false<br>`failure`: one of `network`, `timeout`, `blocked`, `parse`, `not_found`, `storage`, `auth`, `other`, `load_failed`, `busy`, `play_failed`, `no_source`, `catalogue_unreachable` (optional) |
 | `source_list_removed` | ios, android | A source list is removed. | - |
-| `source_installed` | ios, android | A source is installed. | `via`: one of `list`, `file`, `link`<br>`ok`: true or false |
+| `source_installed` | ios, android | A source is installed. | `via`: one of `list`, `file`, `link`<br>`ok`: true or false<br>`failure`: one of `network`, `timeout`, `blocked`, `parse`, `not_found`, `storage`, `auth`, `other`, `load_failed`, `busy`, `play_failed`, `no_source`, `catalogue_unreachable` (optional) |
 | `source_removed` | ios, android | A source is removed. | - |
 | `source_signed_in` | ios, android | Sign-in to a source was tried. | `ok`: true or false |
 | `source_setting_changed` | ios, android | A source's own setting changes (no names, no values). | - |
@@ -81,6 +83,8 @@ The full list of screens and events, written from `content/analytics/events.json
 | `cover_changed` | ios, android | A custom cover is set or cleared. | `action`: one of `set`, `cleared` |
 | `history_cleared` | ios, android | History is forgotten. | `scope`: one of `series`, `all` |
 | `chapter_started` | ios, android | The reader opens a chapter. | `mode`: one of `strip`, `paged`, `rtl`<br>`from`: one of `home`, `library`, `updates`, `search`, `picks`, `history`, `series`, `reader`, `deep_link`, `other`<br>`resumed`: true or false |
+| `chapter_first_picture` | ios, android | The first picture of a chapter shows, measured from the moment the reader began opening it. Strip mode only. | `load_ms_bucket`: a count as a bucket: `<1000`, `1000-2999`, `3000-7999`, `8000+` |
+| `chapter_left` | ios, android | The reader is closed before the chapter is finished (pressing Home or closing the app is not counted). loaded is true when the page list arrived. continued is true when the chapter was reached by reading on. pictures_failed counts failed picture loads in this reading session (strip mode). | `mode`: one of `strip`, `paged`, `rtl`<br>`loaded`: true or false<br>`continued`: true or false<br>`pictures_failed_bucket`: a count as a bucket: `0`, `1`, `2-5`, `6-20`, `21+`<br>`how_far_bucket`: a count as a bucket: `0-24`, `25-49`, `50-74`, `75+`<br>`seconds_bucket`: a count as a bucket: `<60`, `60-300`, `300-900`, `900+` |
 | `chapter_finished` | ios, android | The last page of a chapter is reached. | `mode`: one of `strip`, `paged`, `rtl`<br>`seconds_bucket`: a count as a bucket: `<60`, `60-300`, `300-900`, `900+` |
 | `reader_mode_changed` | ios, android | The person changes the reading mode. | `mode`: one of `strip`, `paged`, `rtl` |
 | `reader_setting_changed` | ios, android | A reader setting changes. | `setting`: one of `background`, `orientation`, `invert_taps`, `auto_scroll_speed`, `keep_awake` |

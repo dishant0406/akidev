@@ -92,7 +92,7 @@ struct SourceAddSheet: View {
             model.tab = .sources
             dismiss()
         } catch {
-            Events.sourceInstalled(via: address == nil ? .file : .link, ok: false)
+            Events.sourceInstalled(via: address == nil ? .file : .link, ok: false, failure: errorKind(error))
             self.error = describe(error, Copy.Sources.couldNotAddSource)
         }
     }

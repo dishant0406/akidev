@@ -90,6 +90,12 @@ final class ReaderModel {
     @ObservationIgnored private var peeked: Set<String> = []
     /// When the chapter on screen was opened, for how long it took to read, and whether any chapter was opened yet (the first one comes from the series page).
     @ObservationIgnored private var startedAt = Date()
+    @ObservationIgnored private let openedAt = Date()
+    @ObservationIgnored private var openBegan = Date()
+    @ObservationIgnored private var firstPicturePending = false
+    @ObservationIgnored private var picturesFailed = 0
+    @ObservationIgnored private var continued = false
+    @ObservationIgnored private var leftSent = false
     @ObservationIgnored private var openedAny = false
 
     init(engine: Engine, ref: SeriesRef, chapters: [ChapterEntry], start: ReaderTarget) {
@@ -142,6 +148,7 @@ final class ReaderModel {
     func open(_ chapterID: String, page: Int, offset: Double) async {
         autoScrolling = false
         error = nil
+        let began = Date()
         do {
             let list = try await pageList(chapterID)
             let at = min(max(page, 0), max(list.images.count - 1, 0))
@@ -159,6 +166,9 @@ final class ReaderModel {
             prefetchNewer()
             Events.chapterStarted(mode: mode.analytics, from: openedAny ? .reader : Analytics.seriesFrom, resumed: at > 0 || offset > 0)
             openedAny = true
+            continued = false
+            openBegan = began
+            firstPicturePending = true
             startedAt = Date()
         } catch {
             Events.readerFailed(kind: errorKind(error))
@@ -282,6 +292,7 @@ final class ReaderModel {
             }
             current = chapter
             startedAt = Date()
+            continued = true
             Events.chapterStarted(mode: mode.analytics, from: .reader, resumed: false)
             prefetchNewer()
         }
@@ -295,6 +306,28 @@ final class ReaderModel {
             peekShapes(segment.pages, from: max(page - 3, 0), count: 18)
             if mode == .strip, page >= segment.pages.images.count - 3 { Task { await appendNewerIfNeeded() } }
         }
+    }
+
+    /// The person closes the reader. Says how far they got without finishing, or that the pages never showed. Called from the close buttons only:
+    /// the view also disappears when a sheet opens over it, and that is not leaving.
+    func left() {
+        guard !leftSent else { return }
+        leftSent = true
+        guard let latest else {
+            Events.chapterLeft(mode: mode.analytics, loaded: false, continued: false, picturesFailed: picturesFailed, howFar: 0, seconds: Int(Date().timeIntervalSince(openedAt)))
+            return
+        }
+        guard !finished.contains(latest.chapter) else { return }
+        let total = segments.first { $0.chapterID == latest.chapter }?.pages.images.count ?? 0
+        Events.chapterLeft(mode: mode.analytics, loaded: true, continued: continued, picturesFailed: picturesFailed, howFar: total > 0 ? min((latest.page + 1) * 100 / total, 100) : 0, seconds: Int(Date().timeIntervalSince(startedAt)))
+    }
+
+    /// A picture on screen arrived or failed: the first one that arrives ends the wait for the chapter, and the failures are counted.
+    func pictureResult(_ ok: Bool) {
+        guard ok else { picturesFailed += 1; return }
+        guard firstPicturePending else { return }
+        firstPicturePending = false
+        Events.chapterFirstPicture(loadMs: Int(Date().timeIntervalSince(openBegan) * 1000))
     }
 
     /// The end of a chapter has been reached.

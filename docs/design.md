@@ -1610,3 +1610,13 @@ Basically, both can now change with no app release. We write them in PostHog, an
 - **The hidden targeting flag.** PostHog makes a flag for each survey, such as `survey-targeting-...-custom`, and the SDK shows the survey only if that flag is on. A draft survey has no such flag in the answer. It appears when the survey launches. A test server must serve it, or the survey never shows.
 - **Not built:** a delay before the sheet opens. Our survey sheet ignores PostHog's "popup delay" setting, so it opens at once.
 
+## Events for why people leave Welcome and why chapters are not finished (2026-12-17)
+
+The numbers said 79% of new readers add the source list but only 25% finish a chapter, and they could not say why. So we added events that show where the wait or the failure is.
+
+- **What we chose.** Two events on Welcome (`welcome_action`, `welcome_install_done`), a `failure` kind on the source events, and two on the reader (`chapter_first_picture`, `chapter_left`). All values are fixed lists, counts or buckets. No titles, no source names, no text.
+- **Why `chapter_first_picture` and not the time to the page list.** The wait the person feels is the first picture, not the list of addresses. The list can also come from memory and look instant. A picture result is reported by the picture component, so the reader counts what is really on screen.
+- **Why `chapter_left` is sent from the close buttons on iOS.** The reader view disappears when a sheet opens over it, so `onDisappear` sent four events in the first test. The close buttons send one. On Android the reader screen leaves the composition only when it closes, so it sends from there.
+- **Alternatives rejected.** A scroll event every few pages (too many events), and sending on app background (a person who presses Home and comes back would count as left). The cost: a person who presses Home and never returns is not counted. We read that group as started minus finished minus left.
+- **Trade-off.** `failure` still says `other` for most errors, because the Rust error holds only text. Fixing that is a separate change.
+
