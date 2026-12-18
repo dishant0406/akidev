@@ -823,30 +823,7 @@ impl Engine {
                 offered.name
             );
         }
-        let mut themes_changed = false;
-        for theme_id in &offered.requires {
-            anyhow::ensure!(
-                plain_name(theme_id),
-                "{theme_id} is not a name a theme may have"
-            );
-            let theme = index
-                .themes
-                .iter()
-                .find(|theme| &theme.id == theme_id)
-                .with_context(|| format!("the repository has no theme {theme_id}"))?;
-            let text = repo::fetch_file(base, &theme.path, &theme.sha256).await?;
-            serde_json::from_str::<serde_json::Value>(&text)
-                .with_context(|| format!("theme {theme_id} is not JSON"))?;
-            let path = self.dir.join("themes").join(format!("{theme_id}.json"));
-            if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
-                self.save("themes", theme_id, &text)
-                    .map_err(|error| anyhow::anyhow!("{error}"))?;
-                themes_changed = true;
-            }
-        }
-        if themes_changed {
-            self.reload();
-        }
+        self.ensure_themes(base, index, &offered.requires).await?;
         let text = repo::fetch_file(base, &offered.path, &offered.sha256).await?;
         let info = self
             .install_document(&text, false)
@@ -862,6 +839,79 @@ impl Engine {
         Ok(info)
     }
 
+    /// Installs these sources from a repository at the same time, after their themes (each downloaded once). The ids that
+    /// were installed go in `done`.
+    async fn install_together(
+        &self,
+        base: &str,
+        index: &repo::Index,
+        ids: &[&String],
+        done: &mut Vec<String>,
+    ) {
+        let themes: std::collections::BTreeSet<String> = index
+            .sources
+            .iter()
+            .filter(|offered| ids.contains(&&offered.id))
+            .flat_map(|offered| offered.requires.clone())
+            .collect();
+        // A theme that cannot be had fails the sources that need it, one by one, below.
+        let _ = self
+            .ensure_themes(base, index, &themes.into_iter().collect::<Vec<_>>())
+            .await;
+        let results =
+            futures::future::join_all(ids.iter().map(|id| self.install_one(base, index, id))).await;
+        for (id, result) in ids.iter().zip(results) {
+            if result.is_ok() {
+                done.push((*id).clone());
+            }
+        }
+    }
+
+    /// Makes the themes a source extends the ones the repository offers. A theme this phone already has, byte for byte
+    /// (the index gives each one's hash), is not downloaded again; the ones that are missing are downloaded at the same time.
+    async fn ensure_themes(
+        &self,
+        base: &str,
+        index: &repo::Index,
+        ids: &[String],
+    ) -> anyhow::Result<()> {
+        let mut wanted: Vec<&repo::IndexTheme> = Vec::new();
+        for theme_id in ids {
+            anyhow::ensure!(
+                plain_name(theme_id),
+                "{theme_id} is not a name a theme may have"
+            );
+            let theme = index
+                .themes
+                .iter()
+                .find(|theme| &theme.id == theme_id)
+                .with_context(|| format!("the repository has no theme {theme_id}"))?;
+            let path = self.dir.join("themes").join(format!("{theme_id}.json"));
+            let have = std::fs::read(path)
+                .is_ok_and(|bytes| repo::sha256_hex(&bytes).eq_ignore_ascii_case(&theme.sha256));
+            if !have && !wanted.iter().any(|asked| asked.id == theme.id) {
+                wanted.push(theme);
+            }
+        }
+        let texts = futures::future::join_all(
+            wanted
+                .iter()
+                .map(|theme| repo::fetch_file(base, &theme.path, &theme.sha256)),
+        )
+        .await;
+        for (theme, text) in wanted.iter().zip(texts) {
+            let text = text?;
+            serde_json::from_str::<serde_json::Value>(&text)
+                .with_context(|| format!("theme {} is not JSON", theme.id))?;
+            self.save("themes", &theme.id, &text)
+                .map_err(|error| anyhow::anyhow!("{error}"))?;
+        }
+        if !wanted.is_empty() {
+            self.reload();
+        }
+        Ok(())
+    }
+
     /// Makes what Akidev's list put on this phone follow the list: a source the list gained is installed, and a
     /// source it dropped is removed. The ids the list offered last time are kept, so a source a person removed by
     /// hand is not put back. A list with no sources is a broken list: it changes nothing. Ids that changed go in `changed`.
@@ -875,16 +925,23 @@ impl Engine {
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok());
+        let new: Vec<&String> = index
+            .sources
+            .iter()
+            .filter(|offered| {
+                seen.as_ref().is_none_or(|ids| !ids.contains(&offered.id))
+                    && !offered.nsfw
+                    && self.installed_version(&offered.id).is_none()
+            })
+            .map(|offered| &offered.id)
+            .collect();
+        self.install_together(base, index, &new, changed).await;
         let mut seen_now = Vec::new();
         for offered in &index.sources {
-            let is_new = seen.as_ref().is_none_or(|ids| !ids.contains(&offered.id));
-            if is_new && !offered.nsfw && self.installed_version(&offered.id).is_none() {
-                if self.install_one(base, index, &offered.id).await.is_err() {
-                    continue; // Not marked as seen, so the next sync tries again.
-                }
-                changed.push(offered.id.clone());
+            // A source that could not be installed is not marked as seen, so the next sync tries again.
+            if !new.contains(&&offered.id) || changed.contains(&offered.id) {
+                seen_now.push(offered.id.clone());
             }
-            seen_now.push(offered.id.clone());
         }
         for (id, origin) in self.store.origins().unwrap_or_default() {
             let dropped = !index.sources.iter().any(|offered| offered.id == id);
@@ -1320,27 +1377,29 @@ impl Engine {
     /// A repository that cannot be reached is skipped, not a failure.
     pub async fn update_sources(&self) -> Result<Vec<String>> {
         let mut updated = Vec::new();
-        for (base, _, _) in self.store.repos()? {
-            let Ok(fetched) = repo::fetch_index(&base).await else {
+        // Every list is asked for at the same time; what each one changes is then done one list after another.
+        let repos = self.store.repos()?;
+        let answers =
+            futures::future::join_all(repos.iter().map(|(base, _, _)| repo::fetch_index(base)))
+                .await;
+        for ((base, _, _), fetched) in repos.iter().zip(answers) {
+            let Ok(fetched) = fetched else {
                 continue;
             };
-            if is_akidev_list(&base) {
-                self.mirror_list(&base, &fetched.index, &mut updated).await;
+            if is_akidev_list(base) {
+                self.mirror_list(base, &fetched.index, &mut updated).await;
             }
+            let mut newer = Vec::new();
             for offered in &fetched.index.sources {
                 let Some((Some(origin), version)) = self.store.origin(&offered.id)? else {
                     continue;
                 };
-                if origin == base
-                    && version < offered.version
-                    && self
-                        .install_one(&base, &fetched.index, &offered.id)
-                        .await
-                        .is_ok()
-                {
-                    updated.push(offered.id.clone());
+                if origin == *base && version < offered.version {
+                    newer.push(&offered.id);
                 }
             }
+            self.install_together(base, &fetched.index, &newer, &mut updated)
+                .await;
         }
         Ok(updated)
     }
@@ -2199,18 +2258,29 @@ mod tests {
 
     /// Serves the files of a folder over plain http on this machine, and returns its address.
     async fn serve_folder(dir: PathBuf) -> String {
+        serve_counting_themes(dir).await.0
+    }
+
+    /// Like `serve_folder`, and also counts how many times a theme file was asked for.
+    async fn serve_counting_themes(dir: PathBuf) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
+        let theme_asks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = theme_asks.clone();
         tokio::spawn(async move {
             loop {
                 let (mut socket, _) = listener.accept().await.unwrap();
                 let dir = dir.clone();
+                let counted = counted.clone();
                 tokio::spawn(async move {
                     let mut buffer = vec![0u8; 4096];
                     let read = socket.read(&mut buffer).await.unwrap_or(0);
                     let head = String::from_utf8_lossy(&buffer[..read]).to_string();
                     let path = head.split_whitespace().nth(1).unwrap_or("/");
+                    if path.starts_with("/themes/") {
+                        counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    }
                     let (status, body) = match std::fs::read(dir.join(path.trim_start_matches('/')))
                     {
                         Ok(body) => ("200 OK", body),
@@ -2226,7 +2296,7 @@ mod tests {
                 });
             }
         });
-        address
+        (address, theme_asks)
     }
 
     /// Writes a list folder that offers exactly these sources, and returns its index.
@@ -2263,6 +2333,30 @@ mod tests {
             .collect();
         ids.sort();
         ids
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_theme_that_several_new_sources_need_is_downloaded_once_and_not_again() {
+        let temp = std::env::temp_dir().join(format!("akimanga-themes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        let (list_dir, data_dir) = (temp.join("list"), temp.join("data"));
+        let (address, theme_asks) = serve_counting_themes(list_dir.clone()).await;
+        let base = format!("{address}/");
+        let engine = Engine::new(data_dir.to_string_lossy().to_string()).unwrap();
+        let mut changed = Vec::new();
+
+        // Three new sources share one theme: it is downloaded once, and all three are installed.
+        let index = publish(&list_dir, &["a", "b", "c"]);
+        engine.mirror_list(&base, &index, &mut changed).await;
+        assert_eq!(installed(&engine), ["a", "b", "c"]);
+        assert_eq!(theme_asks.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+        // A fourth source arrives later: the theme the phone has (the same bytes) is not downloaded again.
+        let index = publish(&list_dir, &["a", "b", "c", "d"]);
+        engine.mirror_list(&base, &index, &mut changed).await;
+        assert_eq!(installed(&engine), ["a", "b", "c", "d"]);
+        assert_eq!(theme_asks.load(std::sync::atomic::Ordering::SeqCst), 1);
+        let _ = std::fs::remove_dir_all(&temp);
     }
 
     #[tokio::test(flavor = "multi_thread")]

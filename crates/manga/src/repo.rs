@@ -590,25 +590,36 @@ async fn read_index(base: &str) -> anyhow::Result<Option<(Vec<u8>, Index)>> {
         .map(|index| (bytes, index)))
 }
 
-/// Checks an index that was read, and its signature when it names a key.
-async fn checked(base: &str, bytes: Vec<u8>, index: Index) -> anyhow::Result<Fetched> {
+/// Checks an index that was read, and its signature when it names a key. `early` is the signature at the usual place
+/// (`index.json.sig` beside the index), when it was asked for while the index was read.
+async fn checked(
+    base: &str,
+    bytes: Vec<u8>,
+    index: Index,
+    early: Option<Vec<u8>>,
+) -> anyhow::Result<Fetched> {
     index.validate()?;
     let signed = match &index.key {
         Some(key) => {
-            let url = match (&index.sig_url, base.ends_with('/')) {
-                (Some(sig_url), _) => address_of(base, sig_url)?,
-                (None, true) => format!("{base}index.json.sig"),
-                (None, false) => {
-                    ensure!(
-                        !base.contains('?'),
-                        "the index names a key, and an address with a query needs a sig_url for the signature"
-                    );
-                    format!("{base}.sig")
+            let signature = match (&index.sig_url, base.ends_with('/'), early) {
+                (None, true, Some(signature)) => signature,
+                (sig_url, folder, _) => {
+                    let url = match (sig_url, folder) {
+                        (Some(sig_url), _) => address_of(base, sig_url)?,
+                        (None, true) => format!("{base}index.json.sig"),
+                        (None, false) => {
+                            ensure!(
+                                !base.contains('?'),
+                                "the index names a key, and an address with a query needs a sig_url for the signature"
+                            );
+                            format!("{base}.sig")
+                        }
+                    };
+                    get(&url, 4096)
+                        .await?
+                        .context("the index names a key but there is no index.json.sig")?
                 }
             };
-            let signature = get(&url, 4096)
-                .await?
-                .context("the index names a key but there is no index.json.sig")?;
             verify(&bytes, &String::from_utf8_lossy(&signature), key)?;
             true
         }
@@ -619,8 +630,20 @@ async fn checked(base: &str, bytes: Vec<u8>, index: Index) -> anyhow::Result<Fet
 
 /// Reads and checks the index at an address that was kept (see [`open`]).
 pub async fn fetch_index(base: &str) -> anyhow::Result<Fetched> {
-    let (bytes, index) = read_index(base).await?.context(NO_LIST)?;
-    checked(base, bytes, index).await
+    // A list in a folder keeps its signature at a known place, so it is asked for together with the list, not after it
+    // (one wait instead of two). A list that is not signed has nothing there, and that answer is dropped.
+    let (read, early) = tokio::join!(read_index(base), async {
+        if base.ends_with('/') {
+            get(&format!("{base}index.json.sig"), 4096)
+                .await
+                .ok()
+                .flatten()
+        } else {
+            None
+        }
+    });
+    let (bytes, index) = read?.context(NO_LIST)?;
+    checked(base, bytes, index, early).await
 }
 
 /// Opens what a person pasted: the first address `bases_of` offers that returns an index. Returns the
@@ -628,7 +651,7 @@ pub async fn fetch_index(base: &str) -> anyhow::Result<Fetched> {
 pub async fn open(link: &str) -> anyhow::Result<(String, Fetched)> {
     for base in bases_of(link)? {
         if let Some((bytes, index)) = read_index(&base).await? {
-            let fetched = checked(&base, bytes, index).await?;
+            let fetched = checked(&base, bytes, index, None).await?;
             return Ok((base, fetched));
         }
     }

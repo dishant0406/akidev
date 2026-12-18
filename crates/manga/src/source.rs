@@ -18,6 +18,10 @@ use std::sync::RwLock;
 /// per request (`chapters.repeat.size`) rather than reading part of the list and calling it complete.
 const MAX_CHAPTER_REQUESTS: u32 = 60;
 
+/// How long a list of titles (popular, new, search) may take to come. Such a page arrives in a second or two; a site that
+/// connects and then says nothing held the whole screen for the client's 30 seconds.
+const LISTING_WAIT: std::time::Duration = std::time::Duration::from_secs(12);
+
 /// What a request template's holes are filled with.
 #[derive(Default, Clone)]
 pub struct Holes {
@@ -538,7 +542,12 @@ impl Source {
     ) -> anyhow::Result<Page<Card>> {
         let list = list.with_context(|| format!("{} has no {what}", self.def.name))?;
         self.prepare(&list.prepare, &mut holes).await?;
-        let (body, host) = self.ask(&list.request, &holes).await?;
+        let (body, host) = tokio::time::timeout(LISTING_WAIT, self.ask(&list.request, &holes))
+            .await
+            .map_err(|_| Unreachable {
+                url: self.def.base_url.clone(),
+                reason: format!("no answer in {} seconds", LISTING_WAIT.as_secs()),
+            })??;
         self.read_list(list, &body, host, holes)
     }
 
@@ -1548,6 +1557,35 @@ mod tests {
         let source = Source::live(serde_json::from_value(def).unwrap()).unwrap();
         let error = source.popular(1).await.unwrap_err();
         assert!(error.is::<Unreachable>(), "{error:#}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_listing_from_a_site_that_never_answers_gives_up_after_twelve_seconds() {
+        // A server that takes the connection and says nothing.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let mut held = Vec::new();
+            while let Ok((socket, _)) = listener.accept().await {
+                held.push(socket);
+            }
+        });
+        let def = json!({
+            "schema": 1, "id": "t", "name": "T", "version": 1, "base_url": base,
+            "popular": {"request": {"url": "{base}/x"}, "rows": "r", "card": {"id": "i", "title": "t"}},
+            "detail": {"request": {"url": "{base}/d"}, "title": "t"}, "chapters": {"request": {"url": "{base}/c"}, "rows": "r", "chapter": {"id": "i"}},
+            "pages": {"request": {"url": "{base}/p"}, "images": "i"}
+        });
+        let source = Source::live(serde_json::from_value(def).unwrap()).unwrap();
+        let start = tokio::time::Instant::now();
+        let error = source.popular(1).await.unwrap_err();
+        assert!(error.is::<Unreachable>(), "{error:#}");
+        let waited = start.elapsed();
+        assert!(
+            waited >= std::time::Duration::from_secs(12)
+                && waited < std::time::Duration::from_secs(13),
+            "{waited:?}"
+        );
     }
 
     /// Answers every request with a Cloudflare interstitial, served as a plain 200, the way Cloudflare often does.

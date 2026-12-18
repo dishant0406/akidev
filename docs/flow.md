@@ -753,3 +753,14 @@ Edge cases: if there is no `downloads` folder, the clean-up does nothing. If a c
 3. On the series page, the Bookmarks tab asks the engine for the marks of the series (`engine.bookmarks`). The engine returns every mark, with the chapter number and title when the chapter is in the list.
 4. A row whose chapter is in the loaded chapter list opens the reader at that page. A row whose chapter is not in the list says "Chapter not in the list", ignores taps, and keeps its trash button.
 5. Edge cases. The site drops a chapter: its marks show as "not in the list" and come back with a name if the chapter returns. Right after a restore the same happens until the chapters are fetched. The series page does not ask the site for chapters again within ten minutes, so use More, then Refresh, to see a change at once. A removed mark leaves the list and the database.
+
+
+## Flow: asking a site, and what waits for what (2026-12-18)
+
+1. **Every request to a site goes through `Fetcher::send`** (`crates/manga/src/fetch.rs`). One `Fetcher` belongs to each source. It keeps the source's rate limit (`rate_per_second`, a gap between the starts of requests).
+2. **A plain GET that is already in flight is shared.** If a second ask for the same address and headers arrives before the first one ends, it waits for the first answer. It sends nothing and takes no turn in the rate limit. If the first one fails, both askers get the same error. A POST is never shared. A GET that comes after the answer arrived is a new request.
+3. **Opening a series** (`SeriesModel.load` on Android, `SeriesView.load` on iOS) asks for the details and the chapters at once. For mangakatana, demonicscans and arenascans they are the same page, so the site is asked once. For the other sources they are two pages, and the second waits one gap.
+4. **A list of titles** (popular, new, search) waits at most 12 seconds (`LISTING_WAIT` in `crates/manga/src/source.rs`). After that it fails as "could not reach", and the app shows what it remembered. Details, chapters and pages wait up to 30 seconds.
+5. **The source list sync** (`Engine::update_sources`): it reads every added list at the same time. For each list the index and its signature are asked for together (`repo::fetch_index`). A list that is not reached or does not verify is skipped. Then, one list after another: `mirror_list` for Akidev's list, then the sources that have a newer version. New or newer sources are installed together (`install_together`). Their themes come first, each once, and only the ones the phone does not have byte for byte (`ensure_themes`).
+
+Edge cases: if one source in a group fails to install, the others still install. A failed new source is not recorded as seen, so the next sync tries it again. A theme that cannot be downloaded fails the sources that need it, and the error is the same as before. A list in a folder without a trailing slash gets no early signature request, and is read as before.

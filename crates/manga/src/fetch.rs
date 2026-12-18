@@ -5,8 +5,9 @@ use crate::http::{client, read_capped};
 use anyhow::{Context, bail};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use tokio::sync::OnceCell;
 
 const MAX_BODY: usize = 8 * 1024 * 1024;
 
@@ -32,7 +33,7 @@ impl Req {
 
 /// The site asked for a check (Cloudflare, a captcha) instead of answering. The app has no browser to pass it
 /// in, so it says the site is not supported from here and points to a server that can (see docs/plans/MANGA_PLAN.md).
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Challenge {
     pub url: String,
     pub status: u16,
@@ -51,7 +52,7 @@ impl std::fmt::Display for Challenge {
 impl std::error::Error for Challenge {}
 
 /// The site answered, with a status that is not a success.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Rejected {
     pub url: String,
     pub status: reqwest::StatusCode,
@@ -66,7 +67,7 @@ impl std::fmt::Display for Rejected {
 impl std::error::Error for Rejected {}
 
 /// The site could not be reached at all: no network, a name that does not resolve, a refused connection.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Unreachable {
     pub url: String,
     pub reason: String,
@@ -79,6 +80,21 @@ impl std::fmt::Display for Unreachable {
 }
 
 impl std::error::Error for Unreachable {}
+
+/// What one asker gets from an answer another asker waited for. The three errors the app tells apart keep their type;
+/// any other keeps its words.
+fn copy_of(error: &anyhow::Error) -> anyhow::Error {
+    if let Some(challenge) = error.downcast_ref::<Challenge>() {
+        return challenge.clone().into();
+    }
+    if let Some(rejected) = error.downcast_ref::<Rejected>() {
+        return rejected.clone().into();
+    }
+    if let Some(unreachable) = error.downcast_ref::<Unreachable>() {
+        return unreachable.clone().into();
+    }
+    anyhow::anyhow!("{error:#}")
+}
 
 /// An error with everything beneath it ("error sending request: connection refused"): the top line alone says nothing.
 fn cause(error: &dyn std::error::Error) -> String {
@@ -105,12 +121,17 @@ enum Transport {
     },
 }
 
+/// The answer to a page being asked for: nothing until the first asker has it, then the same for every asker.
+type Waited = OnceCell<Result<String, Arc<anyhow::Error>>>;
+
 pub struct Fetcher {
     transport: Transport,
     gap: Duration,
     next_slot: Mutex<Instant>,
     cookies: Mutex<BTreeMap<String, String>>,
     user_agent: Mutex<String>,
+    /// Plain GETs being asked for right now, each with the answer its askers wait for.
+    asking: Mutex<HashMap<String, Arc<Waited>>>,
 }
 
 /// Marks only a check page carries. A Cloudflare interstitial is served as 403 and 503 and also as a plain 200, so these are
@@ -184,6 +205,7 @@ impl Fetcher {
             next_slot: Mutex::new(Instant::now()),
             cookies: Mutex::default(),
             user_agent: Mutex::new(DEFAULT_USER_AGENT.to_string()),
+            asking: Mutex::default(),
         }
     }
 
@@ -220,7 +242,35 @@ impl Fetcher {
         }
     }
 
+    /// Asks the site. The same page asked for twice at once (a series' details and its chapters are often one page) is
+    /// fetched once: the second asker waits for the first one's answer, and takes no turn of its own.
     pub async fn send(&self, req: &Req) -> anyhow::Result<String> {
+        if !matches!(self.transport, Transport::Live) || req.method != "GET" {
+            return self.send_alone(req).await;
+        }
+        let key = format!("{} {:?}", req.key(), req.headers);
+        let waiting = self
+            .asking
+            .lock()
+            .unwrap()
+            .entry(key.clone())
+            .or_default()
+            .clone();
+        let answer = waiting
+            .get_or_init(|| async {
+                let answer = self.send_alone(req).await.map_err(Arc::new);
+                // Gone before the answer is handed on: a later ask is a new request, never an old answer.
+                self.asking.lock().unwrap().remove(&key);
+                answer
+            })
+            .await;
+        match answer {
+            Ok(body) => Ok(body.clone()),
+            Err(error) => Err(copy_of(error)),
+        }
+    }
+
+    async fn send_alone(&self, req: &Req) -> anyhow::Result<String> {
         match &self.transport {
             Transport::Recorded { answers, seen } => {
                 seen.lock().unwrap().push(req.key());
@@ -355,6 +405,82 @@ mod tests {
             "{error}"
         );
         assert_eq!(fetcher.seen().len(), 2);
+    }
+
+    /// A server that answers every request with `status` after 100 ms, and counts the requests.
+    async fn counting_server(
+        status: &'static str,
+    ) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/page", listener.local_addr().unwrap());
+        let hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = hits.clone();
+        tokio::spawn(async move {
+            loop {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let counted = counted.clone();
+                tokio::spawn(async move {
+                    let _ = socket.read(&mut [0u8; 2048]).await;
+                    counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    let body = "hello";
+                    let answer = format!(
+                        "HTTP/1.1 {status}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                        body.len()
+                    );
+                    let _ = socket.write_all(answer.as_bytes()).await;
+                });
+            }
+        });
+        (url, hits)
+    }
+
+    fn get(url: &str) -> Req {
+        Req {
+            method: "GET".into(),
+            url: url.into(),
+            headers: vec![],
+            form: vec![],
+            json: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn one_page_asked_twice_at_once_is_fetched_once() {
+        let (url, hits) = counting_server("200 OK").await;
+        let fetcher = Fetcher::live(None);
+        let page = get(&url);
+        let (first, second) = tokio::join!(fetcher.send(&page), fetcher.send(&page));
+        assert_eq!(first.unwrap(), "hello");
+        assert_eq!(second.unwrap(), "hello");
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+        // Asked again later, it is a new request: an old answer is never handed out.
+        fetcher.send(&page).await.unwrap();
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn two_askers_of_a_page_that_fails_both_get_the_typed_error() {
+        let (url, hits) = counting_server("404 Not Found").await;
+        let fetcher = Fetcher::live(None);
+        let page = get(&url);
+        let (first, second) = tokio::join!(fetcher.send(&page), fetcher.send(&page));
+        for error in [first.unwrap_err(), second.unwrap_err()] {
+            assert!(error.is::<Rejected>(), "{error:#}");
+        }
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn two_different_pages_are_both_fetched() {
+        let (url, hits) = counting_server("200 OK").await;
+        let fetcher = Fetcher::live(None);
+        let (page, other) = (get(&url), get(&format!("{url}?b")));
+        let (first, second) = tokio::join!(fetcher.send(&page), fetcher.send(&other));
+        first.unwrap();
+        second.unwrap();
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 2);
     }
 
     #[tokio::test(start_paused = true)]
