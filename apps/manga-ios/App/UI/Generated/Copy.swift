@@ -261,13 +261,11 @@ enum Copy {
         static let changeLaterHint = "You can change this at any time in Settings."
         static let picksButton = "People are talking about"
         static let picksTitle = "People are talking about"
-        static let picksAll = "All"
         static let picksManhwa = "Manhwa"
         static let picksManga = "Manga"
         static let picksManhua = "Manhua"
         static func picksThreads(_ count: Int) -> String { count == 1 ? "\(count) thread" : "\(count) threads" }
         static func picksUpdated(_ ago: String) -> String { "Updated \(ago)" }
-        static let picksOffline = "You are offline. This is the last list that was saved."
         static let picksUnavailable = "The list is not available now. Try again later."
         static let picksTryAgain = "Try again"
         static let picksWhy = "Why people talk about it"
@@ -282,7 +280,6 @@ enum Copy {
         static let picksCancelled = "Cancelled"
         static let picksSoon = "Not out yet"
         static func picksRating(_ score: Int) -> String { "\(score) / 100" }
-        static let picksNothing = "Nothing in this group yet."
         static func picksReadOn(_ source: String) -> String { "Read on \(source)" }
         static let picksAddSource = "Add a source"
         static func picksLooking(_ count: Int) -> String { count == 1 ? "Looking in \(count) source" : "Looking in \(count) sources" }
@@ -310,12 +307,11 @@ enum Copy {
         static let picksHintNow = "Ongoing titles that people discussed in the last 2 days."
         static let picksHintWeek = "Ongoing titles with the most talk in the last 7 days."
         static let picksHintGems = "Good ratings, a small audience, and more than one thread."
-        static let picksFromWhere = "From Reddit and Instagram"
+        static let picksTop = "Top picks"
+        static func picksGenreNothing(_ genre: String) -> String { "Nothing in \(genre) yet" }
         static func picksCounter(_ n: Int, _ total: Int) -> String { "\(n) / \(total)" }
         static func picksShowAll(_ total: Int) -> String { "Show all \(total)" }
         static let picksShowLess = "Show less"
-        static func picksNothingForKind(_ kind: String) -> String { "No \(kind) picks today" }
-        static let picksShowAllKinds = "Show all kinds"
         static let picksBadgeNew = "New"
         static func picksOpenTitle(_ title: String) -> String { "Open \(title)" }
         static let picksEmptyTitle = "No picks right now"

@@ -18,24 +18,65 @@ struct PickRoute: Hashable {
 }
 
 /// The lists of titles people talk about, from the engine (which keeps the last good copy and checks the signature).
+/// A screen opens with the kept copy at once, then asks the network in the background and swaps in what is newer.
 @MainActor @Observable
 final class PicksModel {
     private(set) var view: PicksView?
     private(set) var failed = false
-    /// `all`, or one of `manhwa`, `manga`, `manhua`.
-    var kind = "all" { didSet { if kind != oldValue { if let kind = AnalyticsPickKindFilter(rawValue: kind) { Events.picksKindFiltered(kind: kind) } } } }
+    /// The genres that have a list of their own, in the order to show them. Empty until the index is kept or fetched.
+    private(set) var genres: [PickGenreView] = []
+    /// The list of each genre that was opened, by genre id.
+    private(set) var genreLists: [String: PickListView] = [:]
+    /// The genre list that could not load and has no kept copy.
+    private(set) var genreFailed = false
+    /// `top` is the four lists. Any other value is a genre id.
+    var genre = PicksModel.top {
+        didSet {
+            guard genre != oldValue, genre != PicksModel.top else { return }
+            Events.pickGenreChosen(genre: AnalyticsPickGenre(rawValue: genre.replacingOccurrences(of: "-", with: "_")) ?? .other)
+        }
+    }
+    static let top = "top"
     private static let threeDays: Int64 = 3 * 24 * 3_600_000
 
-    /// `force`: a pull to refresh, which asks the network even when a recent copy is kept.
+    /// Shows what is kept at once, then asks the network. A failed check is silent when something is already shown.
+    /// `force`: a pull to refresh, which asks the network even when the last check was a minute ago.
     func load(_ engine: Engine, force: Bool = false) async {
-        do {
-            view = try await engine.picks(force: force)
-            failed = view == nil
-        } catch {
-            failed = true
+        if view == nil {
+            view = try? engine.picksKept()
+            genres = (try? engine.pickGenresKept()) ?? []
         }
-        if force { Events.picksRefreshed(ok: !failed, cached: view?.offline ?? false) }
+        do {
+            let fresh = try await engine.picksRefresh(force: force)
+            // Only a newer file changes the screen, so a check that finds the same file does not move anything.
+            if fresh?.generatedMs != view?.generatedMs || view == nil { view = fresh }
+        } catch {}
+        failed = view == nil
+        if let fresh = try? await engine.pickGenresRefresh(force: force), fresh != genres { genres = fresh }
+        if genre != PicksModel.top { await loadGenre(engine, force: force) }
+        if force { Events.picksRefreshed(ok: !failed) }
     }
+
+    /// The list of the chosen genre: the kept copy first, then the network.
+    func loadGenre(_ engine: Engine, force: Bool = false) async {
+        let id = genre
+        guard id != PicksModel.top else { return }
+        if genreLists[id] == nil { genreLists[id] = try? engine.pickGenreKept(id: id) }
+        do {
+            if let fresh = try await engine.pickGenreRefresh(id: id, force: force), fresh != genreLists[id] { genreLists[id] = fresh }
+        } catch {}
+        genreFailed = genreLists[id] == nil && genre == id
+    }
+
+    /// The chosen genre's list, once there is one.
+    var genreList: PickListView? { genreLists[genre] }
+
+    /// The pills of the first row: the four lists, then each genre.
+    var places: [(id: String, title: String)] {
+        genres.isEmpty ? [] : [(PicksModel.top, Copy.Home.picksTop)] + genres.map { ($0.id, $0.title) }
+    }
+
+    var genreTitle: String { genres.first { $0.id == genre }?.title ?? genre.capitalized }
 
     /// Older than three days means the daily job stopped: "being read right now" is no longer true, so it is left out.
     private var stale: Bool {
@@ -47,20 +88,8 @@ final class PicksModel {
         (view?.lists ?? []).filter { !($0.id == "now" && stale) }
     }
 
-    /// The pills: All, then each kind that has a pick.
-    var kinds: [(id: String, title: String)] {
-        let present = Set(lists.flatMap { $0.picks.map(\.kind) })
-        let all: [(id: String, title: String)] = [("manhwa", Copy.Home.picksManhwa), ("manga", Copy.Home.picksManga), ("manhua", Copy.Home.picksManhua)]
-        return [("all", Copy.Home.picksAll)] + all.filter { present.contains($0.id) }
-    }
-
-    /// The lists for the chosen pill, without the empty ones.
-    var shown: [PickListView] {
-        lists.compactMap { list in
-            let picks = kind == "all" ? list.picks : list.picks.filter { $0.kind == kind }
-            return picks.isEmpty ? nil : PickListView(id: list.id, title: list.title, picks: picks)
-        }
-    }
+    /// The lists, without the empty ones.
+    var shown: [PickListView] { lists.filter { !$0.picks.isEmpty } }
 
     var updated: String? {
         guard let view, view.generatedMs > 0 else { return nil }

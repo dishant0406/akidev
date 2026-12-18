@@ -79,7 +79,6 @@
   "changeLaterHint": "You can change this at any time in Settings.",
   "picksButton": "People are talking about",
   "picksTitle": "People are talking about",
-  "picksAll": "All",
   "picksManhwa": "Manhwa",
   "picksManga": "Manga",
   "picksManhua": "Manhua",
@@ -88,7 +87,6 @@
     "other": "{count:int} threads"
   },
   "picksUpdated": "Updated {ago:string}",
-  "picksOffline": "You are offline. This is the last list that was saved.",
   "picksUnavailable": "The list is not available now. Try again later.",
   "picksTryAgain": "Try again",
   "picksWhy": "Why people talk about it",
@@ -103,7 +101,6 @@
   "picksCancelled": "Cancelled",
   "picksSoon": "Not out yet",
   "picksRating": "{score:int} / 100",
-  "picksNothing": "Nothing in this group yet.",
   "picksReadOn": "Read on {source:string}",
   "picksAddSource": "Add a source",
   "picksLooking": {
@@ -149,12 +146,11 @@
   "picksHintNow": "Ongoing titles that people discussed in the last 2 days.",
   "picksHintWeek": "Ongoing titles with the most talk in the last 7 days.",
   "picksHintGems": "Good ratings, a small audience, and more than one thread.",
-  "picksFromWhere": "From Reddit and Instagram",
+  "picksTop": "Top picks",
+  "picksGenreNothing": "Nothing in {genre:string} yet",
   "picksCounter": "{n:int} / {total:int}",
   "picksShowAll": "Show all {total:int}",
   "picksShowLess": "Show less",
-  "picksNothingForKind": "No {kind:string} picks today",
-  "picksShowAllKinds": "Show all kinds",
   "picksBadgeNew": "New",
   "picksOpenTitle": "Open {title:string}",
   "picksEmptyTitle": "No picks right now"

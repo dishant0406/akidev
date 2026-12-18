@@ -133,11 +133,24 @@ public enum AnalyticsPicksOpenFrom: String {
     case deepLink = "deep_link"
 }
 
-public enum AnalyticsPickKindFilter: String {
-    case all = "all"
-    case manhwa = "manhwa"
-    case manga = "manga"
-    case manhua = "manhua"
+public enum AnalyticsPickGenre: String {
+    case action = "action"
+    case adventure = "adventure"
+    case comedy = "comedy"
+    case drama = "drama"
+    case fantasy = "fantasy"
+    case horror = "horror"
+    case mystery = "mystery"
+    case psychological = "psychological"
+    case romance = "romance"
+    case sciFi = "sci_fi"
+    case sliceOfLife = "slice_of_life"
+    case sports = "sports"
+    case supernatural = "supernatural"
+    case thriller = "thriller"
+    case isekai = "isekai"
+    case martialArts = "martial_arts"
+    case other = "other"
 }
 
 public enum AnalyticsPickList: String {
@@ -145,6 +158,7 @@ public enum AnalyticsPickList: String {
     case now = "now"
     case week = "week"
     case gems = "gems"
+    case genre = "genre"
 }
 
 public enum AnalyticsPickKind: String {
@@ -566,18 +580,17 @@ public enum Events {
     }
 
     /// Pull to refresh on picks.
-    public static func picksRefreshed(ok: Bool, cached: Bool) {
+    public static func picksRefreshed(ok: Bool) {
         var p: [String: Any] = [:]
         p["ok"] = ok
-        p["cached"] = cached
         Analytics.track("picks_refreshed", p)
     }
 
-    /// A kind pill on picks is tapped.
-    public static func picksKindFiltered(kind: AnalyticsPickKindFilter) {
+    /// A genre pill on picks is tapped. The genre is one of a fixed set, and other for a new one.
+    public static func pickGenreChosen(genre: AnalyticsPickGenre) {
         var p: [String: Any] = [:]
-        p["kind"] = kind.rawValue
-        Analytics.track("picks_kind_filtered", p)
+        p["genre"] = genre.rawValue
+        Analytics.track("pick_genre_chosen", p)
     }
 
     /// A pick card is tapped.

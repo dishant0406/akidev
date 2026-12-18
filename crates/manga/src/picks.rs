@@ -13,6 +13,8 @@ pub const AKIDEV_LIST: &str = "https://sources.akidev.live/read/v1/";
 pub const KEY: &str = "321c838747a6593258dafb0c1808218215b9fcb3d3c63de1e5bd3ce20bbd1f89";
 const MAX_FILE: usize = 256 * 1024;
 const SCHEMA: u32 = 1;
+/// The genre index has its own schema, so an old app that reads `picks.json` never reads it by mistake.
+const GENRES_SCHEMA: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Picks {
@@ -63,6 +65,22 @@ pub struct PickSource {
     pub url: String,
 }
 
+/// The genres that have a file of their own (`picks-genres.json`), in the order to show them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Genres {
+    pub schema: u32,
+    pub generated: String,
+    pub genres: Vec<Genre>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Genre {
+    pub id: String,
+    pub title: String,
+    pub count: u32,
+    pub file: String,
+}
+
 impl Picks {
     /// When the lists were made, as milliseconds since the epoch.
     pub fn generated_ms(&self) -> Option<i64> {
@@ -79,6 +97,70 @@ pub fn parse(bytes: &[u8], signature_hex: &str, key_hex: &str) -> anyhow::Result
     ensure!(picks.schema == SCHEMA, "the picks file is from a newer app");
     clean(&mut picks);
     Ok(picks)
+}
+
+/// A genre id goes into an address, so it is only letters, digits and dashes.
+pub fn genre_id_ok(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 32
+        && id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+fn genre_file(id: &str) -> String {
+    format!("picks-genre-{id}.json")
+}
+
+/// Checks the signature and the shape of the genre index. A genre whose id or file name is odd is dropped.
+pub fn parse_genres(bytes: &[u8], signature_hex: &str, key_hex: &str) -> anyhow::Result<Genres> {
+    ensure!(bytes.len() <= MAX_FILE, "the genre file is too big");
+    repo::verify(bytes, signature_hex, key_hex)?;
+    parse_genres_kept(std::str::from_utf8(bytes)?)
+}
+
+/// Reads an index that was checked before and kept on this device.
+pub fn parse_genres_kept(text: &str) -> anyhow::Result<Genres> {
+    let mut genres: Genres = serde_json::from_str(text).context("the genre file is not valid")?;
+    ensure!(
+        genres.schema == GENRES_SCHEMA,
+        "the genre file is from a newer app"
+    );
+    genres.genres.retain(|g| {
+        genre_id_ok(&g.id)
+            && g.file == genre_file(&g.id)
+            && !g.title.trim().is_empty()
+            && g.title.len() <= 60
+    });
+    genres.genres.truncate(40);
+    Ok(genres)
+}
+
+/// Reads one genre file: it must hold exactly one list, and that list must be the genre that was asked for.
+/// The signature does not tie a file to its address, so this check does.
+pub fn parse_genre(
+    bytes: &[u8],
+    signature_hex: &str,
+    key_hex: &str,
+    id: &str,
+) -> anyhow::Result<PickList> {
+    ensure!(genre_id_ok(id), "that is not a genre");
+    let picks = parse(bytes, signature_hex, key_hex)?;
+    one_list(picks, id)
+}
+
+/// Reads a genre file that was checked before and kept on this device.
+pub fn parse_genre_kept(text: &str, id: &str) -> anyhow::Result<PickList> {
+    ensure!(genre_id_ok(id), "that is not a genre");
+    one_list(parse_kept(text)?, id)
+}
+
+fn one_list(picks: Picks, id: &str) -> anyhow::Result<PickList> {
+    ensure!(
+        picks.lists.len() == 1 && picks.lists[0].id == id,
+        "the file is not the {id} list"
+    );
+    Ok(picks.lists.into_iter().next().expect("one list"))
 }
 
 /// Reads a copy that was checked before and kept on this device.
@@ -163,6 +245,25 @@ pub async fn fetch(base: &str) -> anyhow::Result<(String, Picks)> {
     let signature = get(&format!("{url}.sig"), 4096).await?;
     let picks = parse(&bytes, &String::from_utf8_lossy(&signature), KEY)?;
     Ok((String::from_utf8(bytes)?, picks))
+}
+
+/// Reads and checks the genre index next to a source list. Returns the text to keep and the index.
+pub async fn fetch_genres(base: &str) -> anyhow::Result<(String, Genres)> {
+    let url = format!("{base}picks-genres.json");
+    let bytes = get(&url, MAX_FILE).await?;
+    let signature = get(&format!("{url}.sig"), 4096).await?;
+    let genres = parse_genres(&bytes, &String::from_utf8_lossy(&signature), KEY)?;
+    Ok((String::from_utf8(bytes)?, genres))
+}
+
+/// Reads and checks one genre file. Returns the text to keep and the list.
+pub async fn fetch_genre(base: &str, id: &str) -> anyhow::Result<(String, PickList)> {
+    ensure!(genre_id_ok(id), "that is not a genre");
+    let url = format!("{base}{}", genre_file(id));
+    let bytes = get(&url, MAX_FILE).await?;
+    let signature = get(&format!("{url}.sig"), 4096).await?;
+    let list = parse_genre(&bytes, &String::from_utf8_lossy(&signature), KEY, id)?;
+    Ok((String::from_utf8(bytes)?, list))
 }
 
 async fn get(url: &str, max: usize) -> anyhow::Result<Vec<u8>> {
@@ -522,5 +623,83 @@ mod tests {
     fn the_pinned_key_is_a_valid_public_key() {
         assert!(repo::verify(b"x", &"0".repeat(128), KEY).is_err());
         assert_eq!(KEY.len(), 64);
+    }
+
+    fn genre_file_text(id: &str) -> String {
+        serde_json::json!({
+            "schema": 1, "generated": "2026-12-18T20:13:25.335Z",
+            "lists": [{"id": id, "title": "Romance", "picks": [
+                {"anilist": 5, "title": "A", "kind": "manhwa"}]}]
+        })
+        .to_string()
+    }
+
+    fn genres_text() -> String {
+        serde_json::json!({
+            "schema": 2, "generated": "2026-12-18T20:13:25.335Z",
+            "genres": [
+                {"id": "romance", "title": "Romance", "count": 30, "file": "picks-genre-romance.json"},
+                {"id": "../x", "title": "Bad id", "count": 1, "file": "picks-genre-../x.json"},
+                {"id": "sports", "title": "Sports", "count": 25, "file": "other.json"},
+                {"id": "sci-fi", "title": "Sci-Fi", "count": 30, "file": "picks-genre-sci-fi.json"}
+            ]
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn the_genre_index_drops_an_odd_id_or_file_name() {
+        let (bytes, signature, key) = signed(&genres_text());
+        let genres = parse_genres(&bytes, &signature, &key).unwrap();
+        let ids: Vec<&str> = genres.genres.iter().map(|g| g.id.as_str()).collect();
+        assert_eq!(ids, ["romance", "sci-fi"]);
+    }
+
+    #[test]
+    fn the_genre_index_needs_its_own_schema_and_a_good_signature() {
+        let (bytes, signature, key) =
+            signed(&genres_text().replace("\"schema\":2", "\"schema\":1"));
+        assert!(parse_genres(&bytes, &signature, &key).is_err());
+        // an old app's picks file is not an index
+        let (bytes, signature, key) = signed(&file());
+        assert!(parse_genres(&bytes, &signature, &key).is_err());
+        let (bytes, signature, _) = signed(&genres_text());
+        let (_, other) = repo::generate_key().unwrap();
+        assert!(parse_genres(&bytes, &signature, &other).is_err());
+    }
+
+    #[test]
+    fn a_genre_file_must_be_the_genre_that_was_asked_for() {
+        let (bytes, signature, key) = signed(&genre_file_text("romance"));
+        let list = parse_genre(&bytes, &signature, &key, "romance").unwrap();
+        assert_eq!(list.picks.len(), 1);
+        // a signed horror file served at the romance address is refused
+        assert!(parse_genre(&bytes, &signature, &key, "horror").is_err());
+        // a bad id is refused before anything is read
+        assert!(parse_genre(&bytes, &signature, &key, "../romance").is_err());
+        assert!(parse_genre(&bytes, &signature, &key, "").is_err());
+    }
+
+    #[test]
+    fn a_genre_file_with_two_lists_or_none_is_refused() {
+        let two = serde_json::json!({
+            "schema": 1, "generated": "2026-12-18T20:13:25.335Z",
+            "lists": [
+                {"id": "romance", "title": "R", "picks": [{"anilist": 1, "title": "A", "kind": "manhwa"}]},
+                {"id": "horror", "title": "H", "picks": [{"anilist": 2, "title": "B", "kind": "manhwa"}]}
+            ]
+        })
+        .to_string();
+        let (bytes, signature, key) = signed(&two);
+        assert!(parse_genre(&bytes, &signature, &key, "romance").is_err());
+        let none = genre_file_text("romance").replace("\"title\":\"A\"", "\"title\":\" \"");
+        let (bytes, signature, key) = signed(&none);
+        assert!(parse_genre(&bytes, &signature, &key, "romance").is_err());
+    }
+
+    #[test]
+    fn a_kept_genre_file_is_checked_for_its_id_too() {
+        assert!(parse_genre_kept(&genre_file_text("romance"), "romance").is_ok());
+        assert!(parse_genre_kept(&genre_file_text("romance"), "horror").is_err());
     }
 }
