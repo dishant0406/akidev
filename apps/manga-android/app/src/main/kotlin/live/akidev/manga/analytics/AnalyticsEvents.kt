@@ -133,18 +133,32 @@ enum class AnalyticsPicksOpenFrom(val value: String) {
     DeepLink("deep_link");
 }
 
-enum class AnalyticsPickKindFilter(val value: String) {
-    All("all"),
-    Manhwa("manhwa"),
-    Manga("manga"),
-    Manhua("manhua");
+enum class AnalyticsPickGenre(val value: String) {
+    Action("action"),
+    Adventure("adventure"),
+    Comedy("comedy"),
+    Drama("drama"),
+    Fantasy("fantasy"),
+    Horror("horror"),
+    Mystery("mystery"),
+    Psychological("psychological"),
+    Romance("romance"),
+    SciFi("sci_fi"),
+    SliceOfLife("slice_of_life"),
+    Sports("sports"),
+    Supernatural("supernatural"),
+    Thriller("thriller"),
+    Isekai("isekai"),
+    MartialArts("martial_arts"),
+    Other("other");
 }
 
 enum class AnalyticsPickList(val value: String) {
     New("new"),
     Now("now"),
     Week("week"),
-    Gems("gems");
+    Gems("gems"),
+    Genre("genre");
 }
 
 enum class AnalyticsPickKind(val value: String) {
@@ -556,18 +570,17 @@ object Events {
     }
 
     /** Pull to refresh on picks. */
-    fun picksRefreshed(ok: Boolean, cached: Boolean) {
+    fun picksRefreshed(ok: Boolean) {
         val p = mutableMapOf<String, Any>()
         p["ok"] = ok
-        p["cached"] = cached
         Analytics.track("picks_refreshed", p)
     }
 
-    /** A kind pill on picks is tapped. */
-    fun picksKindFiltered(kind: AnalyticsPickKindFilter) {
+    /** A genre pill on picks is tapped. The genre is one of a fixed set, and other for a new one. */
+    fun pickGenreChosen(genre: AnalyticsPickGenre) {
         val p = mutableMapOf<String, Any>()
-        p["kind"] = kind.value
-        Analytics.track("picks_kind_filtered", p)
+        p["genre"] = genre.value
+        Analytics.track("pick_genre_chosen", p)
     }
 
     /** A pick card is tapped. */

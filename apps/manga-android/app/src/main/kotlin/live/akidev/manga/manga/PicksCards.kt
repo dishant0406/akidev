@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -72,13 +70,12 @@ private fun describe(pick: PickView, lead: String? = null) = listOfNotNull(
     pick.from.takeIf { it.isNotBlank() },
 ).joinToString(", ")
 
-/** The kind pills: All, Manhwa, ... in glass, the chosen one yellow. They wrap to a second line when the text is large, so no word is ever cut. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The pills: Top picks, then each genre, in glass, the chosen one yellow. One row that scrolls sideways, so a big font makes a pill wider and never cuts a word. */
 @Composable
-fun KindPills(items: List<AkiChoice<String?>>, selection: String?, onSelect: (String?) -> Unit) {
+fun GenrePills(items: List<AkiChoice<String>>, selection: String, onSelect: (String) -> Unit) {
     val haptic = LocalHapticFeedback.current
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (item in items) {
+    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(items, key = { it.id }) { item ->
             val on = item.id == selection
             Box(
                 Modifier.heightIn(min = 44.dp).akiGlass(AkiShapes.pill(44.dp), tint = if (on) Aki.colors.primary else null).akiPress(role = Role.RadioButton, selected = on) {
@@ -215,15 +212,15 @@ private fun WideCard(pick: PickView, width: Dp, open: (PickView) -> Unit) {
 
 /** The week's most talked about: the first five in one card with a big number each. The order is the job's score order, so the number is true. */
 @Composable
-fun RankedList(picks: List<PickView>, open: (PickView) -> Unit) {
+fun RankedList(picks: List<PickView>, open: (PickView) -> Unit, places: Int = RANKED_SHOWN) {
     var all by remember { mutableStateOf(false) }
-    val shown = if (all) picks else picks.take(RANKED_SHOWN)
+    val shown = if (all) picks else picks.take(places)
     AkiCard(padding = 12.dp) {
         shown.forEachIndexed { index, pick ->
             if (index > 0) Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp).background(Aki.colors.secondary))
             RankRow(index + 1, pick, open)
         }
-        if (picks.size > RANKED_SHOWN) {
+        if (picks.size > places) {
             AkiTap({ all = !all }, Modifier.padding(top = 4.dp), label = if (all) Copy.Home.picksShowLess else Copy.Home.picksShowAll(picks.size)) {
                 Row(Modifier.heightIn(min = 48.dp).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     AkiText(if (all) Copy.Home.picksShowLess else Copy.Home.picksShowAll(picks.size), AkiTextStyle.BodyStrong)

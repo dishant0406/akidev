@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -13,9 +15,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import live.akidev.manga.app.describe
+import live.akidev.manga.design.AkiChoice
 import live.akidev.manga.design.Copy
 import uniffi.akimanga.Card
 import uniffi.akimanga.Engine
+import uniffi.akimanga.PickGenreView
 import uniffi.akimanga.PickMatchView
 import uniffi.akimanga.PickListView
 import uniffi.akimanga.PickView
@@ -23,51 +27,94 @@ import uniffi.akimanga.PicksView
 import uniffi.akimanga.SourceInfo
 
 private const val THREE_DAYS_MS = 3L * 24 * 3600 * 1000
-private val KINDS = listOf("manhwa", "manga", "manhua")
 
-/** The lists of titles people talk about, and which kind of series is chosen (null: all). */
+/** The lists of titles people talk about, and which pill is chosen: `top` is the four lists, anything else is a genre id. */
 class PicksModel {
     var picks by mutableStateOf<PicksView?>(null)
         private set
-    var loading by mutableStateOf(false)
-        private set
     var failed by mutableStateOf(false)
         private set
-    var kind by mutableStateOf<String?>(null)
+    /** The genres that have a list of their own, in the order to show them. Empty until the index is kept or fetched. */
+    var genres by mutableStateOf<List<PickGenreView>>(emptyList())
+        private set
+    /** The list of each genre that was opened, by genre id. */
+    var genreLists by mutableStateOf<Map<String, PickListView>>(emptyMap())
+        private set
+    /** The chosen genre's list could not load and none is kept. */
+    var genreFailed by mutableStateOf(false)
+        private set
+    var genre by mutableStateOf(TOP)
         private set
 
-    fun filter(chosen: String?) {
-        kind = chosen
-        Events.picksKindFiltered(AnalyticsPickKindFilter.entries.firstOrNull { it.value == chosen } ?: AnalyticsPickKindFilter.All)
+    fun choose(id: String) {
+        if (id == genre) return
+        genre = id
+        genreFailed = false
+        if (id != TOP) Events.pickGenreChosen(AnalyticsPickGenre.entries.firstOrNull { it.value == id.replace('-', '_') } ?: AnalyticsPickGenre.Other)
     }
 
-    /** `force`: a pull to refresh, which asks the network even when a recent copy is kept. */
+    /**
+     * Shows what is kept at once, then asks the network. A failed check is silent when something is already shown.
+     * `force`: a pull to refresh, which asks the network even when the last check was a minute ago.
+     */
     suspend fun load(engine: Engine, force: Boolean = false) {
-        loading = true
-        failed = false
-        var ok = true
-        try {
-            picks = engine.picks(force)
-        } catch (failure: Exception) {
-            ok = false
-            if (picks == null) failed = true
+        if (picks == null) {
+            picks = withContext(Dispatchers.IO) { engine.picksKept() }
+            genres = withContext(Dispatchers.IO) { engine.pickGenresKept() }
         }
-        loading = false
-        if (force) Events.picksRefreshed(ok, cached = picks?.offline == true)
+        try {
+            val fresh = engine.picksRefresh(force)
+            // Only a newer file changes the screen, so a check that finds the same file does not move anything.
+            if (picks == null || fresh?.generatedMs != picks?.generatedMs) picks = fresh
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+        }
+        failed = picks == null
+        try {
+            val fresh = engine.pickGenresRefresh(force)
+            if (fresh != genres) genres = fresh
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+        }
+        if (genre != TOP) loadGenre(engine, force)
+        if (force) Events.picksRefreshed(!failed)
     }
 
-    /** The kinds that have at least one pick, so a pill with nothing behind it is not shown. */
-    val kinds: List<String>
-        get() = KINDS.filter { kind -> picks?.lists.orEmpty().any { list -> list.picks.any { it.kind == kind } } }
+    /** The list of the chosen genre: the kept copy first, then the network. */
+    suspend fun loadGenre(engine: Engine, force: Boolean = false) {
+        val id = genre
+        if (id == TOP) return
+        if (genreLists[id] == null) withContext(Dispatchers.IO) { engine.pickGenreKept(id) }?.let { genreLists = genreLists + (id to it) }
+        try {
+            val fresh = engine.pickGenreRefresh(id, force)
+            if (fresh != null && fresh != genreLists[id]) genreLists = genreLists + (id to fresh)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+        }
+        genreFailed = genreLists[id] == null && genre == id
+    }
 
-    /** The lists to show for the chosen kind. When the job has not run for three days, "being read right now" is no longer true, so it is left out. */
+    /** The chosen genre's list, once there is one. */
+    val genreList: PickListView? get() = genreLists[genre]
+
+    val genreTitle: String get() = genres.firstOrNull { it.id == genre }?.title ?: genre
+
+    /** The pills: the four lists, then each genre. None when there is no genre index, so the screen is as it was. */
+    val places: List<AkiChoice<String>>
+        get() = if (genres.isEmpty()) emptyList() else listOf(AkiChoice(TOP, Copy.Home.picksTop)) + genres.map { AkiChoice(it.id, it.title) }
+
+    /** The four lists. When the job has not run for three days, "being read right now" is no longer true, so it is left out. */
     fun lists(nowMs: Long): List<PickListView> {
         val view = picks ?: return emptyList()
         val stale = view.generatedMs > 0 && nowMs - view.generatedMs > THREE_DAYS_MS
-        return view.lists
-            .filter { !(stale && it.id == "now") }
-            .map { list -> PickListView(list.id, list.title, list.picks.filter { kind == null || it.kind == kind }) }
-            .filter { it.picks.isNotEmpty() }
+        return view.lists.filter { !(stale && it.id == "now") && it.picks.isNotEmpty() }
+    }
+
+    companion object {
+        const val TOP = "top"
     }
 }
 

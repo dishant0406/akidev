@@ -97,9 +97,9 @@ The full list of screens and events, written from `content/analytics/events.json
 | `update_alert_opened` | ios, android | The app is opened from a new-chapter alert. | - |
 | `update_alerts_switched` | ios, android | The alert switch is flipped. | `on`: true or false |
 | `picks_opened` | ios, android | The picks screen opens. | `from`: one of `search_bar`, `deep_link` |
-| `picks_refreshed` | ios, android | Pull to refresh on picks. | `ok`: true or false<br>`cached`: true or false |
-| `picks_kind_filtered` | ios, android | A kind pill on picks is tapped. | `kind`: one of `all`, `manhwa`, `manga`, `manhua` |
-| `pick_opened` | ios, android | A pick card is tapped. | `list`: one of `new`, `now`, `week`, `gems`<br>`rank_bucket`: a count as a bucket: `1`, `2-3`, `4-12`<br>`kind`: one of `manhwa`, `manga`, `manhua` |
+| `picks_refreshed` | ios, android | Pull to refresh on picks. | `ok`: true or false |
+| `pick_genre_chosen` | ios, android | A genre pill on picks is tapped. The genre is one of a fixed set, and other for a new one. | `genre`: one of `action`, `adventure`, `comedy`, `drama`, `fantasy`, `horror`, `mystery`, `psychological`, `romance`, `sci_fi`, `slice_of_life`, `sports`, `supernatural`, `thriller`, `isekai`, `martial_arts`, `other` |
+| `pick_opened` | ios, android | A pick card is tapped. | `list`: one of `new`, `now`, `week`, `gems`, `genre`<br>`rank_bucket`: a count as a bucket: `1`, `2-3`, `4-12`<br>`kind`: one of `manhwa`, `manga`, `manhua` |
 | `pick_source_searched` | ios, android | The pick page finished searching the sources. | `matches_bucket`: a count as a bucket: `0`, `1`, `2-5`, `6-20`, `21+` |
 | `pick_link_opened` | ios, android | A 'why people talk about it' link is opened. | `kind`: one of `reddit`, `instagram`, `x` |
 | `pick_read_started` | ios, android | A series opens from a pick. | `from`: one of `best_match`, `list` |

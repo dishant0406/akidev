@@ -39,8 +39,9 @@ private fun hintFor(listId: String) = when (listId) {
 }
 
 /**
- * What people are talking about: four lists of titles from Reddit threads and Instagram reels, a pill per kind of series, and a different
- * shape for each list: a hero for the new ones, wide cards for what is read now, a ranked list for the week, posters for the hidden gems.
+ * What people are talking about: one row of pills (Top picks, then each genre). Top picks is four lists of titles from Reddit threads and
+ * Instagram reels, each in its own shape: a hero for the new ones, wide cards for what is read now, a ranked list for the week, posters for
+ * the hidden gems. A genre is one ranked list. The kept copy shows at once, and a check in the background swaps in a newer one.
  */
 @Composable
 fun PicksScreen() {
@@ -52,9 +53,19 @@ fun PicksScreen() {
         Events.picksOpened(AnalyticsPicksOpenFrom.SearchBar)
         model.load(app.engine)
     }
+    // A genre was chosen: show its kept list and ask the network for a newer one.
+    LaunchedEffect(model.genre) { model.loadGenre(app.engine) }
     val now = System.currentTimeMillis()
     val view = model.picks
     val ago = view?.generatedMs?.takeIf { it > 0 }?.let { DateUtils.getRelativeTimeSpanString(it, now, DateUtils.MINUTE_IN_MILLIS).toString() }
+
+    // A card tapped: which list it is in, where it ranks and what kind it is, never its title.
+    fun open(list: AnalyticsPickList?, picks: List<PickView>, pick: PickView) {
+        if (list != null) {
+            Events.pickOpened(list, picks.indexOfFirst { it == pick } + 1, AnalyticsPickKind.entries.firstOrNull { it.value == pick.kind } ?: AnalyticsPickKind.Manga)
+        }
+        router.push(PickRoute(pick))
+    }
 
     AkiRefreshable({ model.load(app.engine, force = true) }, Modifier.fillMaxSize()) {
         AkiPage(narrow = false, underTabBar = false) {
@@ -63,8 +74,7 @@ fun PicksScreen() {
                     AkiIconButton("back", Copy.Series.back, onClick = router::back)
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         AkiText(Copy.Home.picksTitle, AkiTextStyle.Title, isHeading = true)
-                        if (ago != null) AkiText("${Copy.Home.picksUpdated(ago)} · ${Copy.Home.picksFromWhere}", AkiTextStyle.Caption, tone = AkiTone.Muted)
-                        if (view?.offline == true) AkiText(Copy.Home.picksOffline, AkiTextStyle.Caption, tone = AkiTone.Muted)
+                        if (ago != null) AkiText(Copy.Home.picksUpdated(ago), AkiTextStyle.Caption, tone = AkiTone.Muted)
                     }
                 }
             }
@@ -74,39 +84,40 @@ fun PicksScreen() {
                     else Box(Modifier.fillMaxWidth().heightIn(min = 200.dp), contentAlignment = Alignment.Center) { AkiSpinner() }
                 }
             } else {
-                val kinds = model.kinds
-                if (kinds.size > 1) {
-                    item { KindPills(listOf(AkiChoice<String?>(null, Copy.Home.picksAll)) + kinds.map { AkiChoice<String?>(it, kindLabel(it)) }, model.kind, { model.filter(it) }) }
-                }
-                val lists = model.lists(now)
-                if (lists.isEmpty()) {
-                    item {
-                        val chosen = model.kind
-                        val showAll = chosen?.let { AkiAction(Copy.Home.picksShowAllKinds) { model.filter(null) } }
-                        AkiEmptyState(chosen?.let { Copy.Home.picksNothingForKind(kindLabel(it)) } ?: Copy.Home.picksEmptyTitle, Copy.Home.picksNothing, Modifier.heightIn(min = 320.dp), action = showAll)
+                if (model.places.isNotEmpty()) item { GenrePills(model.places, model.genre, model::choose) }
+                if (model.genre == PicksModel.TOP) {
+                    val lists = model.lists(now)
+                    if (lists.isEmpty()) {
+                        item {
+                            AkiEmptyState(Copy.Home.picksEmptyTitle, Copy.Home.picksUnavailable, Modifier.heightIn(min = 320.dp), action = AkiAction(Copy.Home.picksTryAgain) { scope.launch { model.load(app.engine, force = true) } })
+                        }
                     }
-                }
-                for (list in lists) {
-                    // A card tapped: which list it is in, where it ranks and what kind it is, never its title.
-                    val open = { pick: PickView ->
-                        val rank = list.picks.indexOfFirst { it == pick } + 1
-                        Events.pickOpened(
-                            AnalyticsPickList.entries.first { it.value == list.id },
-                            rank,
-                            AnalyticsPickKind.entries.firstOrNull { it.value == pick.kind } ?: AnalyticsPickKind.Manga,
-                        )
-                        router.push(PickRoute(pick))
-                    }
-                    item(key = list.id) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SectionHeader(list.title, hintFor(list.id))
-                            when (list.id) {
-                                "new" -> Hero(list.picks, open)
-                                "now" -> WideShelf(list.picks, open)
-                                "week" -> RankedList(list.picks, open)
-                                else -> PosterShelf(list.picks, open)
+                    for (list in lists) {
+                        val name = AnalyticsPickList.entries.firstOrNull { it.value == list.id }
+                        val open = { pick: PickView -> open(name, list.picks, pick) }
+                        item(key = list.id) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                SectionHeader(list.title, hintFor(list.id))
+                                when (list.id) {
+                                    "new" -> Hero(list.picks, open)
+                                    "now" -> WideShelf(list.picks, open)
+                                    "week" -> RankedList(list.picks, open)
+                                    else -> PosterShelf(list.picks, open)
+                                }
                             }
                         }
+                    }
+                } else {
+                    val list = model.genreList
+                    if (list != null) {
+                        // The chosen pill already names the genre, so the list has no heading of its own.
+                        item(key = "genre-${list.id}") { RankedList(list.picks, { pick -> open(AnalyticsPickList.Genre, list.picks, pick) }, places = 10) }
+                    } else if (model.genreFailed) {
+                        item {
+                            AkiEmptyState(Copy.Home.picksGenreNothing(model.genreTitle), Copy.Home.picksUnavailable, Modifier.heightIn(min = 320.dp), action = AkiAction(Copy.Home.picksTryAgain) { scope.launch { model.loadGenre(app.engine, force = true) } })
+                        }
+                    } else {
+                        item { Box(Modifier.fillMaxWidth().heightIn(min = 200.dp), contentAlignment = Alignment.Center) { AkiSpinner() } }
                     }
                 }
             }

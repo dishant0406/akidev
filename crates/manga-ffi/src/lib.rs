@@ -333,8 +333,15 @@ pub struct PicksView {
     pub lists: Vec<PickListView>,
     /// When the job made the lists; 0 when the file does not say.
     pub generated_ms: i64,
-    /// The network failed, so this is the last copy that was kept.
-    pub offline: bool,
+}
+
+/// A genre that has a list of its own. Open it with `pick_genre_kept` and `pick_genre_refresh`.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct PickGenreView {
+    /// Letters, digits and dashes only: `romance`, `sci-fi`.
+    pub id: String,
+    pub title: String,
+    pub count: u32,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -1018,6 +1025,9 @@ impl Engine {
 
 const PICKS_KEPT: &str = "akidev-picks";
 
+/// A kept copy this young is as new as the site can serve (the edge keeps a file for five minutes), so no call goes out.
+const PICKS_FRESH_MS: i64 = 5 * 60_000;
+
 /// Where the sync of Akidev's own list (see `mirror_list`) keeps the ids the list offered last time.
 const LIST_SEEN: &str = "akidev-list-seen";
 
@@ -1038,48 +1048,57 @@ impl Engine {
     }
 }
 
-fn picks_view(picks: picks::Picks, offline: bool) -> PicksView {
-    let generated_ms = picks.generated_ms().unwrap_or(0);
-    let lists = picks
-        .lists
-        .into_iter()
-        .map(|list| PickListView {
-            id: list.id,
-            title: list.title,
-            picks: list
-                .picks
-                .into_iter()
-                .map(|p| PickView {
-                    anilist: p.anilist,
-                    title: p.title,
-                    names: p.names,
-                    kind: p.kind,
-                    summary: p.summary,
-                    status: p.status,
-                    year: p.year,
-                    rating: p.rating,
-                    tags: p.tags,
-                    cover: p.cover,
-                    mentions: p.mentions,
-                    from: picks::from_line(&p.sources),
-                    sources: p
-                        .sources
-                        .into_iter()
-                        .map(|s| PickSourceView {
-                            kind: s.kind,
-                            label: s.label,
-                            url: s.url,
-                        })
-                        .collect(),
-                })
-                .collect(),
-        })
-        .collect();
-    PicksView {
-        lists,
-        generated_ms,
-        offline,
+fn list_view(list: picks::PickList) -> PickListView {
+    PickListView {
+        id: list.id,
+        title: list.title,
+        picks: list
+            .picks
+            .into_iter()
+            .map(|p| PickView {
+                anilist: p.anilist,
+                title: p.title,
+                names: p.names,
+                kind: p.kind,
+                summary: p.summary,
+                status: p.status,
+                year: p.year,
+                rating: p.rating,
+                tags: p.tags,
+                cover: p.cover,
+                mentions: p.mentions,
+                from: picks::from_line(&p.sources),
+                sources: p
+                    .sources
+                    .into_iter()
+                    .map(|s| PickSourceView {
+                        kind: s.kind,
+                        label: s.label,
+                        url: s.url,
+                    })
+                    .collect(),
+            })
+            .collect(),
     }
+}
+
+fn picks_view(picks: picks::Picks) -> PicksView {
+    PicksView {
+        generated_ms: picks.generated_ms().unwrap_or(0),
+        lists: picks.lists.into_iter().map(list_view).collect(),
+    }
+}
+
+fn genre_views(genres: picks::Genres) -> Vec<PickGenreView> {
+    genres
+        .genres
+        .into_iter()
+        .map(|g| PickGenreView {
+            id: g.id,
+            title: g.title,
+            count: g.count,
+        })
+        .collect()
 }
 
 #[uniffi::export(async_runtime = "tokio")]
@@ -1286,10 +1305,22 @@ impl Engine {
         self.akidev_list().is_some()
     }
 
-    /// The lists of titles people talk about, from the copy kept on this device when it is under six hours old, else from the
-    /// network. `force` skips the kept copy: a pull to refresh asks the network at once. `None`: Akidev's list is not added.
-    /// A failed network gives the last kept copy, if there is one.
-    pub async fn picks(&self, force: bool) -> Result<Option<PicksView>> {
+    /// The copy of the lists that is kept on this device, of any age, with no network call. `None`: Akidev's list is not added,
+    /// or nothing was kept yet. A screen shows this at once and then calls `picks_refresh`.
+    pub fn picks_kept(&self) -> Result<Option<PicksView>> {
+        if self.akidev_list().is_none() {
+            return Ok(None);
+        }
+        Ok(self
+            .store
+            .listing(PICKS_KEPT, "v1")?
+            .and_then(|text| picks::parse_kept(&text).ok())
+            .map(picks_view))
+    }
+
+    /// Asks the network for the lists and keeps what comes. It makes no call when the kept copy is under five minutes old,
+    /// unless `force`. An error means the check failed: a screen that has a kept copy ignores it. `None`: Akidev's list is not added.
+    pub async fn picks_refresh(&self, force: bool) -> Result<Option<PicksView>> {
         let Some(base) = self.akidev_list() else {
             return Ok(None);
         };
@@ -1297,25 +1328,84 @@ impl Engine {
         if !force
             && let Some(text) = self
                 .store
-                .listing_since(PICKS_KEPT, "v1", now - 6 * 3_600_000)?
+                .listing_since(PICKS_KEPT, "v1", now - PICKS_FRESH_MS)?
             && let Ok(picks) = picks::parse_kept(&text)
         {
-            return Ok(Some(picks_view(picks, false)));
+            return Ok(Some(picks_view(picks)));
         }
-        match picks::fetch(&base).await {
-            Ok((text, picks)) => {
-                self.store.keep_listing(PICKS_KEPT, "v1", &text, now)?;
-                Ok(Some(picks_view(picks, false)))
-            }
-            Err(error) => match self
+        let (text, picks) = picks::fetch(&base).await?;
+        self.store.keep_listing(PICKS_KEPT, "v1", &text, now)?;
+        Ok(Some(picks_view(picks)))
+    }
+
+    /// The genres that have a list, from the copy kept on this device (any age, no network call). Empty: none kept yet.
+    pub fn pick_genres_kept(&self) -> Result<Vec<PickGenreView>> {
+        if self.akidev_list().is_none() {
+            return Ok(Vec::new());
+        }
+        Ok(self
+            .store
+            .listing(PICKS_KEPT, "genres")?
+            .and_then(|text| picks::parse_genres_kept(&text).ok())
+            .map(genre_views)
+            .unwrap_or_default())
+    }
+
+    /// Asks the network for the genre index and keeps it (not within five minutes of the last good check, unless `force`).
+    pub async fn pick_genres_refresh(&self, force: bool) -> Result<Vec<PickGenreView>> {
+        let Some(base) = self.akidev_list() else {
+            return Ok(Vec::new());
+        };
+        let now = now_ms();
+        if !force
+            && let Some(text) =
+                self.store
+                    .listing_since(PICKS_KEPT, "genres", now - PICKS_FRESH_MS)?
+            && let Ok(genres) = picks::parse_genres_kept(&text)
+        {
+            return Ok(genre_views(genres));
+        }
+        let (text, genres) = picks::fetch_genres(&base).await?;
+        self.store.keep_listing(PICKS_KEPT, "genres", &text, now)?;
+        Ok(genre_views(genres))
+    }
+
+    /// The list of one genre from the copy kept on this device (any age, no network call). `None`: none kept yet, or the id is not a genre.
+    pub fn pick_genre_kept(&self, id: String) -> Result<Option<PickListView>> {
+        if self.akidev_list().is_none() || !picks::genre_id_ok(&id) {
+            return Ok(None);
+        }
+        Ok(self
+            .store
+            .listing(PICKS_KEPT, &format!("genre-{id}"))?
+            .and_then(|text| picks::parse_genre_kept(&text, &id).ok())
+            .map(list_view))
+    }
+
+    /// Asks the network for the list of one genre and keeps it (not within five minutes of the last good check, unless `force`).
+    /// The file must be the genre that was asked for, or it is refused.
+    pub async fn pick_genre_refresh(
+        &self,
+        id: String,
+        force: bool,
+    ) -> Result<Option<PickListView>> {
+        let Some(base) = self.akidev_list() else {
+            return Ok(None);
+        };
+        let kind = format!("genre-{id}");
+        let now = now_ms();
+        if !force
+            && picks::genre_id_ok(&id)
+            && let Some(text) = self
                 .store
-                .listing(PICKS_KEPT, "v1")?
-                .and_then(|text| picks::parse_kept(&text).ok())
-            {
-                Some(picks) => Ok(Some(picks_view(picks, true))),
-                None => Err(error.into()),
-            },
+                .listing_since(PICKS_KEPT, &kind, now - PICKS_FRESH_MS)?
+            && let Ok(list) = picks::parse_genre_kept(&text, &id)
+        {
+            return Ok(Some(list_view(list)));
         }
+        let (text, list) = picks::fetch_genre(&base, &id).await?;
+        self.store.keep_listing(PICKS_KEPT, &kind, &text, now)?;
+        Ok(Some(list_view(list)))
     }
 
     /// Whether a title a source gave is the title of a pick (or one of its other names), and how sure. `None`: not a match.
@@ -2413,6 +2503,96 @@ mod tests {
                 vec!["c".to_string(), "b".to_string()]
             )
         );
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    fn picks_text(id: &str) -> String {
+        serde_json::json!({
+            "schema": 1, "generated": "2026-12-18T20:13:25.335Z",
+            "lists": [{"id": id, "title": "T", "picks": [{"anilist": 1, "title": "A", "kind": "manhwa"}]}]
+        })
+        .to_string()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn picks_are_shown_from_the_kept_copy_and_a_young_copy_makes_no_call() {
+        let temp = std::env::temp_dir().join(format!("akimanga-picks-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        let engine = Engine::new(temp.join("data").to_string_lossy().to_string()).unwrap();
+
+        // Akidev's list is not added: nothing is shown and nothing is asked.
+        assert!(engine.picks_kept().unwrap().is_none());
+        assert!(engine.picks_refresh(false).await.unwrap().is_none());
+        assert!(engine.pick_genres_kept().unwrap().is_empty());
+        assert!(engine.pick_genre_kept("romance".into()).unwrap().is_none());
+
+        engine
+            .store
+            .add_repo(picks::AKIDEV_LIST, "Akidev", None, true, 1)
+            .unwrap();
+        assert!(
+            engine.picks_kept().unwrap().is_none(),
+            "nothing was kept yet"
+        );
+
+        // A copy kept long ago is still shown at once, with no call.
+        let old = 1_000;
+        engine
+            .store
+            .keep_listing(PICKS_KEPT, "v1", &picks_text("new"), old)
+            .unwrap();
+        let kept = engine.picks_kept().unwrap().unwrap();
+        assert_eq!(kept.lists.len(), 1);
+
+        // A copy kept a minute ago is as new as the site can serve: the refresh returns it and makes no call.
+        // (The test has no network, so a call would be an error.)
+        engine
+            .store
+            .keep_listing(PICKS_KEPT, "v1", &picks_text("now"), now_ms() - 60_000)
+            .unwrap();
+        let fresh = engine.picks_refresh(false).await.unwrap().unwrap();
+        assert_eq!(fresh.lists[0].id, "now");
+
+        // The same for a genre, and a file kept under one genre is refused as another.
+        engine
+            .store
+            .keep_listing(
+                PICKS_KEPT,
+                "genre-romance",
+                &picks_text("romance"),
+                now_ms() - 60_000,
+            )
+            .unwrap();
+        assert_eq!(
+            engine
+                .pick_genre_kept("romance".into())
+                .unwrap()
+                .unwrap()
+                .id,
+            "romance"
+        );
+        let list = engine
+            .pick_genre_refresh("romance".into(), false)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(list.picks.len(), 1);
+        engine
+            .store
+            .keep_listing(PICKS_KEPT, "genre-horror", &picks_text("romance"), now_ms())
+            .unwrap();
+        assert!(engine.pick_genre_kept("horror".into()).unwrap().is_none());
+        assert!(engine.pick_genre_kept("../x".into()).unwrap().is_none());
+        assert!(
+            engine
+                .pick_genre_refresh("../x".into(), false)
+                .await
+                .is_err()
+        );
+
+        // Removing the list forgets all of it.
+        engine.remove_repo(picks::AKIDEV_LIST.into()).unwrap();
+        assert!(engine.picks_kept().unwrap().is_none());
         let _ = std::fs::remove_dir_all(&temp);
     }
 }

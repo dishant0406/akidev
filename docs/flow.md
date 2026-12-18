@@ -764,3 +764,77 @@ Edge cases: if there is no `downloads` folder, the clean-up does nothing. If a c
 5. **The source list sync** (`Engine::update_sources`): it reads every added list at the same time. For each list the index and its signature are asked for together (`repo::fetch_index`). A list that is not reached or does not verify is skipped. Then, one list after another: `mirror_list` for Akidev's list, then the sources that have a newer version. New or newer sources are installed together (`install_together`). Their themes come first, each once, and only the ones the phone does not have byte for byte (`ensure_themes`).
 
 Edge cases: if one source in a group fails to install, the others still install. A failed new source is not recorded as seen, so the next sync tries it again. A theme that cannot be downloaded fails the sources that need it, and the error is the same as before. A list in a folder without a trailing slash gets no early signature request, and is read as before.
+
+## Flow: the daily picks job (2026-12-18)
+
+All of this is in `~/projects/manga-sources/recs/recs.mjs`. The places to search are in `recs/recs-sources.json`. The workflow `.github/workflows/recs.yml` runs it every day at 00:00 IST and uploads the files.
+
+1. **Collect Reddit.** `collectReddit`. For each subreddit of the map, one Composio call (`REDDIT_RETRIEVE_REDDIT_POST`, top of the week, 100 posts), then a pause of 3 seconds. `chooseReddit` keeps posts with at least 12 comments, not adult, not pinned, not removed, not older than 8 days, not read before, that ask for titles (`isRequest`). A subreddit that answers 429 three times goes to JustOne's Reddit search (`subreddit:NAME recommend`, at most 3 subreddits). If both fail, the run goes on with no Reddit.
+2. **Collect Instagram.** `collectInstagram`. 3 keyword searches and 2 hashtag pages, taken in turns from the lists of the map (`rotate`). `fromSearch` and `fromHashtag` turn the two answer shapes into one post. `chooseInstagram` keeps comic posts (`isComic`) that are not read before. Posts from the last 14 days need 20 likes plus comments. Older posts need 1,000 likes and are marked `evergreen`. One account gives at most 2 posts.
+3. **Collect TikTok.** `collectTikTok`. 3 searches (most liked, last week). `chooseTikTok` keeps comic posts with at least 3,000 likes. `collectGenres` is a separate pass, see the genre flow below.
+4. **Read the comments.** `addComments`. Reddit: the 20 biggest threads through Composio. After 2 failures in a row (a rate limit, a bad key, an outage) the rest use JustOne (4 threads at most, a few comments each). Instagram and TikTok: the model Jev (`pickPosts`) says which 6 and 4 posts have titles in the comments. The first page of comments is read through JustOne. The slides of up to 12 carousels are read by Haiku (`slideTitles`), from the picture addresses that the search gave (no extra call, and not tied to a comment slot).
+5. **Name the titles.** `extract`. A model reads each item in parts of 15 comments and returns title names with a stance. Complaints are skipped. Labels like "Name" are dropped (`parseTitles`).
+6. **Match to AniList.** `match`. Matched titles are kept for good, a miss for 14 days. A name that is only a synonym goes to the model judge. At most 30 minutes are used (`RECS_MINUTES`). Items not reached are not marked read.
+7. **Score and publish.** `buildPicks` makes the four lists. `buildGenres` makes 30 titles for each genre, and `splitGenres` turns them into one file for each genre and an index. Every file is checked to be under 240 KB, signed, and written. The workflow uploads each signature before its file, the index last, and checks that readers get the same bytes for every file.
+
+Edge cases and what happens:
+- **JustOne token missing:** the run stops at the start with "JUSTONE_TOKEN is not set".
+- **JustOne call limit** (`MAX_JUSTONE_CALLS`, 50): the call that goes over fails, that search is skipped, and the run goes on.
+- **A JustOne error:** the address holds the token, so it is never printed. The error shows the path and the status only.
+- **All searches of a kind fail:** the lists are made from the other kinds and from the threads that are already in the state.
+- **No new items at all:** the lists are made from the state alone, so they do not go empty overnight.
+- **A title only on TikTok:** it can be in a list, with no link in the live apps.
+- **Recovery:** run the workflow again. Read items are skipped, and the unread ones are collected again.
+
+## Flow: the genre files (2026-12-18)
+
+Basically, each genre has its own signed file with up to 30 titles, so a phone loads only the genre that a person opens. No app in a store reads them yet (that is app 1.13).
+
+**What the job writes** (next to `picks.json`, at `https://sources.akidev.live/read/v1/`):
+- `picks-genre-<id>.json` and `.sig`, for example `picks-genre-sci-fi.json`. It is a `picks.json` with one list, so the apps read it with the code that already reads `picks.json`. The id of the genre is inside the signed text. A signature does not tie a file to its address, so app 1.13 must compare `lists[0].id` with the genre it asked for. Without that check, a signed romance file is accepted at the address of horror.
+- `picks-genres.json` and `.sig`. This is the index: `schema 2`, no picks, and for each genre `{id, title, count, file}`. An old app that tries to read it as a picks file refuses it, because the schema is a newer one. It is uploaded last: when it lists a genre, the file of that genre is already there.
+
+**Where the 30 titles come from.**
+1. `genreCandidates` takes every title that AniList puts in the genre (or tag, for Isekai and Martial Arts), not overhyped, none of the blocked tags, the best-talked-about first. Old threads count. The report prints how many titles each genre knows and how many of the 30 are in two threads or more.
+2. `buildGenres` keeps the first 30 (`genres.size`). A genre with fewer than 8 (`genres.min`) gets no file. The old file of that genre stays in R2 but the index no longer lists it.
+3. So the first 30 titles come from what every daily run already reads. The genre pass below only adds more evidence for the genre.
+
+**The genre pass** (`collectGenres`, every daily run, and on demand):
+1. `genresToSearch` takes the 3 genres (`genres.per_day`) that were searched longest ago. A genre that was never searched comes first. The state keeps `genres[id] = {day, searches}`: the day it was last done, and how many searches were made for it.
+2. For each genre, one search through JustOne in Reddit: `subreddit:<subreddit> <Genre> <word>`. `searchPair` picks the subreddit (r/manhwarecommendations or r/MangaRecommendations) and the word (recommend, best, underrated, hidden gem) from the number of searches made for the genre. All 8 pairs come once before one comes again, whether the searches were made by a daily run or an on-demand run.
+3. `chooseReddit` keeps the biggest threads that ask for titles, with at least 8 comments, of any age, not read before, and that say the genre in their title or text (`genreWords`: the search also gives threads about other things). Genre threads are small (5 to 70 comments). Each is marked with the id of its genre, and the log says how many new threads each genre got.
+4. The comments are read through your Reddit account. Genre threads have their own slots (`comments.genre_reddit`, 48: 8 genres, with 2 searches of 3 threads each), so they never take a slot of today's news. A thread with no slot is marked partial and is not marked as read.
+5. The genre items are read after the daily items. If the time is up, the genre is not marked as done, and it comes first again the next day.
+6. `markGenres` marks a genre done (`searches` plus the searches made, `day` today) only when its searches worked and every item of it was marked as read in the state. A thread that is partial (no comments read) or whose AniList lookup failed is not marked as read, so its genre stays first in line. A test with one comment slot proves it.
+
+**On demand.** In the workflow "picks" press "Run workflow" and write genre ids in `genres`: `sports,isekai`, or `all`. Then the daily searches are left out and the run has 45 minutes for the genres (1 to 3 minutes for each). Do about 8 genres at a time.
+
+**Edge cases.**
+- **A search fails:** the genre is not marked done. It comes first the next day.
+- **An unknown genre id in `genres`:** the run stops at the start with "unknown genre: ...".
+- **Fewer than 30 titles:** the file has fewer. The index says how many (`count`).
+- **A file is too big (more than 240 KB):** the run stops before it writes anything. One file is about 35 KB.
+- **The index and a file disagree for a moment:** the index is uploaded last, so a reader sees an old index with new files, never the other way.
+- **Recovery:** run the workflow again. Done genres are skipped by the oldest-first rule.
+
+## Flow: the picks page, genres and the refresh (2026-12-19)
+
+Files: iOS `apps/manga-ios/App/PicksScreen.swift` and `PicksModel.swift`. Android `apps/manga-android/app/src/main/kotlin/live/akidev/manga/manga/PicksScreen.kt`, `PicksModel.kt` and `PicksCards.kt` (`GenrePills`). Engine: `crates/manga/src/picks.rs` and `crates/manga-ffi/src/lib.rs`.
+
+1. A person with Akidev's source list taps the chat button next to the search bar. The page opens.
+2. The model asks the engine for the kept copy: `picks_kept` and `pick_genres_kept`. These read the local database only. If a copy exists, the page draws it at once. If not, a skeleton shows.
+3. In the background the model calls `picks_refresh`. If the last good check is under five minutes old, the engine returns the kept copy and makes no call. Else it fetches `picks.json` and its `.sig`, checks the signature and keeps the text.
+4. If the new file has a different `generated` date, the page swaps it in. The "Updated 25 minutes ago" line changes with it. If the date is the same, nothing moves.
+5. The model also calls `pick_genres_refresh` (same rule, same five minutes). The pills appear when the index has genres. With no index, no pill row shows.
+6. A person taps a genre pill. The event `pick_genre_chosen` goes out. The model shows the kept list of that genre if there is one (`pick_genre_kept`), then calls `pick_genre_refresh`. That call fetches `picks-genre-<id>.json` and its `.sig`, checks the signature, and checks that the file has one list with the same id.
+7. The genre page shows a ranked list of 10, and "Show all" opens the rest (up to 30). A tap on a title opens its page and sends `pick_opened` with the list `genre`.
+8. Back from a title shows the same page: the same pill, the same place in the list. On Android the page stays composed under the title. On iOS the page runs the same check again, and the five-minute rule makes it free.
+9. A pull to refresh calls the same engine functions with `force` on, so the five-minute rule is skipped, and sends `picks_refreshed` with `ok`.
+
+Edge cases:
+- **No kept copy and no network.** The page shows "No picks right now" with "Try again".
+- **A copy is shown and the network fails.** Nothing says so. The old copy stays.
+- **A genre has no kept copy and fails.** The page shows "Nothing in <genre> yet" with "Try again".
+- **A genre file that is signed but is another genre's file.** Refused. The page treats it as a failed load.
+- **The job stopped for three days.** The "Being read right now" list is hidden on Top picks. The genre lists stay.
+- **Akidev's list removed.** `remove_repo` forgets all kept picks, genres and genre lists.

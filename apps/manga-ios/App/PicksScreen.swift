@@ -47,6 +47,12 @@ struct PicksScreen: View {
         .analyticsScreen(.picks)
         .onAppear { if !opened { opened = true; Events.picksOpened(from: .searchBar) } }
         .task { await load() }
+        .onChange(of: picks.genre) {
+            showAll = false
+            Task { await picks.loadGenre(model.engine) }
+        }
+        .akiAnimation(value: picks.view?.generatedMs)
+        .akiAnimation(value: picks.genre)
     }
 
     private func load(force: Bool = false) async {
@@ -59,7 +65,7 @@ struct PicksScreen: View {
             AkiIconButton(symbol: "back", label: Copy.Series.back) { dismiss() }
             VStack(alignment: .leading, spacing: 2) {
                 AkiText(Copy.Home.picksTitle, .title, lines: 1)
-                AkiText([picks.updated, picks.view == nil ? nil : Copy.Home.picksFromWhere].compactMap { $0 }.joined(separator: " · "), .caption, tone: .muted, lines: 2)
+                if let updated = picks.updated { AkiText(updated, .caption, tone: .muted, lines: 1) }
             }
         }
     }
@@ -70,19 +76,34 @@ struct PicksScreen: View {
         } else if picks.view == nil {
             AkiEmptyState(title: Copy.Home.picksEmptyTitle, message: Copy.Home.picksUnavailable, action: (Copy.Home.picksTryAgain, { Task { await load() } })).frame(minHeight: 320)
         } else {
-            if picks.view?.offline == true { AkiText(Copy.Home.picksOffline, .caption, tone: .muted) }
-            if picks.kinds.count > 2 { AkiChips(items: picks.kinds, selection: $picks.kind) }
-            if picks.shown.isEmpty {
-                AkiEmptyState(title: Copy.Home.picksTitle, message: Copy.Home.picksNothingForKind(pickKindName(picks.kind)), action: (Copy.Home.picksShowAllKinds, { picks.kind = "all" })).frame(minHeight: 320)
+            if !picks.places.isEmpty { AkiChips(items: picks.places, selection: $picks.genre) }
+            if picks.genre == PicksModel.top { topPicks } else { genrePicks }
+        }
+    }
+
+    /// The four lists.
+    @ViewBuilder private var topPicks: some View {
+        if picks.shown.isEmpty {
+            AkiEmptyState(title: Copy.Home.picksEmptyTitle, message: Copy.Home.picksUnavailable, action: (Copy.Home.picksTryAgain, { Task { await load(force: true) } })).frame(minHeight: 320)
+        }
+        ForEach(picks.shown, id: \.id) { list in
+            switch list.id {
+            case "new": newest(list)
+            case "now": reading(list)
+            case "week": ranked(list, title: list.title, hint: Copy.Home.picksHintWeek, places: places)
+            default: gems(list)
             }
-            ForEach(picks.shown, id: \.id) { list in
-                switch list.id {
-                case "new": newest(list)
-                case "now": reading(list)
-                case "week": ranked(list)
-                default: gems(list)
-                }
-            }
+        }
+    }
+
+    /// One genre: its list, ranked. The kept copy shows at once; while there is none, a skeleton stands in.
+    @ViewBuilder private var genrePicks: some View {
+        if let list = picks.genreList {
+            ranked(list, title: nil, hint: nil, places: 10)
+        } else if picks.genreFailed {
+            AkiEmptyState(title: Copy.Home.picksGenreNothing(picks.genreTitle), message: Copy.Home.picksUnavailable, action: (Copy.Home.picksTryAgain, { Task { await picks.loadGenre(model.engine, force: true) } })).frame(minHeight: 320)
+        } else {
+            AkiPicksSkeleton()
         }
     }
 
@@ -90,7 +111,7 @@ struct PicksScreen: View {
     private func link<Label: View>(_ pick: PickView, in list: PickListView, @ViewBuilder _ label: @escaping () -> Label) -> some View {
         let tag = "\(list.id)-\(pick.anilist)"
         let rank = (list.picks.firstIndex { $0.anilist == pick.anilist } ?? 0) + 1
-        return AkiLink(value: PickRoute(pick: pick, origin: tag, list: list.id, rank: rank), label: label)
+        return AkiLink(value: PickRoute(pick: pick, origin: tag, list: picks.genre == PicksModel.top ? list.id : "genre", rank: rank), label: label)
             .matchedTransitionSource(id: tag, in: zoom)
             .accessibilityElement(children: .combine)
             .accessibilityLabel(pick.spoken)
@@ -117,10 +138,10 @@ struct PicksScreen: View {
         }
     }
 
-    private func ranked(_ list: PickListView) -> some View {
+    private func ranked(_ list: PickListView, title: String?, hint: String?, places: Int) -> some View {
         let rows = showAll ? list.picks : Array(list.picks.prefix(places))
         return VStack(alignment: .leading, spacing: 12) {
-            AkiSectionHeader(title: list.title, hint: Copy.Home.picksHintWeek)
+            if let title { AkiSectionHeader(title: title, hint: hint) }
             AkiPickRanking {
                 ForEach(Array(rows.enumerated()), id: \.element.anilist) { index, pick in
                     link(pick, in: list) {
