@@ -745,3 +745,11 @@ Edge cases: if there is no `downloads` folder, the clean-up does nothing. If a c
 5. When the person closes the reader without finishing the chapter, `chapter_left` is sent once: how far (page over pages), how many seconds, whether the page list arrived, whether the chapter was reached by reading on, and how many pictures failed. On iOS this happens in `close()` in `ReaderView.swift`. On Android it happens in `flush()`, called when the reader screen leaves.
 6. Edge cases. Pressing Home or closing the app sends nothing. A finished chapter sends nothing. If the page list never arrived, `chapter_left` has `loaded = false`. With reports switched off, none of these events are sent.
 
+
+## Flow: bookmarks (2026-12-18)
+
+1. In the reader the person taps the bookmark button. `ReaderModel.toggleBookmark` marks or unmarks the page at the top of the strip and sends `bookmark_toggled`. Nothing new is sent for the icon states.
+2. The button follows `isBookmarked` (this page marked: solid, yellow) and `otherPageMarked` (another page of this chapter marked: empty glyph, yellow). With no mark in the chapter it is plain.
+3. On the series page, the Bookmarks tab asks the engine for the marks of the series (`engine.bookmarks`). The engine returns every mark, with the chapter number and title when the chapter is in the list.
+4. A row whose chapter is in the loaded chapter list opens the reader at that page. A row whose chapter is not in the list says "Chapter not in the list", ignores taps, and keeps its trash button.
+5. Edge cases. The site drops a chapter: its marks show as "not in the list" and come back with a name if the chapter returns. Right after a restore the same happens until the chapters are fetched. The series page does not ask the site for chapters again within ten minutes, so use More, then Refresh, to see a change at once. A removed mark leaves the list and the database.

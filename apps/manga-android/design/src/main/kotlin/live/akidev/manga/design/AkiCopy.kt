@@ -496,6 +496,7 @@ object Copy {
         const val download = "Download"
         const val noBookmarksYet = "No bookmarks yet"
         const val bookmarkHint = "Bookmark a page while you read and it appears here."
+        const val bookmarkChapterGone = "Chapter not in the list"
         fun pageNumber(number: Int): String = "Page ${number}"
         fun removeBookmark(number: Int): String = "Remove bookmark on page ${number}"
         const val readDownloaded = "Read · Downloaded"

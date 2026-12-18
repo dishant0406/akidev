@@ -240,6 +240,9 @@ class ReaderModel(private val app: AppModel, val ref: SeriesRef, chapters: List<
     /** Whether the page the person is on (the one at the top of the strip) is marked. */
     val isBookmarked get() = bookmarks.any { it.chapter == current && it.page.toInt() == page }
 
+    /** Whether another page of this chapter is marked, so the icon can say so while the page on screen is not. */
+    val otherPageMarked get() = bookmarks.any { it.chapter == current && it.page.toInt() != page }
+
     fun loadBookmarks() {
         bookmarks = runCatching { engine.bookmarks(ref.source, ref.id) }.getOrDefault(emptyList())
     }

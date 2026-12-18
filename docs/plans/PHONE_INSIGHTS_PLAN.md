@@ -92,6 +92,12 @@ In plain words: about half of the people who start do not reach a series. Play a
   - **One icon, three jobs.** `bookmark` and `bookmark-solid` mean "add to library" on the series screen (`SeriesScreen.kt:196`), "mark this page" in the reader (`ReaderScreen.kt:154`), and "note" in books (`BookPageView.kt:238`). A person who taps the reader bookmark may expect the series to join the library.
   - **The page mark follows the page.** In strip mode the mark belongs to the page at the top of the screen, so the icon turns off as you scroll.
   - **Failures are silent.** `toggleBookmark()` wraps the save in `runCatching` and shows nothing if it fails.
+- **Status, 18 Dec: reproduced on the Android emulator against a local test site, then fixed on both apps (uncommitted).**
+  - Saving works: a mark shows in the Bookmarks tab and opens at its page.
+  - The icon flipped back to plain when the page on screen changed. Now the button stays yellow while any page of the chapter is marked (solid glyph: this page, empty glyph: another page).
+  - A mark whose chapter the site dropped was kept but hidden. Now it shows as "Chapter not in the list", cannot be opened, and can be removed. The old code hid these on purpose, so this reverses a design choice.
+  - Not changed: the shared icon for "add to library" (item 7 stays open), and silent save errors (no save failed in the test).
+  - Not tested: iOS "this page marked" state, add or remove while another page is marked, a real source, pictures of different heights.
 
 ### iOS
 

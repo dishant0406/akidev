@@ -212,6 +212,9 @@ final class ReaderModel {
     /// Whether the page the person is on (the one at the top of the strip) is marked.
     var isBookmarked: Bool { bookmarks.contains { $0.chapter == current && Int($0.page) == page } }
 
+    /// Whether another page of this chapter is marked, so the icon can say so while the page on screen is not.
+    var otherPageMarked: Bool { bookmarks.contains { $0.chapter == current && Int($0.page) != page } }
+
     func loadBookmarks() {
         bookmarks = (try? engine.bookmarks(source: ref.source, series: ref.id)) ?? []
     }

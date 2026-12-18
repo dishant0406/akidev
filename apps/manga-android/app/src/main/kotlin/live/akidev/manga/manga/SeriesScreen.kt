@@ -295,12 +295,15 @@ private fun LazyListScope.bookmarkRows(series: SeriesModel, open: (ReaderTarget)
     if (series.bookmarks.isEmpty()) sheetItem { AkiEmptyState(Copy.Series.noBookmarksYet, Copy.Series.bookmarkHint, Modifier.heightIn(min = 260.dp)) }
     items(series.bookmarks.size) { index ->
         val mark = series.bookmarks[index]
-        SheetRow {
-            AkiTap({ open(ReaderTarget(mark.chapter, mark.page.toInt(), mark.offset)) }) {
-                AkiListCard(series.cover, Copy.Series.pageNumber((mark.page + 1u).toInt()), chapterName(mark.chapterNumber, mark.chapterTitle), badges = listOfNotNull(shortDate(mark.createdMs))) {
-                    Box(Modifier.size(48.dp).akiPress(label = Copy.Series.removeBookmark((mark.page + 1u).toInt())) { series.removeBookmark(mark) }, contentAlignment = Alignment.Center) { AkiIcon("trash", size = 22.dp, tone = AkiTone.Muted) }
-                }
+        // A mark in a chapter the list does not hold cannot be opened: it says so, and can still be removed.
+        val listed = series.chapters.any { it.id == mark.chapter }
+        val card: @Composable () -> Unit = {
+            AkiListCard(series.cover, Copy.Series.pageNumber((mark.page + 1u).toInt()), if (listed) chapterName(mark.chapterNumber, mark.chapterTitle) else Copy.Series.bookmarkChapterGone, badges = listOfNotNull(shortDate(mark.createdMs))) {
+                Box(Modifier.size(48.dp).akiPress(label = Copy.Series.removeBookmark((mark.page + 1u).toInt())) { series.removeBookmark(mark) }, contentAlignment = Alignment.Center) { AkiIcon("trash", size = 22.dp, tone = AkiTone.Muted) }
             }
+        }
+        SheetRow {
+            if (listed) AkiTap({ open(ReaderTarget(mark.chapter, mark.page.toInt(), mark.offset)) }) { card() } else card()
         }
     }
 }

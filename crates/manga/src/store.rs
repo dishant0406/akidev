@@ -1552,13 +1552,14 @@ impl Store {
         Ok(())
     }
 
-    /// The pages marked in a series, newest mark first. A bookmark in a chapter the site no longer lists (or that has not been
-    /// fetched again since a restore) is kept but not shown: it could not be opened.
+    /// The pages marked in a series, newest mark first. A bookmark in a chapter the site does not list (it dropped it, or the
+    /// chapters have not been fetched again since a restore) is still returned, with no chapter number or title, so the person can
+    /// see it and remove it.
     pub fn bookmarks(&self, source: &str, series: &str) -> anyhow::Result<Vec<BookmarkRow>> {
         let db = self.db();
         let mut statement = db.prepare(
             "SELECT b.chapter, b.page, b.offset, b.created_at, c.number, c.title
-             FROM bookmark b JOIN chapter c ON c.source = b.source AND c.series = b.series AND c.id = b.chapter
+             FROM bookmark b LEFT JOIN chapter c ON c.source = b.source AND c.series = b.series AND c.id = b.chapter
              WHERE b.source = ?1 AND b.series = ?2 ORDER BY b.created_at DESC, b.chapter, b.page",
         )?;
         let rows = statement.query_map(params![source, series], |row| {
@@ -2076,20 +2077,52 @@ mod tests {
                 .collect::<Vec<_>>(),
             [0.0, 0.0]
         );
-        // A bookmark in a chapter the site stopped listing is kept but not shown.
+        // A bookmark in a chapter the site does not list is still returned, with no chapter number.
         store.add_bookmark("s", "a", "gone", 0, 0.0, 600).unwrap();
-        assert!(
-            store
-                .bookmarks("s", "a")
-                .unwrap()
-                .iter()
-                .all(|mark| mark.chapter != "gone")
-        );
+        let marks = store.bookmarks("s", "a").unwrap();
+        let gone: Vec<_> = marks.iter().filter(|mark| mark.chapter == "gone").collect();
+        assert_eq!(gone.len(), 1);
+        assert_eq!(gone[0].chapter_number, None);
+        store.remove_bookmark("s", "a", "gone", 0).unwrap();
         store.remove_bookmark("s", "a", "c2", 0).unwrap();
         store.remove_bookmark("s", "a", "c2", 5).unwrap();
         store.remove_bookmark("s", "a", "c2", 6).unwrap();
         assert_eq!(store.bookmarks("s", "a").unwrap().len(), 1);
         assert!(store.bookmarks("s", "other").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_bookmark_stays_in_the_list_when_the_site_drops_its_chapter() {
+        let store = store_with_series();
+        store
+            .sync_chapters("s", "a", &[chapter("c2", 2.0), chapter("c1", 1.0)])
+            .unwrap();
+        store.add_bookmark("s", "a", "c1", 3, 0.0, 100).unwrap();
+        // The site stops listing c1: the chapter row goes, the mark stays and shows without a chapter name.
+        store
+            .sync_chapters("s", "a", &[chapter("c2", 2.0)])
+            .unwrap();
+        let marks = store.bookmarks("s", "a").unwrap();
+        assert_eq!(marks.len(), 1);
+        assert_eq!((marks[0].chapter.as_str(), marks[0].page), ("c1", 3));
+        assert_eq!(
+            (marks[0].chapter_number, marks[0].chapter_title.clone()),
+            (None, None)
+        );
+        // The site lists it again: the same mark shows with its name.
+        store
+            .sync_chapters("s", "a", &[chapter("c2", 2.0), chapter("c1", 1.0)])
+            .unwrap();
+        assert_eq!(
+            store.bookmarks("s", "a").unwrap()[0].chapter_number,
+            Some(1.0)
+        );
+        // The person can remove a mark that has no chapter.
+        store
+            .sync_chapters("s", "a", &[chapter("c2", 2.0)])
+            .unwrap();
+        store.remove_bookmark("s", "a", "c1", 3).unwrap();
+        assert!(store.bookmarks("s", "a").unwrap().is_empty());
     }
 
     #[test]
@@ -2115,12 +2148,16 @@ mod tests {
         restored
             .import(&serde_json::from_value(json).unwrap())
             .unwrap();
-        // The chapters come from the site, so the bookmark shows once they have been fetched again.
-        assert!(restored.bookmarks("s", "a").unwrap().is_empty());
+        // The chapters come from the site, so the bookmark has no chapter name until they have been fetched again.
+        let before = restored.bookmarks("s", "a").unwrap();
+        assert_eq!(before.len(), 1);
+        assert_eq!(before[0].chapter_number, None);
         restored
             .sync_chapters("s", "a", &[chapter("c1", 1.0)])
             .unwrap();
-        assert_eq!(restored.bookmarks("s", "a").unwrap().len(), 1);
+        let after = restored.bookmarks("s", "a").unwrap();
+        assert_eq!(after.len(), 1);
+        assert_eq!(after[0].chapter_number, Some(1.0));
 
         // Moving the series to another source carries a bookmark to the chapter with the same number.
         store

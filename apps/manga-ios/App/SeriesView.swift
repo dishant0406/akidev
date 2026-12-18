@@ -233,15 +233,20 @@ struct SeriesView: View {
                 AkiEmptyState(title: Copy.Series.noBookmarksYet, message: Copy.Series.bookmarkHint).frame(minHeight: 260)
             }
             ForEach(bookmarks, id: \.self) { mark in
-                AkiTap(action: { target = ReaderTarget(chapterID: mark.chapter, page: Int(mark.page), offset: mark.offset) }) {
-                    AkiListCard(thumbnail: cover, label: Copy.Series.pageNumber(Int(mark.page) + 1),
-                                title: chapterName(number: mark.chapterNumber, title: mark.chapterTitle),
-                                badges: [shortDate(mark.createdMs)].compactMap { $0 }) {
-                        AkiTap(action: { removeBookmark(mark) }) {
-                            AkiIcon("trash", size: 22, tone: .muted).frame(width: 44, height: 44)
-                        }
-                        .accessibilityLabel(Copy.Series.removeBookmark(Int(mark.page) + 1))
+                // A mark in a chapter the list does not hold cannot be opened: it says so, and can still be removed.
+                let listed = chapters.contains { $0.id == mark.chapter }
+                let card = AkiListCard(thumbnail: cover, label: Copy.Series.pageNumber(Int(mark.page) + 1),
+                                       title: listed ? chapterName(number: mark.chapterNumber, title: mark.chapterTitle) : Copy.Series.bookmarkChapterGone,
+                                       badges: [shortDate(mark.createdMs)].compactMap { $0 }) {
+                    AkiTap(action: { removeBookmark(mark) }) {
+                        AkiIcon("trash", size: 22, tone: .muted).frame(width: 44, height: 44)
                     }
+                    .accessibilityLabel(Copy.Series.removeBookmark(Int(mark.page) + 1))
+                }
+                if listed {
+                    AkiTap(action: { target = ReaderTarget(chapterID: mark.chapter, page: Int(mark.page), offset: mark.offset) }) { card }
+                } else {
+                    card
                 }
             }
         }

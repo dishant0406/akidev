@@ -1620,3 +1620,13 @@ The numbers said 79% of new readers add the source list but only 25% finish a ch
 - **Alternatives rejected.** A scroll event every few pages (too many events), and sending on app background (a person who presses Home and comes back would count as left). The cost: a person who presses Home and never returns is not counted. We read that group as started minus finished minus left.
 - **Trade-off.** `failure` still says `other` for most errors, because the Rust error holds only text. Fixing that is a separate change.
 
+
+## The bookmark icon says more, and a mark never hides (2026-12-18)
+
+A Play review said the bookmark feature "sometimes doesn't work". We ran the Android app on the emulator against a small test site and found two real causes. We did not prove that either one is the reviewer's cause.
+
+- **What we chose for the icon.** The reader's bookmark button is now yellow when any page of the chapter is marked. It shows a solid bookmark when the page on screen is marked, and an empty bookmark when another page is marked. Before, it went back to plain as soon as you scrolled away from the marked page, so a mark looked lost. The tap still marks or unmarks the page on screen, and its label still says which.
+- **What we chose for the list.** The Bookmarks tab now shows every stored mark. If the site no longer lists the mark's chapter, the row says "Chapter not in the list". It cannot be opened, but the trash button still removes it. Before, the query joined marks to the chapter list, so a mark whose chapter the site had dropped or renamed was kept in the database but never shown.
+- **This reverses an earlier choice.** The old code hid such marks on purpose ("it could not be opened"), and two tests said so. We changed both tests. The trade-off: right after a restore from a backup, before the chapters are fetched again, marks show as "Chapter not in the list" for a moment, and then get their names.
+- **Alternatives rejected.** A "Page marked" note on save (no toast component exists in either app, and the icon change already shows it). Keeping dropped chapters in the chapter list just because they have a mark (it fills the list with chapters the site does not have). Changing the `Bookmark` type in the engine (the number and title were already optional, so no new bindings were needed).
+- **Not done.** The "Add to library" button on the series page uses the same bookmark icon. It may confuse people, but we did not prove it, so we left it.

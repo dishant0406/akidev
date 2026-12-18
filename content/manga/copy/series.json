@@ -22,6 +22,7 @@
   "download": "Download",
   "noBookmarksYet": "No bookmarks yet",
   "bookmarkHint": "Bookmark a page while you read and it appears here.",
+  "bookmarkChapterGone": "Chapter not in the list",
   "pageNumber": "Page {number:int}",
   "removeBookmark": "Remove bookmark on page {number:int}",
   "readDownloaded": "Read · Downloaded",

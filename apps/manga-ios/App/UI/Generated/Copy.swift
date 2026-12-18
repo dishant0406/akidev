@@ -494,6 +494,7 @@ enum Copy {
         static let download = "Download"
         static let noBookmarksYet = "No bookmarks yet"
         static let bookmarkHint = "Bookmark a page while you read and it appears here."
+        static let bookmarkChapterGone = "Chapter not in the list"
         static func pageNumber(_ number: Int) -> String { "Page \(number)" }
         static func removeBookmark(_ number: Int) -> String { "Remove bookmark on page \(number)" }
         static let readDownloaded = "Read · Downloaded"
