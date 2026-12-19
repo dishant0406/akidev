@@ -75,13 +75,14 @@ private fun Shimmer() {
 
 /**
  * What the reader shows while a chapter opens and finds the place you were at: a ring and the chapter's name, on the reader's own
- * background. Nothing else moves until the page is where it should be.
+ * background. Nothing else moves until the page is where it should be. `description` is what a screen reader says when the ring is
+ * not about a chapter.
  */
 @Composable
-fun AkiOpeningLoader(label: String? = null) {
+fun AkiOpeningLoader(label: String? = null, description: String? = null) {
     val turn by rememberInfiniteTransition(label = "opening").animateFloat(0f, 360f, infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Restart), label = "turn")
     val color = Aki.colors.primary
-    Column(Modifier.semantics { contentDescription = if (label != null) Copy.Ui.openingChapterNamed(label) else Copy.Ui.openingChapter }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.semantics { contentDescription = description ?: if (label != null) Copy.Ui.openingChapterNamed(label) else Copy.Ui.openingChapter }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Canvas(Modifier.size(30.dp)) {
             val width = 3.dp.toPx()
             drawArc(color, turn, 100f, false, Offset(width / 2, width / 2), Size(size.width - width, size.height - width), style = Stroke(width, cap = StrokeCap.Round))

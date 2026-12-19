@@ -838,3 +838,23 @@ Edge cases:
 - **A genre file that is signed but is another genre's file.** Refused. The page treats it as a failed load.
 - **The job stopped for three days.** The "Being read right now" list is hidden on Top picks. The genre lists stay.
 - **Akidev's list removed.** `remove_repo` forgets all kept picks, genres and genre lists.
+
+## The picks page, one list (2026-12-19, iPhone and Android)
+
+This replaces steps 1 to 9 above for both apps. On Android the same steps live in `PicksModel.kt`, `PicksScreen.kt` and `PicksCards.kt`.
+
+1. On Home, the round chat button shows when Akidev's list is added.
+2. A person taps the button. The page zooms out of it. `PicksModel.load` reads the kept copy (`picks_kept`, `pick_genres_kept`) and picks the first list as the place (`settle`). The page draws the pills and the list at once.
+3. The network check runs after that. Only a newer `generated` date changes the screen. A genre index that comes later adds its pills at the end of the row.
+4. A person taps a list pill. `PicksModel.choose` changes the place and sends `pick_list_chosen`. The list under the pills changes. The hint line changes with it.
+5. A person taps a genre pill. `choose` sends `pick_genre_chosen`. The model shows the kept list of that genre if there is one, then calls `pick_genre_refresh`. A genre with no kept copy shows the yellow ring in the middle of the screen until the file comes.
+6. A tap on a row opens the title page with a zoom and sends `pick_opened` with the list id (or `genre`) and the place.
+7. Back from the title shows the same pill and the same list. A pull to refresh calls the same engine functions with `force` on and sends `picks_refreshed`.
+
+Edge cases:
+- **Nothing kept and the first check is running.** The page shows its title and the yellow ring in the middle of the screen. There are no pills yet.
+- **Nothing kept and the network fails.** "No picks right now" with "Try again". "Try again" shows the ring again while it asks.
+- **A genre has no kept copy and fails.** "Nothing in <genre> yet" with "Try again".
+- **The chosen list is gone from the file.** The page moves to the first list.
+- **The job stopped for three days.** The "Right now" pill is left out. The other lists and the genres stay.
+- **Largest text sizes.** The number goes, the kind and the thread count sit on two lines, and the title can take three lines.

@@ -53,6 +53,8 @@ struct AkiPagePlaceholder: View {
 /// reader's own background. Nothing else moves until the page is where it should be.
 struct AkiOpeningLoader: View {
     var label: String?
+    /// What a screen reader says. The reader's own words are the default.
+    var accessibility = Copy.Ui.openingChapter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -66,6 +68,6 @@ struct AkiOpeningLoader: View {
             if let label { AkiText(label, .caption, tone: .onMedia).opacity(0.6) }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Copy.Ui.openingChapter)
+        .accessibilityLabel(accessibility)
     }
 }

@@ -593,6 +593,13 @@ public enum Events {
         Analytics.track("pick_genre_chosen", p)
     }
 
+    /// A list pill on picks is tapped: new, right now, this week or hidden gems.
+    public static func pickListChosen(list: AnalyticsPickList) {
+        var p: [String: Any] = [:]
+        p["list"] = list.rawValue
+        Analytics.track("pick_list_chosen", p)
+    }
+
     /// A pick card is tapped.
     public static func pickOpened(list: AnalyticsPickList, rank: Int, kind: AnalyticsPickKind) {
         var p: [String: Any] = [:]

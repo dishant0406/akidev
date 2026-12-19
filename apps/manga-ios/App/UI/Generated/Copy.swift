@@ -307,12 +307,11 @@ enum Copy {
         static let picksHintNow = "Ongoing titles that people discussed in the last 2 days."
         static let picksHintWeek = "Ongoing titles with the most talk in the last 7 days."
         static let picksHintGems = "Good ratings, a small audience, and more than one thread."
-        static let picksTop = "Top picks"
+        static let picksTabNew = "New"
+        static let picksTabNow = "Right now"
+        static let picksTabWeek = "This week"
+        static let picksTabGems = "Hidden gems"
         static func picksGenreNothing(_ genre: String) -> String { "Nothing in \(genre) yet" }
-        static func picksCounter(_ n: Int, _ total: Int) -> String { "\(n) / \(total)" }
-        static func picksShowAll(_ total: Int) -> String { "Show all \(total)" }
-        static let picksShowLess = "Show less"
-        static let picksBadgeNew = "New"
         static func picksOpenTitle(_ title: String) -> String { "Open \(title)" }
         static let picksEmptyTitle = "No picks right now"
     }

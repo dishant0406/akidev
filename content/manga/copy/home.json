@@ -146,12 +146,11 @@
   "picksHintNow": "Ongoing titles that people discussed in the last 2 days.",
   "picksHintWeek": "Ongoing titles with the most talk in the last 7 days.",
   "picksHintGems": "Good ratings, a small audience, and more than one thread.",
-  "picksTop": "Top picks",
+  "picksTabNew": "New",
+  "picksTabNow": "Right now",
+  "picksTabWeek": "This week",
+  "picksTabGems": "Hidden gems",
   "picksGenreNothing": "Nothing in {genre:string} yet",
-  "picksCounter": "{n:int} / {total:int}",
-  "picksShowAll": "Show all {total:int}",
-  "picksShowLess": "Show less",
-  "picksBadgeNew": "New",
   "picksOpenTitle": "Open {title:string}",
   "picksEmptyTitle": "No picks right now"
 }

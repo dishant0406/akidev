@@ -29,14 +29,8 @@ final class PicksModel {
     private(set) var genreLists: [String: PickListView] = [:]
     /// The genre list that could not load and has no kept copy.
     private(set) var genreFailed = false
-    /// `top` is the four lists. Any other value is a genre id.
-    var genre = PicksModel.top {
-        didSet {
-            guard genre != oldValue, genre != PicksModel.top else { return }
-            Events.pickGenreChosen(genre: AnalyticsPickGenre(rawValue: genre.replacingOccurrences(of: "-", with: "_")) ?? .other)
-        }
-    }
-    static let top = "top"
+    /// What the page shows: the id of one list (`new`, `now`, `week`, `gems`) or of one genre. Empty until the lists are in.
+    private(set) var place = ""
     private static let threeDays: Int64 = 3 * 24 * 3_600_000
 
     /// Shows what is kept at once, then asks the network. A failed check is silent when something is already shown.
@@ -45,6 +39,7 @@ final class PicksModel {
         if view == nil {
             view = try? engine.picksKept()
             genres = (try? engine.pickGenresKept()) ?? []
+            settle()
         }
         do {
             let fresh = try await engine.picksRefresh(force: force)
@@ -53,30 +48,54 @@ final class PicksModel {
         } catch {}
         failed = view == nil
         if let fresh = try? await engine.pickGenresRefresh(force: force), fresh != genres { genres = fresh }
-        if genre != PicksModel.top { await loadGenre(engine, force: force) }
+        settle()
+        if isGenre { await loadGenre(engine, force: force) }
         if force { Events.picksRefreshed(ok: !failed) }
     }
 
     /// The list of the chosen genre: the kept copy first, then the network.
     func loadGenre(_ engine: Engine, force: Bool = false) async {
-        let id = genre
-        guard id != PicksModel.top else { return }
+        let id = place
+        guard isGenre else { return }
+        genreFailed = false
         if genreLists[id] == nil { genreLists[id] = try? engine.pickGenreKept(id: id) }
         do {
             if let fresh = try await engine.pickGenreRefresh(id: id, force: force), fresh != genreLists[id] { genreLists[id] = fresh }
         } catch {}
-        genreFailed = genreLists[id] == nil && genre == id
+        genreFailed = genreLists[id] == nil && place == id
     }
 
-    /// The chosen genre's list, once there is one.
-    var genreList: PickListView? { genreLists[genre] }
+    /// A pill is tapped.
+    func choose(_ id: String) {
+        guard id != place else { return }
+        place = id
+        genreFailed = false
+        if isGenre {
+            Events.pickGenreChosen(genre: AnalyticsPickGenre(rawValue: id.replacingOccurrences(of: "-", with: "_")) ?? .other)
+        } else if let list = AnalyticsPickList(rawValue: id) {
+            Events.pickListChosen(list: list)
+        }
+    }
 
-    /// The pills of the first row: the four lists, then each genre.
+    /// The first list is chosen until a pill is tapped, and again when the chosen list is gone (the file dropped it).
+    private func settle() {
+        if !places.contains(where: { $0.id == place }) { place = places.first?.id ?? "" }
+    }
+
+    var isGenre: Bool { genres.contains { $0.id == place } }
+
+    /// The list on the page, once there is one: one of the four, or the chosen genre's.
+    var current: PickListView? { isGenre ? genreLists[place] : shown.first { $0.id == place } }
+
+    /// The pills of the one row: each list, then each genre.
     var places: [(id: String, title: String)] {
-        genres.isEmpty ? [] : [(PicksModel.top, Copy.Home.picksTop)] + genres.map { ($0.id, $0.title) }
+        shown.map { ($0.id, pickTabName($0.id, $0.title)) } + genres.map { ($0.id, $0.title) }
     }
 
-    var genreTitle: String { genres.first { $0.id == genre }?.title ?? genre.capitalized }
+    var genreTitle: String { genres.first { $0.id == place }?.title ?? place.capitalized }
+
+    /// The one quiet line under the pills: what this list is. A genre needs none, its pill says it.
+    var hint: String? { isGenre ? nil : pickListHint(place) }
 
     /// Older than three days means the daily job stopped: "being read right now" is no longer true, so it is left out.
     private var stale: Bool {
@@ -95,6 +114,27 @@ final class PicksModel {
         guard let view, view.generatedMs > 0 else { return nil }
         let ago = RelativeDateTimeFormatter().localizedString(for: Date(timeIntervalSince1970: Double(view.generatedMs) / 1000), relativeTo: .now)
         return Copy.Home.picksUpdated(ago)
+    }
+}
+
+/// The short name of a list on its pill. A list this app does not know keeps the title the file gives it.
+func pickTabName(_ id: String, _ title: String) -> String {
+    switch id {
+    case "new": Copy.Home.picksTabNew
+    case "now": Copy.Home.picksTabNow
+    case "week": Copy.Home.picksTabWeek
+    case "gems": Copy.Home.picksTabGems
+    default: title
+    }
+}
+
+func pickListHint(_ id: String) -> String? {
+    switch id {
+    case "new": Copy.Home.picksHintNew
+    case "now": Copy.Home.picksHintNow
+    case "week": Copy.Home.picksHintWeek
+    case "gems": Copy.Home.picksHintGems
+    default: nil
     }
 }
 
