@@ -145,6 +145,7 @@
   "picks_opened": {"platforms": ["ios", "android"], "doc": "The picks screen opens.", "props": {"from": {"type": "enum", "of": "picks_open_from"}}},
   "picks_refreshed": {"platforms": ["ios", "android"], "doc": "Pull to refresh on picks.", "props": {"ok": {"type": "bool"}}},
   "pick_genre_chosen": {"platforms": ["ios", "android"], "doc": "A genre pill on picks is tapped. The genre is one of a fixed set, and other for a new one.", "props": {"genre": {"type": "enum", "of": "pick_genre"}}},
+  "pick_list_chosen": {"platforms": ["ios", "android"], "doc": "A list pill on picks is tapped: new, right now, this week or hidden gems.", "props": {"list": {"type": "enum", "of": "pick_list"}}},
   "pick_opened": {"platforms": ["ios", "android"], "doc": "A pick card is tapped.", "props": {"list": {"type": "enum", "of": "pick_list"}, "rank_bucket": {"type": "bucket", "of": "rank"}, "kind": {"type": "enum", "of": "pick_kind"}}},
   "pick_source_searched": {"platforms": ["ios", "android"], "doc": "The pick page finished searching the sources.", "props": {"matches_bucket": {"type": "bucket", "of": "count"}}},
   "pick_link_opened": {"platforms": ["ios", "android"], "doc": "A 'why people talk about it' link is opened.", "props": {"kind": {"type": "enum", "of": "pick_link"}}},

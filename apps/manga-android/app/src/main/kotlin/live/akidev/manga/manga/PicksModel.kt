@@ -28,7 +28,7 @@ import uniffi.akimanga.SourceInfo
 
 private const val THREE_DAYS_MS = 3L * 24 * 3600 * 1000
 
-/** The lists of titles people talk about, and which pill is chosen: `top` is the four lists, anything else is a genre id. */
+/** The lists of titles people talk about, and which pill is chosen: the id of one list (`new`, `now`, `week`, `gems`) or of one genre. */
 class PicksModel {
     var picks by mutableStateOf<PicksView?>(null)
         private set
@@ -43,14 +43,17 @@ class PicksModel {
     /** The chosen genre's list could not load and none is kept. */
     var genreFailed by mutableStateOf(false)
         private set
-    var genre by mutableStateOf(TOP)
+    /** What the page shows: the id of one list or of one genre. Empty until the lists are in. */
+    var place by mutableStateOf("")
         private set
 
+    /** A pill is tapped. */
     fun choose(id: String) {
-        if (id == genre) return
-        genre = id
+        if (id == place) return
+        place = id
         genreFailed = false
-        if (id != TOP) Events.pickGenreChosen(AnalyticsPickGenre.entries.firstOrNull { it.value == id.replace('-', '_') } ?: AnalyticsPickGenre.Other)
+        if (isGenre) Events.pickGenreChosen(AnalyticsPickGenre.entries.firstOrNull { it.value == id.replace('-', '_') } ?: AnalyticsPickGenre.Other)
+        else AnalyticsPickList.entries.firstOrNull { it.value == id }?.let { Events.pickListChosen(it) }
     }
 
     /**
@@ -59,8 +62,10 @@ class PicksModel {
      */
     suspend fun load(engine: Engine, force: Boolean = false) {
         if (picks == null) {
+            failed = false
             picks = withContext(Dispatchers.IO) { engine.picksKept() }
             genres = withContext(Dispatchers.IO) { engine.pickGenresKept() }
+            settle()
         }
         try {
             val fresh = engine.picksRefresh(force)
@@ -78,14 +83,16 @@ class PicksModel {
             throw cancelled
         } catch (failure: Exception) {
         }
-        if (genre != TOP) loadGenre(engine, force)
+        settle()
+        if (isGenre) loadGenre(engine, force)
         if (force) Events.picksRefreshed(!failed)
     }
 
     /** The list of the chosen genre: the kept copy first, then the network. */
     suspend fun loadGenre(engine: Engine, force: Boolean = false) {
-        val id = genre
-        if (id == TOP) return
+        val id = place
+        if (!isGenre) return
+        genreFailed = false
         if (genreLists[id] == null) withContext(Dispatchers.IO) { engine.pickGenreKept(id) }?.let { genreLists = genreLists + (id to it) }
         try {
             val fresh = engine.pickGenreRefresh(id, force)
@@ -94,28 +101,52 @@ class PicksModel {
             throw cancelled
         } catch (failure: Exception) {
         }
-        genreFailed = genreLists[id] == null && genre == id
+        genreFailed = genreLists[id] == null && place == id
     }
 
-    /** The chosen genre's list, once there is one. */
-    val genreList: PickListView? get() = genreLists[genre]
+    /** The first list is chosen until a pill is tapped, and again when the chosen list is gone (the file dropped it). */
+    private fun settle() {
+        if (places.none { it.id == place }) place = places.firstOrNull()?.id ?: ""
+    }
 
-    val genreTitle: String get() = genres.firstOrNull { it.id == genre }?.title ?: genre
+    val isGenre: Boolean get() = genres.any { it.id == place }
 
-    /** The pills: the four lists, then each genre. None when there is no genre index, so the screen is as it was. */
+    /** The list on the page, once there is one: one of the four, or the chosen genre's. */
+    val current: PickListView? get() = if (isGenre) genreLists[place] else shown.firstOrNull { it.id == place }
+
+    val genreTitle: String get() = genres.firstOrNull { it.id == place }?.title ?: place
+
+    /** The pills of the one row: each list, then each genre. */
     val places: List<AkiChoice<String>>
-        get() = if (genres.isEmpty()) emptyList() else listOf(AkiChoice(TOP, Copy.Home.picksTop)) + genres.map { AkiChoice(it.id, it.title) }
+        get() = shown.map { AkiChoice(it.id, pickTabName(it.id, it.title)) } + genres.map { AkiChoice(it.id, it.title) }
 
-    /** The four lists. When the job has not run for three days, "being read right now" is no longer true, so it is left out. */
-    fun lists(nowMs: Long): List<PickListView> {
-        val view = picks ?: return emptyList()
-        val stale = view.generatedMs > 0 && nowMs - view.generatedMs > THREE_DAYS_MS
-        return view.lists.filter { !(stale && it.id == "now") && it.picks.isNotEmpty() }
-    }
+    /** The one quiet line under the pills: what this list is. A genre needs none, its pill says it. */
+    val hint: String? get() = if (isGenre) null else pickListHint(place)
 
-    companion object {
-        const val TOP = "top"
-    }
+    /** The lists to show. When the job has not run for three days, "being read right now" is no longer true, so it is left out. */
+    private val shown: List<PickListView>
+        get() {
+            val view = picks ?: return emptyList()
+            val stale = view.generatedMs > 0 && System.currentTimeMillis() - view.generatedMs > THREE_DAYS_MS
+            return view.lists.filter { !(stale && it.id == "now") && it.picks.isNotEmpty() }
+        }
+}
+
+/** The short name of a list on its pill. A list this app does not know keeps the title the file gives it. */
+private fun pickTabName(id: String, title: String) = when (id) {
+    "new" -> Copy.Home.picksTabNew
+    "now" -> Copy.Home.picksTabNow
+    "week" -> Copy.Home.picksTabWeek
+    "gems" -> Copy.Home.picksTabGems
+    else -> title
+}
+
+private fun pickListHint(id: String) = when (id) {
+    "new" -> Copy.Home.picksHintNew
+    "now" -> Copy.Home.picksHintNow
+    "week" -> Copy.Home.picksHintWeek
+    "gems" -> Copy.Home.picksHintGems
+    else -> null
 }
 
 /** One result of a source: its card, and how it matches the pick. */

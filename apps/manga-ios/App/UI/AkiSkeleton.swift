@@ -55,18 +55,3 @@ struct AkiFeedSkeleton: View {
         }
     }
 }
-
-/// The picks screen before its first answer: the leading card and a row of wide cards, with the sizes of the real ones.
-struct AkiPicksSkeleton: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            AkiShelf(title: "New and talked about", subtitle: "Started in the last 14 months") {
-                AkiPickHero(title: "A title of a series", cover: nil, tag: "New", meta: "Manhwa · 78 / 100", from: "r/manhwa", summary: "A few lines about what the series is about, so that the card has the height of the real one.", counter: "1 / 12")
-            }
-            AkiShelf(title: "Being read right now", subtitle: "Ongoing titles that people discussed") {
-                ForEach(0..<2, id: \.self) { _ in AkiPickWide(title: "A title of a series", cover: nil, meta: "Manhwa · 2025", from: "r/manhwa", threads: "2 threads") }
-            }
-        }
-        .modifier(Skeleton())
-    }
-}

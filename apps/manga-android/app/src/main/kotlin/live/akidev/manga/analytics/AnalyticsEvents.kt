@@ -583,6 +583,13 @@ object Events {
         Analytics.track("pick_genre_chosen", p)
     }
 
+    /** A list pill on picks is tapped: new, right now, this week or hidden gems. */
+    fun pickListChosen(list: AnalyticsPickList) {
+        val p = mutableMapOf<String, Any>()
+        p["list"] = list.value
+        Analytics.track("pick_list_chosen", p)
+    }
+
     /** A pick card is tapped. */
     fun pickOpened(list: AnalyticsPickList, rank: Int, kind: AnalyticsPickKind) {
         val p = mutableMapOf<String, Any>()
