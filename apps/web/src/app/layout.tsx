@@ -44,7 +44,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     ...metadata,
     manifest: "/manifest.webmanifest",
-    appleWebApp: { capable: true, title: "Akidev", statusBarStyle: "black", startupImage: SPLASH_IMAGES },
+    appleWebApp: { capable: true, title: "Akidev", statusBarStyle: "black-translucent", startupImage: SPLASH_IMAGES },
     // iOS reads this older name for the start picture, and Next writes only the newer one.
     // "build" is read by the service worker: it keeps a page only if it was built with the worker.
     other: { "apple-mobile-web-app-capable": "yes", build: process.env.NEXT_PUBLIC_BUILD_ID ?? "dev" },
@@ -72,7 +72,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <ScreensProvider screens={screens}>
               <PartyProvider>
                 <TopBar />
-                <main className="min-h-[70vh]">{children}</main>
+                <main className="min-h-[70vh] pt-[var(--top)]">{children}</main>
                 <Footer />
                 <PartyFollower />
                 <InstallPrompt />

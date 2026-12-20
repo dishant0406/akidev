@@ -116,6 +116,16 @@
 }
 
 @layer components {
+  /* The space an installed iPhone app leaves for the status bar: the page draws under it, so the
+     bars and the first content move down by this much. Zero in a browser tab. */
+  :root {
+    --top: env(safe-area-inset-top, 0px);
+  }
+  /* A full-width picture at the top of a page starts at the very top, under the status bar. */
+  .under-status {
+    margin-top: calc(-1 * var(--top));
+    padding-top: var(--top);
+  }
   /* The horizontal padding of every screen's content: 40px, as in the app. */
   .gutter {
     padding-inline: max(1.25rem, env(safe-area-inset-left)) max(1.25rem, env(safe-area-inset-right));

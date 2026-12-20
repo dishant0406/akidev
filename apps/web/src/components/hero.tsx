@@ -34,14 +34,14 @@ export default function Hero({ items, loading }: { items: Card[]; loading: boole
 
   const height = "h-[min(680px,max(460px,64vh))]";
 
-  if (loading && count === 0) return <Skeleton className={cn("w-full rounded-none", height)} />;
+  if (loading && count === 0) return <Skeleton className={cn("under-status w-full rounded-none", height)} />;
   if (count === 0) return <div className="h-24" />;
 
   const media = items[Math.min(index, count - 1)];
 
   return (
     <section
-      className={cn("relative w-full overflow-hidden bg-canvas", height)}
+      className={cn("under-status relative w-full overflow-hidden bg-canvas", height)}
       aria-label="Featured"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}

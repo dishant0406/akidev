@@ -43,7 +43,7 @@ export default function TitleView({ id: key, initial }: { id: string; initial?: 
   if (detail.isLoading) {
     return (
       <div>
-        <Skeleton className={`w-full rounded-none ${HEIGHT}`} />
+        <Skeleton className={`under-status w-full rounded-none ${HEIGHT}`} />
       </div>
     );
   }
@@ -95,7 +95,7 @@ export default function TitleView({ id: key, initial }: { id: string; initial?: 
 
   return (
     <div className="pb-8">
-      <section className={`relative flex w-full flex-col justify-end overflow-hidden bg-canvas ${MIN_HEIGHT}`}>
+      <section className={`under-status relative flex w-full flex-col justify-end overflow-hidden bg-canvas ${MIN_HEIGHT}`}>
         {/* The artwork is a band above the words on a phone, so they sit on the page and not on a
             picture; it fills the whole banner from a tablet up. */}
         <div className="relative h-[42vh] min-h-[280px] md:absolute md:inset-0 md:h-auto md:min-h-0">

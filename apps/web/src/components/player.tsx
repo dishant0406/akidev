@@ -928,7 +928,7 @@ void attach().catch(() => {
       )}
 
       {note && !failure && (
-        <div className="pointer-events-none absolute left-1/2 top-20 max-w-[90%] -translate-x-1/2 rounded-full bg-black/60 px-4 py-2 text-center text-sm text-ink">
+        <div className="pointer-events-none absolute left-1/2 top-[calc(5rem+var(--top))] max-w-[90%] -translate-x-1/2 rounded-full bg-black/60 px-4 py-2 text-center text-sm text-ink">
           {note}
         </div>
       )}
@@ -954,7 +954,7 @@ void attach().catch(() => {
       )}
 
       {party.role === "guest" && (party.reconnecting || party.hostSilent) && (
-        <div className="pointer-events-none absolute left-1/2 top-20 -translate-x-1/2 rounded-full bg-black/60 px-4 py-2 text-sm font-semibold text-ink">
+        <div className="pointer-events-none absolute left-1/2 top-[calc(5rem+var(--top))] -translate-x-1/2 rounded-full bg-black/60 px-4 py-2 text-sm font-semibold text-ink">
           {party.reconnecting ? "Getting back into the party…" : "No word from the host…"}
         </div>
       )}
@@ -963,7 +963,7 @@ void attach().catch(() => {
         <button
           type="button"
           onClick={toggle}
-          className="absolute left-1/2 top-20 -translate-x-1/2 cursor-pointer rounded-full bg-black/60 px-4 py-2 text-sm font-semibold text-ink"
+          className="absolute left-1/2 top-[calc(5rem+var(--top))] -translate-x-1/2 cursor-pointer rounded-full bg-black/60 px-4 py-2 text-sm font-semibold text-ink"
         >
           {party.waitingFor.join(", ")} {party.waitingFor.length > 1 ? "are" : "is"} buffering · Pause
         </button>
@@ -976,7 +976,7 @@ void attach().catch(() => {
       )}
 
       <div className={cn("transition-opacity duration-300", shown ? "opacity-100" : "pointer-events-none opacity-0")}>
-        <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-canvas/85 to-transparent">
+        <div className="absolute inset-x-0 top-0 bg-gradient-to-b from-canvas/85 to-transparent pt-[var(--top)]">
           <div className="gutter flex h-14 items-center gap-4">
             <IconButton label="Back" onClick={onBack}>
               <ChevronLeft className="size-5" />

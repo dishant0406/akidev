@@ -431,7 +431,7 @@ export default function WatchPage() {
         episodes={!isFilm && !guest && key && data ? <Episodes titleKey={key} count={count} list={data.episodes} currentId={id} compact /> : undefined}
       />
       {guest && party.item?.kind === "video" && party.item.id !== id && (
-        <div className="fixed left-1/2 top-16 z-[70] flex -translate-x-1/2 items-center gap-3 material-panel rounded-xl px-4 py-2.5 shadow-[0_0_0_1px_rgb(var(--ink)/0.08),0_24px_60px_rgb(0_0_0/0.55)]">
+        <div className="fixed left-1/2 top-[calc(4rem+var(--top))] z-[70] flex -translate-x-1/2 items-center gap-3 material-panel rounded-xl px-4 py-2.5 shadow-[0_0_0_1px_rgb(var(--ink)/0.08),0_24px_60px_rgb(0_0_0/0.55)]">
           <span className="text-sm text-ink">The party is watching something else.</span>
           <Button look="secondary" onClick={() => router.replace(watchPath(parseMediaId(party.item?.id)?.key ?? "", party.item?.id ?? ""))}>
             Join them

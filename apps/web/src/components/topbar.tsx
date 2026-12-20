@@ -86,7 +86,7 @@ export default function TopBar() {
   return (
     <>
       <header
-        className="fixed inset-x-0 top-0 z-40 h-14"
+        className="fixed inset-x-0 top-0 z-40 h-[calc(3.5rem+var(--top))] pt-[var(--top)]"
       >
         {/* Two layers cross-fade: a soft shade over the artwork at the top, and once the page has
             moved, a blurred material with a hairline that only shows where content passes under. */}
