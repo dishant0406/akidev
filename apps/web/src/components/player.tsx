@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import type { Choosing } from "@/lib/party/protocol";
 import { DAILY_LIMIT_MESSAGE, SLOW_START_MESSAGE } from "@/lib/play";
 import { events } from "@/lib/analytics-events";
+import { keepScreenOn, lockLandscape } from "@/lib/screen";
 import { PlaybackTelemetry, type PlaybackOutcome } from "@/lib/playback-telemetry";
 import { readSound, readSpeed, stepSpeed, writeSound, writeSpeed } from "@/lib/player-settings";
 import {
@@ -632,6 +633,9 @@ void attach().catch(() => {
     document.addEventListener("fullscreenchange", change);
     return () => document.removeEventListener("fullscreenchange", change);
   }, []);
+  // A film in fullscreen is watched sideways, and the screen stays on while it plays.
+  useEffect(() => (fullscreen ? lockLandscape() : undefined), [fullscreen]);
+  useEffect(() => (playing ? keepScreenOn() : undefined), [playing]);
 
   const wake = useCallback(() => {
     setVisible(true);

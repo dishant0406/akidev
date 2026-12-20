@@ -5,8 +5,17 @@
 // deploy changes the scripts a page names, and an old page must not outlive them for long.
 const pageCache = [{ key: "Cache-Control", value: "public, max-age=0, s-maxage=120, stale-while-revalidate=60" }];
 
+// One id per build. Next uses it to tell an old page from a new one, and the service worker carries
+// it, so a phone knows when a new version of the app is waiting (src/app/sw.js/route.ts). Next reads
+// this file again in each of its build processes, so the first one stores the id in the environment
+// for the others, which would otherwise each make a different one.
+process.env.AKIDEV_BUILD_ID ??= Date.now().toString(36);
+const BUILD_ID = process.env.AKIDEV_BUILD_ID;
+
 const nextConfig = {
   reactStrictMode: true,
+  generateBuildId: () => BUILD_ID,
+  env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID, NEXT_PUBLIC_SERVICE_WORKER: process.env.SERVICE_WORKER ?? "" },
   experimental: {
     // A page the router has fetched is kept for half a minute, so going back and forth between
     // two pages asks the server once, and a link that has been hovered is already there on click.
@@ -31,6 +40,9 @@ const nextConfig = {
       { source: "/", headers: pageCache },
       { source: "/:kind(anime|series|films)", headers: pageCache },
       { source: "/title/:key", headers: pageCache },
+      // The worker and the manifest are read again on every launch: a copy kept anywhere (the browser, Cloudflare) would hold an old app on the phone.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
+      { source: "/manifest.webmanifest", headers: [{ key: "Cache-Control", value: "no-cache" }] },
     ];
   },
   images: {

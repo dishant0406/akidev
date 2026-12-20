@@ -9,5 +9,6 @@ export const dynamic = "force-dynamic";
 
 export default async function Page() {
   const home = (await isClientNavigation()) ? null : await serverGet<HomeResponse>("/v1/home", 60);
-  return <HomeView initial={home ?? undefined} />;
+  // When it was made, because the installed app may show this page days later, from its saved copy (worker/sw.js).
+  return <HomeView initial={home ?? undefined} renderedAt={Date.now()} />;
 }

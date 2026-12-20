@@ -6,6 +6,8 @@ import type { Config } from "tailwindcss";
 const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
 
 const config: Config = {
+	// A hover style applies only where there is a pointer: a finger would leave it stuck on the last thing touched.
+	future: { hoverOnlyWhenSupported: true },
 	content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
 	theme: {
 		extend: {

@@ -79,8 +79,8 @@ export function StoreButton({ store, from }: { store: keyof typeof STORES; from:
     >
       {store === "ios" ? <AppleMark /> : <PlayMark />}
       <span className="flex flex-col text-left leading-none">
-        <span className="text-[11px] font-medium opacity-75">{small}</span>
-        <span className="mt-1 text-[17px] font-semibold tracking-[-0.01em] sm:text-[19px]">{name}</span>
+        <span className="whitespace-nowrap text-[11px] font-medium opacity-75">{small}</span>
+        <span className="mt-1 whitespace-nowrap text-[17px] font-semibold tracking-[-0.01em] sm:text-[19px]">{name}</span>
       </span>
     </a>
   );
@@ -92,7 +92,7 @@ export function SourcesButton() {
     <a
       href={`/add?url=${encodeURIComponent(SOURCES_URL)}`}
       onClick={() => events.addSourcesClicked()}
-      className="mx-auto inline-flex min-h-11 items-center gap-1.5 text-[15px] text-dim underline decoration-ink/30 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
+      className="mx-auto inline-flex min-h-11 items-center gap-1.5 text-[15px] text-dim max-[359px]:text-[14px] underline decoration-ink/30 underline-offset-4 transition-colors hover:text-ink hover:decoration-ink"
     >
       <Plus aria-hidden className="size-4 shrink-0" strokeWidth={2.25} />
       Already installed? Add Akidev sources

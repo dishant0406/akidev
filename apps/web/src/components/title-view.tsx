@@ -120,7 +120,7 @@ export default function TitleView({ id: key, initial }: { id: string; initial?: 
             <p className="text-[13px] text-faint">{media.genres.slice(0, 4).join(" · ")}</p>
           )}
           {studios.length > 0 && <p className="text-[13px] text-faint">{studios.join(", ")}</p>}
-          <div className="grid w-full grid-cols-2 gap-3 pt-2 sm:flex sm:w-auto sm:flex-wrap">
+          <div className="grid w-full grid-cols-[1fr_auto] gap-3 pt-2 sm:flex sm:w-auto sm:flex-wrap">
             {play && (
               <Button prefetch href={watchPath(key, play.id)} icon={<Play className="size-4" />} className="col-span-2" onClick={() => events.playPressed({ from: resume ? "title_resume" : "title", kind: parsed.contentType })}>
                 {play.label}
@@ -131,13 +131,14 @@ export default function TitleView({ id: key, initial }: { id: string; initial?: 
                 {coming}
               </Button>
             )}
-            {!coming && <AppDownload id={play?.id ?? key} />}
+            {/* Each button keeps its words on one line, so on the narrowest phones they stack. */}
+            {!coming && <AppDownload id={play?.id ?? key} className="max-[359px]:col-span-2" />}
             {trailer && (
               <a
                 href={`https://www.youtube.com/watch?v=${trailer}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-md bg-wash-2 px-5 py-2.5 text-[14px] font-semibold text-ink transition-colors hover:bg-wash-3"
+                className="inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-wash-2 px-5 py-2.5 text-[14px] font-semibold text-ink transition-colors hover:bg-wash-3 max-[359px]:col-span-2"
               >
                 <ExternalLink className="size-4" />
                 Trailer

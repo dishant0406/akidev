@@ -144,7 +144,7 @@ export default function TopBar() {
       </header>
 
       {!pathname.startsWith("/watch") && (
-        <nav aria-label="Catalogues" className="material fixed inset-x-0 bottom-0 z-40 flex shadow-[0_-1px_0_rgb(var(--ink)/0.07)] md:hidden">
+        <nav aria-label="Catalogues" className="material fixed inset-x-0 bottom-0 z-40 flex pb-[env(safe-area-inset-bottom)] shadow-[0_-1px_0_rgb(var(--ink)/0.07)] md:hidden">
           {tabs.map(({ label, href, icon: Icon }) => (
             <Link
               key={href}

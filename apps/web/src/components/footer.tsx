@@ -8,7 +8,7 @@ export default async function Footer() {
   const screens = await getScreens();
   // On a phone the catalogue bar covers the foot of the screen, so the footer clears it.
   return (
-    <footer className="gutter flex flex-col gap-3 pb-28 pt-6 md:pb-10">
+    <footer className="gutter flex flex-col gap-3 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6 md:pb-10">
       <p className="max-w-3xl text-xs leading-5 text-faint">{screens?.about.attribution}</p>
       <nav className="flex gap-6 text-[13px] text-faint">
         <Link href="/download" className="py-2 transition-colors hover:text-ink">

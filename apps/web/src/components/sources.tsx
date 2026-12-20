@@ -164,7 +164,7 @@ function Chip({ selected, onClick, children }: { selected: boolean; onClick: () 
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150",
+        "cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors duration-150",
         selected ? "bg-wash-2 text-ink" : "text-dim hover:bg-wash hover:text-ink",
       )}
     >
@@ -193,9 +193,9 @@ function Row({ release, film, playing, onPick }: { release: Release; film: boole
         <span className="break-words text-[13px] font-medium leading-snug text-ink">{releaseHeadline(release) || readable(release.title)}</span>
         {(playing || tags.length > 0) && (
           <span className="flex flex-wrap items-center gap-x-2.5 text-xs text-dim">
-            {playing && <span className="caps text-accent">Playing</span>}
+            {playing && <span className="caps whitespace-nowrap text-accent">Playing</span>}
             {tags.map((tag) => (
-              <span key={tag} className={cn(tag === "Starts fast" && "text-accent")}>
+              <span key={tag} className={cn("whitespace-nowrap", tag === "Starts fast" && "text-accent")}>
                 {tag}
               </span>
             ))}

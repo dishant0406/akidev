@@ -35,6 +35,31 @@
   ::selection {
     background: rgb(var(--accent) / 0.35);
   }
+
+  /* Controls feel like an app's: no flash on a tap, no wait for a second tap, nothing to select or drag by accident. */
+  a,
+  button,
+  summary,
+  [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  button,
+  nav,
+  header,
+  video {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+/* Installed on a phone: the page does not bounce or reload when it is pulled, as a website does. Inner
+   scroll areas keep their own behaviour. */
+@media (display-mode: standalone) {
+  html {
+    overscroll-behavior: none;
+  }
 }
 
 @layer utilities {
@@ -93,11 +118,11 @@
 @layer components {
   /* The horizontal padding of every screen's content: 40px, as in the app. */
   .gutter {
-    padding-inline: 1.25rem;
+    padding-inline: max(1.25rem, env(safe-area-inset-left)) max(1.25rem, env(safe-area-inset-right));
   }
   @media (min-width: 768px) {
     .gutter {
-      padding-inline: 2.5rem;
+      padding-inline: max(2.5rem, env(safe-area-inset-left)) max(2.5rem, env(safe-area-inset-right));
     }
   }
 }

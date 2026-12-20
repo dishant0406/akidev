@@ -32,7 +32,7 @@ function find(pattern: RegExp, skip: string[] = []) {
 }
 
 test("no hex colours outside globals.css: use the colour tokens", () => {
-  assert.deepEqual(find(/#[0-9a-fA-F]{3,8}\b/, [...OTHER_PRODUCT, "app/layout.tsx", "components/add-link.tsx", "components/feature-story.tsx"]), []);
+  assert.deepEqual(find(/#[0-9a-fA-F]{3,8}\b/, [...OTHER_PRODUCT, "app/layout.tsx", "app/manifest.webmanifest/route.ts", "components/add-link.tsx", "components/feature-story.tsx"]), []);
 });
 
 test("no Tailwind palette colours: use ink, dim, faint, accent, danger, canvas, surface", () => {

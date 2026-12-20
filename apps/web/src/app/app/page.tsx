@@ -189,7 +189,7 @@ export default function AppPage() {
           <>
             {/* The sources button is as wide as the two store buttons together. */}
             <div className="mx-auto mt-6 flex w-full max-w-[22rem] animate-rise flex-col gap-3 sm:w-fit sm:max-w-none" style={{ animationDelay: "240ms" }}>
-              <div className="flex gap-3 [&>a]:flex-1 sm:[&>a]:flex-none">
+              <div className="flex gap-3 max-[359px]:flex-col [&>a]:flex-1 sm:[&>a]:flex-none">
                 <StoreButton store="ios" from="top" />
                 <StoreButton store="android" from="top" />
               </div>
@@ -265,7 +265,7 @@ export default function AppPage() {
           />
           <h2 className="mt-8 font-sans text-[clamp(2.25rem,5vw,3.5rem)] font-semibold leading-[1.06] tracking-[-0.02em] text-ink">Get Akidev.</h2>
           <p className="mt-4 max-w-md text-pretty text-[17px] leading-[1.6] text-dim">Free on the App Store and Google Play.</p>
-          <div className="mt-8 flex w-full max-w-[22rem] gap-3 [&>a]:flex-1 sm:w-auto sm:max-w-none sm:[&>a]:flex-none">
+          <div className="mt-8 flex w-full max-w-[22rem] gap-3 max-[359px]:flex-col [&>a]:flex-1 sm:w-auto sm:max-w-none sm:[&>a]:flex-none">
             <StoreButton store="ios" from="bottom" />
             <StoreButton store="android" from="bottom" />
           </div>

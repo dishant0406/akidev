@@ -16,11 +16,13 @@ const NONE: Media[] = [];
  * The home page: the banner's titles and every row, in one request. A row whose provider
  * failed comes back empty and is left out rather than blanking the page.
  */
-export function useHome(initial?: HomeResponse) {
+export function useHome(initial?: HomeResponse, renderedAt?: number) {
   const query = useQuery([QUERY_KEYS.HOME], () => get<HomeResponse>("/v1/home"), {
     staleTime: 5 * MINUTE,
-    // What the server rendered the page with, so nothing is asked for again at once.
+    // What the server rendered the page with, so nothing is asked for again at once. `renderedAt` is
+    // when that was: a page shown from the installed app's saved copy is old, so it is asked for at once.
     initialData: initial,
+    initialDataUpdatedAt: renderedAt,
   });
   const rows = useMemo(() => (query.data?.rows ?? []).filter((row) => row.items.length > 0), [query.data]);
   return {

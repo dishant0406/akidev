@@ -11,8 +11,8 @@ import type { HomeResponse } from "@/types/media";
 /** How many rows are drawn as placeholders while the page loads. */
 const LOADING_ROWS = 3;
 
-export default function HomeView({ initial }: { initial?: HomeResponse }) {
-  const home = useHome(initial);
+export default function HomeView({ initial, renderedAt }: { initial?: HomeResponse; renderedAt?: number }) {
+  const home = useHome(initial, renderedAt);
   const recent = useRecent();
   const loadingTitles = (useScreens()?.home ?? []).slice(0, LOADING_ROWS).map((row) => row.title);
 

@@ -15,6 +15,10 @@ export type AnalyticsVersionSwitchReason = "failed" | "slow" | "none_played";
 export type AnalyticsVersionsFrom = "player" | "waiting" | "error_card";
 export type AnalyticsVersionPick = "row" | "try_another";
 export type AnalyticsLanguageResult = "matched" | "not_found";
+export type AnalyticsDisplayMode = "browser" | "installed";
+export type AnalyticsInstallAction = "shown" | "accepted" | "dismissed" | "installed";
+export type AnalyticsInstallVia = "android_prompt" | "ios_sheet";
+export type AnalyticsUpdateAction = "shown" | "applied";
 export type AnalyticsStreamType = "hls" | "file";
 export type AnalyticsFrameMeasurement = "video_frame_callback" | "advancing_picture_fallback" | "gpui_render_submission";
 export type AnalyticsPlaybackStage = "player" | "no_source";
@@ -75,6 +79,12 @@ export const events = {
   languagePreferenceSet: (p: { language: string }) => track("language_preference_set", clean({ language: p.language })),
   /** A play started for a viewer who set a language: whether a version in it was found. */
   languageResultShown: (p: { result: AnalyticsLanguageResult }) => track("language_result_shown", clean({ result: p.result })),
+  /** The site is opened: in a browser tab, or from the Home Screen as an installed app. */
+  webAppOpened: (p: { displayMode: AnalyticsDisplayMode }) => track("web_app_opened", clean({ display_mode: p.displayMode })),
+  /** The offer to install the web app is shown, taken, closed, or the app got installed. */
+  installPromptAction: (p: { action: AnalyticsInstallAction; via: AnalyticsInstallVia }) => track("install_prompt_action", clean({ action: p.action, via: p.via })),
+  /** The installed web app has a new version waiting: the message is shown, or the viewer reloads. */
+  appUpdateAction: (p: { action: AnalyticsUpdateAction }) => track("app_update_action", clean({ action: p.action })),
   /** The first frame is shown. */
   playbackStarted: (p: { streamType?: AnalyticsStreamType | null; frameMeasurement: AnalyticsFrameMeasurement; titleId?: string | null; firstFrameMs?: number | null }) => track("playback_started", clean({ stream_type: p.streamType ?? undefined, frame_measurement: p.frameMeasurement, title_id: p.titleId ?? undefined, first_frame_ms: p.firstFrameMs ?? undefined })),
   /** Playback ends, fails or is left. */

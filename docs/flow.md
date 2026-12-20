@@ -895,3 +895,23 @@ Edge cases:
 - **Server busy (503) or any other error:** unchanged, the old "This one didn't load" card with "Try again".
 - **Storage blocked:** the language is not kept, and playing works.
 - **An old server** (no `retry`, no `languages`): no retry, no chips, rows show resolution and size only.
+
+## Flow: the installed web app (2026-12-20)
+
+1. **First visit.** `layout.tsx` adds the manifest link, the iOS tags and the start pictures (not on `app.akidev.live`). `service-worker.tsx` sends `web_app_opened`, then registers `/sw.js` (production only). `app/sw.js/route.ts` fills the build id into `worker/sw.js`.
+2. **Install of the worker.** It fetches `/offline`, saves it, and saves every `/_next/static/...` file named in it, and `/icon.svg`. No control of the page yet.
+3. **Next visits.** Home (`/`): the worker answers from the `pages-<build>` cache at once and refreshes it behind (`homePage`). The page sees `renderedAt` is old and asks the API again. Other pages (`page`): network, but after 3 seconds a saved copy wins. Built files (`file`): saved copy first.
+4. **Lists.** `query-provider.tsx` restores the saved home, catalogue and title lists from IndexedDB after the page loads, and saves them again when they change.
+5. **Install card.** `install-prompt.tsx` waits 15 s, then (Android) shows Install and holds `beforeinstallprompt`, or (iPhone and iPad) shows the Share steps. It sends `install_prompt_action`.
+6. **Update.** A new build gives a new worker file. On open, and when the app returns to the front, the page calls `update()`. The new worker installs and waits. The page shows "A new version is ready". Reload sends `"update"`, the worker calls `skipWaiting`, and the page reloads on `controllerchange`.
+7. **Watching.** On play, `player.tsx` keeps the screen on (`keepScreenOn`) and, in fullscreen, locks landscape (`lockLandscape`).
+
+Edge cases:
+- **No network, page not saved:** the worker answers with the saved offline page, status 503. "Try again" reloads.
+- **No network, page saved:** the saved copy opens. The lists come from IndexedDB, so the first screen draws, and new requests fail as before.
+- **New build while the app is open:** the old page keeps working with its saved scripts until Reload. After Reload, old caches are deleted.
+- **A saved page names scripts of an older build:** the worker keeps a page only if its `<meta name="build">` equals the worker's build, and deletes the kept copy otherwise. The old caches go away together at activation. So a page and its scripts come from one build.
+- **Hidden toast on `/watch`:** it shows after the viewer leaves the player.
+- **Worker broken in the field:** build with `SERVICE_WORKER=off` and deploy. The page stops registering and asks the phone's worker to update. The new script removes itself and the caches, then reloads the open page once.
+- **No service worker support or private mode:** the site works as before, nothing is saved.
+- **Wake lock refused or not supported:** playing works, the screen may dim.

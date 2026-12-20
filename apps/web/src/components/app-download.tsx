@@ -15,7 +15,7 @@ const getAppPath = (id: string) => `/download?for=${encodeURIComponent(id)}`;
  * app at this title, where the download is chosen; if the app does not take over the window, the
  * page that offers the app is shown. A phone or tablet is sent to that page at once.
  */
-export default function AppDownload({ id }: { id: string }) {
+export default function AppDownload({ id, className }: { id: string; className?: string }) {
   const [computer, setComputer] = useState(true);
   useEffect(() => {
     setComputer(window.matchMedia("(hover: hover) and (pointer: fine)").matches);
@@ -46,7 +46,7 @@ export default function AppDownload({ id }: { id: string }) {
   };
 
   return (
-    <Button look="secondary" onClick={open} icon={<Download className="size-4" />}>
+    <Button look="secondary" onClick={open} icon={<Download className="size-4" />} className={className}>
       Download in the app
     </Button>
   );

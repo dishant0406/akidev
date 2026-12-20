@@ -38,12 +38,21 @@ export default async function PrivacyPage() {
         </p>
       </Section>
 
+      <Section title="The installed app">
+        <p>
+          The site can be added to your Home Screen and opened like an app. For that, your browser keeps copies of the site&apos;s
+          scripts, styles and fonts, of the last pages you opened (never the player page, a search or a link to join a party), and of the
+          lists on those pages, in its storage on your device. They make the site open faster and show something with no connection.
+          Nothing in them is sent to us. Clear the site&apos;s data, or remove the app, to delete them.
+        </p>
+      </Section>
+
       <Section title="Analytics and error reports">
         <p>
           To learn what is used and what breaks, the site uses PostHog (US cloud). It records the pages you open, when
           you press play on a title and whether playback worked, the playback speed you pick and which player features you
           use (such as picture in picture or the subtitle timing tools, never what the subtitles say), when the site moves to another version
-          of a title or you pick one (how many times and why, never its name), when you open the list of versions, the language code you choose to watch in and whether a version in it was found, which download you clicked, and the errors the site
+          of a title or you pick one (how many times and why, never its name), when you open the list of versions, the language code you choose to watch in and whether a version in it was found, whether the site was opened in a browser tab or from the Home Screen as an installed app, whether the offer to install it was shown, taken or closed, whether a new version of the installed app was shown or loaded, which download you clicked, and the errors the site
           runs into. Each visitor is a random identifier kept in your browser&apos;s local storage; it is not linked to a
           name, an email or an account, there are no session recordings, and nothing is sold or used for advertising.
           Events go through <code>akidev.live</code> to PostHog, so your browser contacts only Akidev. Clear the

@@ -102,7 +102,7 @@ function Working() {
         <Loader2 className="size-4 animate-spin" />
         Connecting
       </span>
-      <button type="button" onClick={party.cancel} className="cursor-pointer text-[13px] font-medium text-faint transition-colors hover:text-ink">
+      <button type="button" onClick={party.cancel} className="cursor-pointer whitespace-nowrap text-[13px] font-medium text-faint transition-colors hover:text-ink">
         Cancel
       </button>
     </div>
@@ -193,7 +193,7 @@ function Join({ typed, setTyped }: { typed: string; setTyped: (code: string) => 
           <label htmlFor="party-code" className="text-[11px] font-medium text-faint">
             Party code
           </label>
-          <button type="button" onClick={() => void paste()} className="flex cursor-pointer items-center gap-1 text-[12px] font-medium text-dim transition-colors hover:text-ink">
+          <button type="button" onClick={() => void paste()} className="flex cursor-pointer items-center gap-1 whitespace-nowrap text-[12px] font-medium text-dim transition-colors hover:text-ink">
             <ClipboardPaste className="size-3.5" />
             Paste
           </button>
@@ -260,7 +260,7 @@ function Live() {
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-medium text-faint">{host ? "Party code" : "You are in party"}</span>
-          <button type="button" onClick={() => void copy("link")} className="flex cursor-pointer items-center gap-1 text-[12px] font-medium text-dim transition-colors hover:text-ink">
+          <button type="button" onClick={() => void copy("link")} className="flex cursor-pointer items-center gap-1 whitespace-nowrap text-[12px] font-medium text-dim transition-colors hover:text-ink">
             {copied === "link" ? <Check className="size-3.5 text-accent" /> : <Link2 className="size-3.5" />}
             {copied === "link" ? "Link copied" : "Copy link"}
           </button>

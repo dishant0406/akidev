@@ -15,7 +15,7 @@ const LOOKS: Record<Look, string> = {
 };
 
 const BASE =
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md px-5 py-2.5 text-[14px] transition-[colors,transform] duration-150 ease-spring active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40";
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md px-5 py-2.5 text-[14px] transition-[colors,transform] duration-150 ease-spring active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40";
 
 type Props = {
   look?: Look;
