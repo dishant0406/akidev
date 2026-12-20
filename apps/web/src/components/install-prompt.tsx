@@ -125,15 +125,17 @@ export default function InstallPrompt() {
       }
       onClose={close}
     >
-      <Button className="px-4 py-2" onClick={android ? install : close}>
-        {android ? "Install" : "Got it"}
-      </Button>
+      {android && (
+        <Button className="px-4 py-2" onClick={install}>
+          Install
+        </Button>
+      )}
     </Offer>
   );
 }
 
 /** The card itself, so the three offers look the same: the app's icon, two lines, one button, and a way to close. */
-function Offer({ label, title, text, onClose, desktop = false, children }: { label: string; title: string; text: ReactNode; onClose: () => void; desktop?: boolean; children: ReactNode }) {
+function Offer({ label, title, text, onClose, desktop = false, children }: { label: string; title: string; text: ReactNode; onClose: () => void; desktop?: boolean; children?: ReactNode }) {
   return (
     <section
       aria-label={label}
@@ -145,7 +147,7 @@ function Offer({ label, title, text, onClose, desktop = false, children }: { lab
       <Image src="/icons/icon-192.png" alt="" width={44} height={44} unoptimized className="size-11 shrink-0 rounded-lg" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] font-semibold leading-tight text-ink">{title}</p>
-        <p className="mt-0.5 text-[13px] leading-snug text-dim">{text}</p>
+        <p className="mt-0.5 text-balance text-[13px] leading-snug text-dim">{text}</p>
       </div>
       {children}
       <IconButton label="Not now" onClick={onClose} className="size-8 shrink-0 text-faint">
