@@ -14,3 +14,8 @@ export function formatSeconds(totalSeconds: number | null | undefined): string {
   const seconds = Math.floor(totalSeconds % 60);
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
+
+/** A media element reports Infinity for a live stream and NaN before it knows: neither is a length. */
+export function finite(value: number): number {
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}

@@ -1,14 +1,33 @@
 "use client";
 
-import { Captions, ChevronLeft, Layers, List, Maximize, Minimize, Pause, Play, RotateCcw, RotateCw, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { Captions, ChevronLeft, Keyboard, Layers, List, Maximize, Minimize, Pause, PictureInPicture2, Play, RotateCcw, RotateCw, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import type { Choosing } from "@/lib/party/protocol";
 import { DAILY_LIMIT_MESSAGE } from "@/lib/play";
 import { events } from "@/lib/analytics-events";
 import { PlaybackTelemetry, type PlaybackOutcome } from "@/lib/playback-telemetry";
-import { optionForChoice, preferRelease, readChoice, shiftCues, writeChoice } from "@/lib/subtitles";
-import { cn, formatSeconds } from "@/lib/utils";
+import { readSound, readSpeed, stepSpeed, writeSound, writeSpeed } from "@/lib/player-settings";
+import {
+  IN_STEP,
+  DEFAULT_STYLE,
+  cueAttributes,
+  fileTime,
+  optionForChoice,
+  preferRelease,
+  readChoice,
+  readStyle,
+  readTiming,
+  retimeCues,
+  twoPoint,
+  writeChoice,
+  writeStyle,
+  writeTiming,
+  type CueStyle,
+  type SyncPoint,
+  type Timing,
+} from "@/lib/subtitles";
+import { cn, finite } from "@/lib/utils";
 import { useParty } from "@/providers/party";
 import type { SubtitleOption } from "@/types/media";
 
@@ -16,11 +35,12 @@ import { Button, IconButton } from "./button";
 import CaptionsMenu from "./captions-menu";
 import PartyButton from "./party";
 import { usePartyPlayback } from "./player-party";
+import { Shortcuts, SpeedMenu } from "./player-panels";
+import { NextOffer, Timeline } from "./player-timeline";
 import { SidePanel } from "./side-panel";
 import { Spinner, StateCard } from "./states";
+import { SubtitleTools } from "./subtitle-tools";
 
-/** "Next episode" is offered this many seconds before the end. */
-const NEXT_OFFER = 40;
 /** How long the controls stay after the last movement. */
 const IDLE_FOR = 3000;
 /** How often the position is reported. */
@@ -35,14 +55,8 @@ const CHOOSING: Record<Choosing, string> = {
   subtitles: "Choosing subtitles",
   finding: "Finding a source",
 };
-type Panel = "episodes" | "sources" | "subtitles";
+type Panel = "episodes" | "sources" | "subtitles" | "speed" | "shortcuts";
 const NO_SUBTITLES: SubtitleOption[] = [];
-
-// A live HLS playlist has no total length, so the element reports Infinity. That is not a
-// duration, and using it makes the seek bar's maths invalid.
-function finite(value: number): number {
-  return Number.isFinite(value) && value > 0 ? value : 0;
-}
 
 type Props = {
   /** The media id of what is playing, which a watch party names it by. */
@@ -117,19 +131,33 @@ export default function Player({
   const pendingStart = useRef<number | null>(null);
 
   const subtitles = useMemo(() => preferRelease(listed, release), [listed, release]);
-  /** How far the viewer has moved the subtitles, in seconds, and how far the shown cues already are. */
-  const [subtitleShift, setSubtitleShift] = useState(0);
-  const shiftNow = useRef(0);
-  const shiftApplied = useRef(0);
-  const shiftedTrack = useRef<string | null>(null);
+  /** How the viewer has moved the subtitles in time, and the cue times the file came with. */
+  const [timing, setTiming] = useState<Timing>(IN_STEP);
+  /** The same, for the key handlers: a key held down repeats faster than the page is drawn. */
+  const timingNow = useRef<Timing>(IN_STEP);
+  const originals = useRef(new WeakMap<object, [number, number]>());
+  /** The places marked as in step, for a file that drifts: two of them fix it. */
+  const marks = useRef<SyncPoint[]>([]);
+  const [marked, setMarked] = useState(0);
+  const [cueStyle, setCueStyle] = useState<CueStyle>(DEFAULT_STYLE);
 
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const [position, setPosition] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [buffered, setBuffered] = useState(0);
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  // What the viewer kept is read once the page is on screen: the server cannot know it, and a
+  // different first draw would not match the page it sent.
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    const sound = readSound();
+    setVolume(sound.volume);
+    setMuted(sound.muted);
+    setSpeed(readSpeed());
+    setCueStyle(readStyle());
+    setRestored(true);
+  }, []);
+  const [canPip, setCanPip] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [visible, setVisible] = useState(true);
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -287,6 +315,8 @@ if (endTelemetry.current === finish) endTelemetry.current = () => {};
       const hls = new Hls({
         enableWorker: true,
         maxBufferLength: 30,
+        // Played video is let go after this long, or a long film keeps all of it in memory.
+        backBufferLength: 90,
         startPosition: 0,
       });
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
@@ -378,30 +408,87 @@ void attach().catch(() => {
     };
   }, [active]);
 
-  // A file made for another cut of the film runs early or late; z and x move it a tenth of a
-  // second. The cues are moved where they are, so it needs no new file, and a track loaded later
-  // starts from its own times.
-  const shiftCuesNow = useCallback(() => {
+  // A file made for another cut of the film runs early or late, or drifts. z and x move it a tenth
+  // of a second; the subtitle panel has a step, a frame-rate fix and two marked points. The cues are
+  // moved where they are, so it needs no new file, and a track loaded later is moved when it loads.
+  const applyTiming = useCallback(() => {
     const track = active ? Array.from(video.current?.textTracks ?? []).find((t) => t.id === active.id) : undefined;
-    if (!track?.cues) return;
-    if (shiftedTrack.current !== track.id) {
-      shiftedTrack.current = track.id;
-      shiftApplied.current = 0;
-    }
-    shiftCues(Array.from(track.cues), subtitleShift - shiftApplied.current);
-    shiftApplied.current = subtitleShift;
-  }, [active, subtitleShift]);
-  useEffect(shiftCuesNow, [shiftCuesNow]);
+    if (track?.cues) retimeCues(Array.from(track.cues), originals.current, timing);
+  }, [active, timing]);
+  useEffect(applyTiming, [applyTiming]);
+  // React does not pass on a track's load event, so the cues of a file that arrives later are
+  // retimed from here.
+  useEffect(() => {
+    const track = video.current?.querySelector("track");
+    track?.addEventListener("load", applyTiming);
+    return () => track?.removeEventListener("load", applyTiming);
+  }, [applyTiming]);
+
+  // Each subtitle file keeps its own timing.
+  useEffect(() => {
+    timingNow.current = active ? readTiming(active.id) : IN_STEP;
+    setTiming(timingNow.current);
+    marks.current = [];
+    setMarked(0);
+  }, [active]);
+
+  const changeTiming = useCallback(
+    (next: Timing, kind: "nudge" | "rate_fix" | "two_point" | "reset") => {
+      timingNow.current = next;
+      setTiming(next);
+      if (active) writeTiming(active.id, next);
+      events.subtitlesAdjusted({ kind });
+    },
+    [active],
+  );
 
   const shiftSubtitles = useCallback(
     (delta: number) => {
-      const next = Math.round((shiftNow.current + delta) * 10) / 10;
-      shiftNow.current = next;
-      setSubtitleShift(next);
-      say(next === 0 ? "Subtitle timing: in step" : `Subtitle timing: ${next > 0 ? "+" : ""}${next.toFixed(1)}s`);
+      const shift = Math.round((timingNow.current.shift + delta) * 10) / 10;
+      changeTiming({ ...timingNow.current, shift }, "nudge");
+      say(shift === 0 ? "Subtitle timing: in step" : `Subtitle timing: ${shift > 0 ? "+" : ""}${shift.toFixed(1)}s`);
     },
-    [say],
+    [changeTiming, say],
   );
+
+  const fixRate = useCallback(
+    (scale: number) => {
+      changeTiming({ shift: 0, scale }, "rate_fix");
+      say("Subtitle speed fixed");
+    },
+    [changeTiming, say],
+  );
+
+  // Two places the viewer has put in step, early and late, give the shift and the stretch together.
+  const markSync = useCallback(() => {
+    const element = video.current;
+    if (!element) return;
+    const point = { file: fileTime(element.currentTime, timingNow.current), video: element.currentTime };
+    const first = marks.current[0];
+    if (!first) {
+      marks.current = [point];
+      setMarked(1);
+      return;
+    }
+    const fixed = twoPoint(first, point);
+    if (!fixed) {
+      say("Those places do not line up: pick two lines at least a minute apart, in order");
+      return;
+    }
+    marks.current = [];
+    setMarked(0);
+    changeTiming(fixed, "two_point");
+    say("Subtitles lined up");
+  }, [changeTiming, say]);
+
+  const changeStyle = useCallback((change: Partial<CueStyle>) => {
+    setCueStyle((was) => {
+      const next = { ...was, ...change };
+      writeStyle(next);
+      return next;
+    });
+    events.subtitlesAdjusted({ kind: "look" });
+  }, []);
 
   const toggle = useCallback(() => {
     const element = video.current;
@@ -435,28 +522,76 @@ void attach().catch(() => {
   );
 
   const toggleFullscreen = useCallback(async () => {
+    const element = video.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
-      else await frame.current?.requestFullscreen();
+      else if (frame.current?.requestFullscreen) await frame.current.requestFullscreen();
+      // iPhone Safari allows fullscreen only for the video itself, with its own controls.
+      else element?.webkitEnterFullscreen?.();
     } catch {
-      // Refused (iPhone Safari does not allow it on an arbitrary element); silent.
+      // Refused by the browser: nothing to do.
     }
   }, []);
 
-  // A click plays or pauses, a double click is fullscreen and plays nothing: so a click waits a moment to see if another follows.
-  const click = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onPicture = useCallback(() => {
-    if (click.current) {
-      clearTimeout(click.current);
-      click.current = null;
-      void toggleFullscreen();
-      return;
+  const togglePip = useCallback(async () => {
+    try {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture();
+      else await video.current?.requestPictureInPicture();
+      events.playerFeatureUsed({ feature: "picture_in_picture" });
+    } catch {
+      // Refused, for instance while the video is still loading: nothing to do.
     }
-    click.current = setTimeout(() => {
-      click.current = null;
-      toggle();
-    }, DOUBLE_CLICK);
-  }, [toggle, toggleFullscreen]);
+  }, []);
+  useEffect(() => setCanPip(document.pictureInPictureEnabled === true), []);
+
+  // In a party the host's picture sets the pace and a guest is kept in step with it, so the
+  // speed is the party's, not the viewer's.
+  const speedChosen = party.role === "none";
+  const changeSpeed = useCallback(
+    (next: number) => {
+      setSpeed(next);
+      writeSpeed(next);
+      say(next === 1 ? "Normal speed" : `Speed ${next}x`);
+      events.playbackSpeedChanged({ speed: next });
+    },
+    [say],
+  );
+  /** The speed the picture runs at, and the one a new picture starts at. */
+  const applySpeed = useCallback(() => {
+    const element = video.current;
+    if (!element) return;
+    element.defaultPlaybackRate = speedChosen ? speed : 1;
+    element.playbackRate = speedChosen ? speed : 1;
+  }, [speed, speedChosen]);
+  useEffect(applySpeed, [applySpeed]);
+
+  // A click plays or pauses, a double click is fullscreen and plays nothing: so a click waits a
+  // moment to see if another follows. On a touch screen a double tap on the left or right third
+  // goes back or forward ten seconds instead.
+  const click = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** What the last press was made with: Safari's click event does not say. */
+  const pointer = useRef("mouse");
+  const onPicture = useCallback(
+    (event: React.MouseEvent<HTMLVideoElement>) => {
+      if (click.current) {
+        clearTimeout(click.current);
+        click.current = null;
+        const box = event.currentTarget.getBoundingClientRect();
+        const across = (event.clientX - box.left) / box.width;
+        const touch = pointer.current === "touch";
+        if (touch && across < 1 / 3) seekBy(-10);
+        else if (touch && across > 2 / 3) seekBy(10);
+        else void toggleFullscreen();
+        if (touch && (across < 1 / 3 || across > 2 / 3)) events.playerFeatureUsed({ feature: "double_tap_seek" });
+        return;
+      }
+      click.current = setTimeout(() => {
+        click.current = null;
+        toggle();
+      }, DOUBLE_CLICK);
+    },
+    [seekBy, toggle, toggleFullscreen],
+  );
   useEffect(
     () => () => {
       if (click.current) clearTimeout(click.current);
@@ -466,10 +601,9 @@ void attach().catch(() => {
 
   useEffect(() => {
     if (video.current) video.current.volume = volume;
-  }, [volume]);
-  useEffect(() => {
     if (video.current) video.current.muted = muted;
-  }, [muted]);
+    if (restored) writeSound({ volume, muted });
+  }, [volume, muted, restored]);
   useEffect(() => {
     const change = () => setFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", change);
@@ -508,9 +642,10 @@ void attach().catch(() => {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
-      if (["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName) || event.metaKey || event.ctrlKey) return;
-      // Holding a key repeats it; for play and pause that would flip the picture back and forth.
-      if (event.repeat && (event.key === " " || event.key === "k")) {
+      if (["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName) || event.metaKey || event.ctrlKey || event.altKey) return;
+      // Holding a key repeats it. Seeking and volume may go on; the rest would flip back and forth
+      // or send a report for each repeat.
+      if (event.repeat && !event.key.startsWith("Arrow")) {
         event.preventDefault();
         return;
       }
@@ -521,10 +656,57 @@ void attach().catch(() => {
             toggle();
             return true;
           case "ArrowRight":
+          case "l":
             seekBy(10);
             return true;
           case "ArrowLeft":
+          case "j":
             seekBy(-10);
+            return true;
+          case "Home":
+            seekTo(0);
+            return true;
+          case "0":
+          case "1":
+          case "2":
+          case "3":
+          case "4":
+          case "5":
+          case "6":
+          case "7":
+          case "8":
+          case "9": {
+            const length = finite(video.current?.duration ?? 0);
+            if (length > 0) seekTo((length * Number(event.key)) / 10);
+            return length > 0;
+          }
+          case ",":
+          case ".": {
+            // One frame, taken as a twenty-fourth of a second as the file's own rate is not known here.
+            const element = video.current;
+            if (!element?.paused) return false;
+            seekTo(Math.max(0, element.currentTime + (event.key === "." ? 1 : -1) / 24));
+            events.playerFeatureUsed({ feature: "frame_step" });
+            return true;
+          }
+          case "<":
+          case ">":
+            if (!speedChosen) return false;
+            changeSpeed(stepSpeed(speed, event.key === ">" ? 1 : -1));
+            events.playerFeatureUsed({ feature: "speed_key" });
+            return true;
+          case "c":
+            if (subtitles.length === 0) return false;
+            choose(active ? null : (optionForChoice(subtitles, readChoice()) ?? subtitles[0]));
+            events.playerFeatureUsed({ feature: "captions_key" });
+            return true;
+          case "i":
+            if (!canPip) return false;
+            void togglePip();
+            return true;
+          case "?":
+            setPanel((open) => (open === "shortcuts" ? null : "shortcuts"));
+            events.playerFeatureUsed({ feature: "shortcuts_panel" });
             return true;
           case "ArrowUp":
             setVolume((value) => Math.min(1, value + 0.1));
@@ -537,10 +719,9 @@ void attach().catch(() => {
             setMuted((value) => !value);
             return true;
           case "z":
-            shiftSubtitles(-0.1);
-            return true;
           case "x":
-            shiftSubtitles(0.1);
+            if (!active) return false;
+            shiftSubtitles(event.key === "x" ? 0.1 : -0.1);
             return true;
           case "f":
             void toggleFullscreen();
@@ -559,10 +740,48 @@ void attach().catch(() => {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [panel, seekBy, shiftSubtitles, toggle, toggleFullscreen, wake]);
+  }, [active, canPip, changeSpeed, choose, panel, seekBy, seekTo, shiftSubtitles, speed, speedChosen, subtitles, toggle, toggleFullscreen, togglePip, wake]);
 
-  const remaining = Math.max(duration - position, 0);
-  const offerNext = Boolean(onNext) && duration > 0 && remaining <= NEXT_OFFER;
+  // The lock screen, the headphone keys and the picture-in-picture window act through the same
+  // functions as the buttons, so a guest in a party still asks the host.
+  const actions = useRef({ toggle, seekBy, seekTo, onNext });
+  useEffect(() => {
+    actions.current = { toggle, seekBy, seekTo, onNext };
+  });
+  const hasNext = Boolean(onNext);
+  useEffect(() => {
+    const element = video.current;
+    if (!("mediaSession" in navigator) || !element) return undefined;
+    const session = navigator.mediaSession;
+    session.metadata = new MediaMetadata({ title });
+    const handlers: [MediaSessionAction, MediaSessionActionHandler | null][] = [
+      ["play", () => element.paused && actions.current.toggle()],
+      ["pause", () => !element.paused && actions.current.toggle()],
+      ["seekbackward", () => actions.current.seekBy(-10)],
+      ["seekforward", () => actions.current.seekBy(10)],
+      ["seekto", (details) => details.seekTime !== undefined && actions.current.seekTo(details.seekTime)],
+      ["nexttrack", hasNext ? () => actions.current.onNext?.() : null],
+    ];
+    const set = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+      try {
+        session.setActionHandler(action, handler);
+      } catch {
+        // This browser does not know the action: the others still work.
+      }
+    };
+    handlers.forEach(([action, handler]) => set(action, handler));
+    const place = () => {
+      const length = finite(element.duration);
+      if (length > 0 && element.currentTime <= length) session.setPositionState({ duration: length, position: element.currentTime, playbackRate: element.playbackRate });
+    };
+    element.addEventListener("timeupdate", place);
+    return () => {
+      element.removeEventListener("timeupdate", place);
+      handlers.forEach(([action]) => set(action, null));
+      session.metadata = null;
+    };
+  }, [title, hasNext]);
+
   const shown = visible || !playing || panel !== null;
   const togglePanel = (which: Panel) => {
     setPanel((open) => (open === which ? null : which));
@@ -574,6 +793,7 @@ void attach().catch(() => {
       onMouseMove={wake}
       onTouchStart={wake}
       style={{ "--cues-lift": shown ? CUES_LIFT : "0px" } as CSSProperties}
+      {...cueAttributes(cueStyle)}
       className={cn("fixed inset-0 z-[60] overflow-hidden bg-black", !shown && "cursor-none")}
     >
       <video
@@ -581,11 +801,14 @@ void attach().catch(() => {
         playsInline
         crossOrigin="anonymous"
         preload={party.role === "guest" ? "auto" : "metadata"}
-        className="size-full"
+        className="size-full touch-manipulation"
+        onPointerDown={(event) => {
+          pointer.current = event.pointerType;
+        }}
         onClick={onPicture}
         onLoadedMetadata={(event) => {
           const element = event.currentTarget;
-          setDuration(finite(element.duration));
+          applySpeed();
           setReady(true);
           publish(false);
           if (!resumed.current) {
@@ -598,7 +821,6 @@ void attach().catch(() => {
           resumed.current = true;
         }}
         onCanPlay={() => report("ready")}
-        onDurationChange={(event) => setDuration(finite(event.currentTarget.duration))}
         onPlay={() => {
           setPlaying(true);
           wake();
@@ -611,11 +833,6 @@ void attach().catch(() => {
           publish(false);
           const element = video.current;
           if (element && finite(element.duration) > 0) callbacks.current.onProgress(element.currentTime, element.duration);
-        }}
-        onTimeUpdate={(event) => {
-          const element = event.currentTarget;
-          setPosition(element.currentTime);
-          if (element.buffered.length > 0) setBuffered(element.buffered.end(element.buffered.length - 1));
         }}
         onWaiting={() => {
           setReady(false);
@@ -646,7 +863,7 @@ void attach().catch(() => {
         }}
       >
         {active && (
-          <track key={active.id} id={active.id} kind="subtitles" src={active.url} srcLang={active.lang} label={active.language} onLoad={shiftCuesNow} />
+          <track key={active.id} id={active.id} kind="subtitles" src={active.url} srcLang={active.lang} label={active.language} />
         )}
       </video>
 
@@ -712,11 +929,7 @@ void attach().catch(() => {
 
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-canvas/90 via-canvas/60 to-transparent pt-16">
           <div className="gutter flex flex-col gap-1 pb-4">
-            <div className="flex items-center gap-3 text-xs tabular-nums text-ink">
-              <span className="w-11 text-right sm:w-12">{formatSeconds(position)}</span>
-              <Seek position={position} duration={duration} buffered={buffered} onSeek={seekTo} />
-              <span className="w-11 sm:w-12">{duration > 0 ? `−${formatSeconds(remaining)}` : "--:--"}</span>
-            </div>
+            <Timeline video={video} onSeek={seekTo} />
 
             <div className="flex items-center sm:gap-1">
               <IconButton label={playing ? "Pause" : "Play"} onClick={toggle} className="size-10 sm:size-9">
@@ -729,7 +942,14 @@ void attach().catch(() => {
                 <RotateCw className="size-[18px]" />
               </IconButton>
               <div className="group/volume hidden items-center sm:flex">
-                <IconButton label={muted ? "Unmute" : "Mute"} onClick={() => setMuted((value) => !value)}>
+                <IconButton
+                  label={muted || volume === 0 ? "Unmute" : "Mute"}
+                  onClick={() => {
+                    // At volume 0 there is nothing to unmute: bring the sound back to half.
+                    if (volume === 0) setVolume(0.5);
+                    setMuted(volume === 0 ? false : !muted);
+                  }}
+                >
                   {muted || volume === 0 ? <VolumeX className="size-[18px]" /> : <Volume2 className="size-[18px]" />}
                 </IconButton>
                 <input
@@ -749,6 +969,16 @@ void attach().catch(() => {
 
               <div className="flex-1" />
 
+              {speedChosen && (
+                <button
+                  type="button"
+                  onClick={() => togglePanel("speed")}
+                  aria-label="Playback speed"
+                  className="flex h-10 min-w-10 cursor-pointer items-center justify-center rounded-full px-2 text-xs font-semibold tabular-nums text-ink transition-colors hover:bg-wash-2 sm:h-9"
+                >
+                  {speed}x
+                </button>
+              )}
               <IconButton
                 label="Captions"
                 title={subtitles.length > 0 ? "Subtitles" : subtitlesLoading ? "Looking for subtitles" : "No subtitles found"}
@@ -779,6 +1009,14 @@ void attach().catch(() => {
                   <SkipForward className="size-[18px]" />
                 </IconButton>
               )}
+              {canPip && (
+                <IconButton label="Picture in picture" onClick={togglePip} className="size-10 max-[359px]:hidden sm:size-9">
+                  <PictureInPicture2 className="size-[18px]" />
+                </IconButton>
+              )}
+              <IconButton label="Keyboard shortcuts" onClick={() => togglePanel("shortcuts")} className="hidden sm:flex sm:size-9">
+                <Keyboard className="size-[18px]" />
+              </IconButton>
               <IconButton label="Fullscreen" onClick={toggleFullscreen} className="size-10 sm:size-9">
                 {fullscreen ? <Minimize className="size-[18px]" /> : <Maximize className="size-[18px]" />}
               </IconButton>
@@ -787,16 +1025,7 @@ void attach().catch(() => {
         </div>
       </div>
 
-      {offerNext && panel === null && onNext && (
-        <div className="gutter absolute bottom-[150px] right-0 flex justify-end">
-          <div className="flex max-w-full items-center gap-3 material-panel rounded-xl px-4 py-3 shadow-[0_0_0_1px_rgb(var(--ink)/0.08),0_24px_60px_rgb(0_0_0/0.55)]">
-            <span className="text-sm font-semibold text-ink">Next episode</span>
-            <Button look="secondary" icon={<SkipForward className="size-4" />} onClick={onNext}>
-              Play now
-            </Button>
-          </div>
-        </div>
-      )}
+      {onNext && panel === null && <NextOffer video={video} onNext={onNext} />}
 
       {episodes && panel === "episodes" && (
         <SidePanel title="Episodes" onClose={() => setPanel(null)}>
@@ -806,6 +1035,28 @@ void attach().catch(() => {
       {panel === "subtitles" && subtitles.length > 0 && (
         <SidePanel title="Subtitles" onClose={() => setPanel(null)}>
           <CaptionsMenu subtitles={subtitles} active={active} onChoose={choose} />
+          {active && (
+            <SubtitleTools
+              timing={timing}
+              marked={marked}
+              style={cueStyle}
+              onNudge={shiftSubtitles}
+              onRateFix={fixRate}
+              onMark={markSync}
+              onReset={() => changeTiming(IN_STEP, "reset")}
+              onStyle={changeStyle}
+            />
+          )}
+        </SidePanel>
+      )}
+      {speedChosen && panel === "speed" && (
+        <SidePanel title="Speed" onClose={() => setPanel(null)}>
+          <SpeedMenu speed={speed} onChoose={changeSpeed} />
+        </SidePanel>
+      )}
+      {panel === "shortcuts" && (
+        <SidePanel title="Keyboard shortcuts" onClose={() => setPanel(null)}>
+          <Shortcuts />
         </SidePanel>
       )}
       {sources && panel === "sources" && (
@@ -816,49 +1067,6 @@ void attach().catch(() => {
           })}
         </SidePanel>
       )}
-    </div>
-  );
-}
-
-/** The seek bar: buffered behind played, with a handle that grows under the pointer. */
-function Seek({ position, duration, buffered, onSeek }: { position: number; duration: number; buffered: number; onSeek: (seconds: number) => void }) {
-  const seekable = duration > 0;
-  // While the bar is held it follows the hand and the seek is made once, when it is let go: a
-  // party would otherwise be told about every step of the drag.
-  const [scrub, setScrub] = useState<number | null>(null);
-  const shownAt = scrub ?? position;
-  const commit = () => {
-    if (scrub === null) return;
-    onSeek(scrub);
-    setScrub(null);
-  };
-  const played = seekable ? Math.min((shownAt / duration) * 100, 100) : 0;
-  const loaded = seekable ? Math.min((buffered / duration) * 100, 100) : 0;
-  return (
-    <div className="group/seek relative flex h-8 flex-1 items-center sm:h-5">
-      <div className="relative h-0.5 w-full rounded-full bg-wash-2 transition-all group-hover/seek:h-1">
-        <div className="absolute inset-y-0 left-0 rounded-full bg-ink/30" style={{ width: `${loaded}%` }} />
-        <div className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: `${played}%` }} />
-        <div
-          className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink opacity-0 transition-opacity group-hover/seek:opacity-100 [@media(hover:none)]:opacity-100"
-          style={{ left: `${played}%` }}
-        />
-      </div>
-      <input
-        type="range"
-        min={0}
-        max={seekable ? duration : 0}
-        step={1}
-        value={seekable ? shownAt : 0}
-        aria-label="Seek"
-        disabled={!seekable}
-        onChange={(event) => setScrub(Number(event.target.value))}
-        onPointerUp={commit}
-        onPointerCancel={commit}
-        onKeyUp={commit}
-        onBlur={commit}
-        className="absolute inset-0 size-full cursor-pointer opacity-0"
-      />
     </div>
   );
 }

@@ -9,6 +9,8 @@ export type AnalyticsWebPlayFrom = "tile" | "hero" | "resume" | "title" | "title
 export type AnalyticsWebEpisodeFrom = "title" | "panel" | "next";
 export type AnalyticsSiteSearchFrom = "palette" | "page";
 export type AnalyticsSiteSearchOutcome = "opened" | "all";
+export type AnalyticsSubtitleAdjustment = "nudge" | "rate_fix" | "two_point" | "reset" | "look";
+export type AnalyticsPlayerFeature = "picture_in_picture" | "double_tap_seek" | "frame_step" | "shortcuts_panel" | "captions_key" | "speed_key";
 export type AnalyticsStreamType = "hls" | "file";
 export type AnalyticsFrameMeasurement = "video_frame_callback" | "advancing_picture_fallback" | "gpui_render_submission";
 export type AnalyticsPlaybackStage = "player" | "no_source";
@@ -53,6 +55,12 @@ export const events = {
   siteSearchDone: (p: { from: AnalyticsSiteSearchFrom; outcome?: AnalyticsSiteSearchOutcome | null; termLength: number; results: number }) => track("site_search_done", clean({ from: p.from, outcome: p.outcome ?? undefined, term_length_bucket: bucket(p.termLength, countBuckets), results: bucket(p.results, countBuckets) })),
   /** A subtitle is picked. */
   subtitlesChanged: (p: { language: string }) => track("subtitles_changed", clean({ language: p.language })),
+  /** The viewer picks a playback speed. */
+  playbackSpeedChanged: (p: { speed: number }) => track("playback_speed_changed", clean({ speed: p.speed })),
+  /** The viewer changes how a subtitle is timed or how it looks. */
+  subtitlesAdjusted: (p: { kind: AnalyticsSubtitleAdjustment }) => track("subtitles_adjusted", clean({ kind: p.kind })),
+  /** A player feature is used. */
+  playerFeatureUsed: (p: { feature: AnalyticsPlayerFeature }) => track("player_feature_used", clean({ feature: p.feature })),
   /** The first frame is shown. */
   playbackStarted: (p: { streamType?: AnalyticsStreamType | null; frameMeasurement: AnalyticsFrameMeasurement; titleId?: string | null; firstFrameMs?: number | null }) => track("playback_started", clean({ stream_type: p.streamType ?? undefined, frame_measurement: p.frameMeasurement, title_id: p.titleId ?? undefined, first_frame_ms: p.firstFrameMs ?? undefined })),
   /** Playback ends, fails or is left. */

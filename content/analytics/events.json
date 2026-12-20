@@ -44,8 +44,10 @@
   "playback_stage": ["player", "no_source"],
   "update_result": ["current", "failed"],
   "whats_new_kind": ["new", "missing"],
-  "welcome_action": ["akidev", "address"]
- },
+  "welcome_action": ["akidev", "address"],
+    "subtitle_adjustment": ["nudge", "rate_fix", "two_point", "reset", "look"],
+    "player_feature": ["picture_in_picture", "double_tap_seek", "frame_step", "shortcuts_panel", "captions_key", "speed_key"]
+  },
  "buckets": {
   "count": [{"min": 0, "label": "0"}, {"min": 1, "label": "1"}, {"min": 2, "label": "2-5"}, {"min": 6, "label": "6-20"}, {"min": 21, "label": "21+"}],
   "ms": [{"min": 0, "label": "<500"}, {"min": 500, "label": "500-2000"}, {"min": 2000, "label": "2000+"}],
@@ -184,6 +186,9 @@
   "episode_picked": {"platforms": ["web"], "doc": "An episode or the Next button is pressed.", "props": {"from": {"type": "enum", "of": "web_episode_from"}, "kind": {"type": "enum", "of": "media_kind"}, "season": {"type": "int", "optional": true}}},
   "site_search_done": {"platforms": ["web"], "doc": "A search finishes on the site (never the words).", "props": {"from": {"type": "enum", "of": "site_search_from"}, "outcome": {"type": "enum", "of": "site_search_outcome", "optional": true}, "term_length_bucket": {"type": "bucket", "of": "count"}, "results": {"type": "bucket", "of": "count"}}},
   "subtitles_changed": {"platforms": ["web"], "doc": "A subtitle is picked.", "props": {"language": {"type": "code", "note": "a language code, or off"}}},
+  "playback_speed_changed": {"platforms": ["web"], "doc": "The viewer picks a playback speed.", "props": {"speed": {"type": "number"}}},
+  "subtitles_adjusted": {"platforms": ["web"], "doc": "The viewer changes how a subtitle is timed or how it looks.", "props": {"kind": {"type": "enum", "of": "subtitle_adjustment"}}},
+  "player_feature_used": {"platforms": ["web"], "doc": "A player feature is used.", "props": {"feature": {"type": "enum", "of": "player_feature"}}},
   "playback_started": {"platforms": ["web", "desktop"], "doc": "The first frame is shown.", "props": {"stream_type": {"type": "enum", "of": "stream_type", "optional": true}, "frame_measurement": {"type": "enum", "of": "frame_measurement"}, "title_id": {"type": "code", "note": "a title id", "optional": true}, "first_frame_ms": {"type": "number", "optional": true}}},
   "playback_ended": {"platforms": ["web", "desktop"], "doc": "Playback ends, fails or is left.", "props": {"stream_type": {"type": "enum", "of": "stream_type", "optional": true}, "frame_measurement": {"type": "enum", "of": "frame_measurement", "optional": true}, "title_id": {"type": "code", "note": "a title id", "optional": true}, "outcome": {"type": "code", "note": "how it ended: played, failed or left", "optional": true}}, "metrics": true},
   "playback_failed": {"platforms": ["web", "desktop"], "doc": "No source, or the player did not start.", "props": {"stage": {"type": "enum", "of": "playback_stage"}, "stream_type": {"type": "enum", "of": "stream_type", "optional": true}, "media_error": {"type": "int", "optional": true}, "title_id": {"type": "code", "note": "a title id", "optional": true}}},

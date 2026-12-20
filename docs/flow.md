@@ -858,3 +858,21 @@ Edge cases:
 - **The chosen list is gone from the file.** The page moves to the first list.
 - **The job stopped for three days.** The "Right now" pill is left out. The other lists and the genres stay.
 - **Largest text sizes.** The number goes, the kind and the thread count sit on two lines, and the title can take three lines.
+
+## Flow: the web player's new controls (2026-12-20)
+
+1. **Speed.** The button, or `<` and `>`, calls `changeSpeed` in `player.tsx`. It saves the speed (`writeSpeed`), says "Speed 1.25x" and sends `playback_speed_changed`. `applySpeed` sets `playbackRate` and `defaultPlaybackRate`. It runs again when metadata loads, because a new source puts the rate back to normal.
+2. **Speed in a party.** `speedChosen` is false when `party.role` is not `none`. The button, the panel and the keys do nothing, and the picture runs at 1x plus the guest's own small corrections.
+3. **Subtitle timing.** The panel (Captions button) shows the tools under the list once a subtitle is on. A step calls `shiftSubtitles`, a frame-rate fix calls `fixRate`, Mark calls `markSync`. All go through `changeTiming`, which keeps the value (`timingNow`, for keys held down), saves it for that file and sends `subtitles_adjusted`. `applyTiming` moves the cues, from their own times kept in a `WeakMap`.
+4. **Two places.** First Mark stores where the line is in the file (`fileTime`) and the video time. Second Mark, if at least 60 s apart in the file, gives the new timing through `twoPoint`. Too close shows "Pick a place at least a minute apart" and keeps the first mark. Changing the subtitle file forgets the marks.
+5. **Subtitle look.** `changeStyle` saves the choice and the frame gets `data-cue-*` attributes. `globals.css` styles `video::cue` from them.
+6. **Picture in picture.** The button shows only when `document.pictureInPictureEnabled` is true. A refused request (the video is still loading) does nothing.
+7. **Fullscreen.** `requestFullscreen` on the frame, or on iPhone `webkitEnterFullscreen` on the video (system controls, and our subtitle look and panels are not shown).
+8. **Double tap.** A second tap within 250 ms. Touch, left or right third: seek 10 s and send `player_feature_used`. Anything else: fullscreen.
+9. **Lock screen.** `mediaSession` gets the title and handlers while the player is up, and clears them on the way out.
+
+Edge cases:
+- **Storage blocked.** Every saved value falls back to its default and nothing throws.
+- **A damaged or silly saved timing** (a stretch under 0.5 or over 2) is ignored.
+- **No duration known** (a live playlist): the number keys, seek and the position on the lock screen do nothing.
+- **Picture in picture not offered** (Firefox, some phones): no button, `i` does nothing.

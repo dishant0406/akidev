@@ -25,7 +25,7 @@ export default async function PrivacyPage() {
     >
       <Section title="What we collect">
         <p>
-          Nothing that identifies you. There is no sign-up, no advertising and no cookie set by Akidev. Where you stopped in a title, your subtitle language and your settings are kept on your own device
+          Nothing that identifies you. There is no sign-up, no advertising and no cookie set by Akidev. Where you stopped in a title, your subtitle language and look, your volume and speed, and your other settings are kept on your own device
           (in the browser, or in the desktop app&apos;s folder) and are never sent to us.
         </p>
       </Section>
@@ -41,7 +41,8 @@ export default async function PrivacyPage() {
       <Section title="Analytics and error reports">
         <p>
           To learn what is used and what breaks, the site uses PostHog (US cloud). It records the pages you open, when
-          you press play on a title and whether playback worked, which download you clicked, and the errors the site
+          you press play on a title and whether playback worked, the playback speed you pick and which player features you
+          use (such as picture in picture or the subtitle timing tools, never what the subtitles say), which download you clicked, and the errors the site
           runs into. Each visitor is a random identifier kept in your browser&apos;s local storage; it is not linked to a
           name, an email or an account, there are no session recordings, and nothing is sold or used for advertising.
           Events go through <code>akidev.live</code> to PostHog, so your browser contacts only Akidev. Clear the

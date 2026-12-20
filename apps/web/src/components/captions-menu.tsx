@@ -80,7 +80,7 @@ export default function CaptionsMenu({
 }
 
 /** A clickable row with a fixed slot for the check mark, so rows line up whether marked or not. */
-function Row({
+export function Row({
   selected,
   marked = selected,
   onClick,
