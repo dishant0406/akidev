@@ -51,6 +51,16 @@ const NO_PICTURE_AFTER = 45_000;
 const DOUBLE_CLICK = 250;
 /** How far the captions rise to stay clear of the control bar while it is showing. */
 const CUES_LIFT = "5.5rem";
+
+/**
+ * Whether this video is showing a picture. The first-frame callback says so, but it does not run in
+ * a hidden tab, so a video that has data to play and has moved past 0 counts too. A version that is
+ * showing a picture must never be given up for being slow or for a late error.
+ */
+function showsPicture(element: HTMLVideoElement | null, firstFrameSeen: boolean): boolean {
+  return firstFrameSeen || (element !== null && element.readyState >= 3 && element.currentTime > 0);
+}
+
 const CHOOSING: Record<Choosing, string> = {
   source: "Choosing a version",
   episode: "Choosing an episode",
@@ -253,7 +263,7 @@ if (properties) {
     // paused (a held guest, or a browser that blocked autoplay) is not a version that failed. One
     // still going to its resume point is slow, not failed.
     const noPicture = setTimeout(() => {
-      if (started.current || pendingStart.current !== null || (element.readyState >= 1 && element.paused)) return;
+      if (showsPicture(element, started.current) || document.hidden || pendingStart.current !== null || (element.readyState >= 1 && element.paused)) return;
       finish("failed");
       callbacks.current.onError(SLOW_START_MESSAGE, true);
     }, NO_PICTURE_AFTER);
@@ -346,14 +356,15 @@ hls.destroy();
         } else if (data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR) {
 hls.destroy();
           endTelemetry.current("failed");
-          // Soon after it started this is a version that could not be prepared, not an expired one.
-          callbacks.current.onError("This stream has expired. Reload the episode to start it again.", true);
+          // Before any picture this is a version that could not be prepared, so the page may move on
+          // from it. After a picture it is an expired or broken stream, and the viewer is told.
+          callbacks.current.onError("This stream has expired. Reload the episode to start it again.", !showsPicture(element, started.current));
         } else if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
         else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
         else {
 hls.destroy();
           endTelemetry.current("failed");
-          callbacks.current.onError("Playback failed. Reload the episode to try again.", true);
+          callbacks.current.onError("Playback failed. Reload the episode to try again.", !showsPicture(element, started.current));
         }
       });
       hls.loadSource(src);
