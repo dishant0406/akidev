@@ -591,7 +591,12 @@ struct PlayBody {
     /// Bare hashes or file-scoped selection ids that did not play, so the next best is found.
     #[serde(default)]
     skip: Vec<String>,
+    /// The language code the viewer watches in (`hi`, `ta`): releases that name it come first.
+    language: Option<String>,
 }
+
+/// The longest language code accepted.
+const MAX_LANGUAGE_CODE: usize = 16;
 
 /// The most releases a viewer may ask to skip.
 const MOST_SKIPPED: usize = 24;
@@ -637,6 +642,15 @@ impl PlayBody {
         }
         let mut seen = std::collections::HashSet::new();
         self.skip.retain(|hash| seen.insert(hash.clone()));
+        if let Some(language) = &self.language
+            && (language.is_empty()
+                || language.len() > MAX_LANGUAGE_CODE
+                || !language
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-'))
+        {
+            return Err("language must be a short language code.");
+        }
         Ok(self)
     }
 }
@@ -664,7 +678,7 @@ mod play_request_tests {
     ) -> Response {
         match valid_play_body(body) {
             Ok(body) => {
-                Json(json!({"start": body.start, "release": body.release, "skip": body.skip}))
+                Json(json!({"start": body.start, "release": body.release, "skip": body.skip, "language": body.language}))
                     .into_response()
             }
             Err(response) => *response,
@@ -831,6 +845,25 @@ mod play_request_tests {
             );
         }
     }
+
+    #[tokio::test]
+    async fn a_language_is_a_short_code_or_the_request_is_refused() {
+        for (language, expected) in [
+            ("hi", StatusCode::OK),
+            ("pt-BR", StatusCode::OK),
+            ("", StatusCode::BAD_REQUEST),
+            ("hindi hindi hindi", StatusCode::BAD_REQUEST),
+            ("h!", StatusCode::BAD_REQUEST),
+            (&"a".repeat(MAX_LANGUAGE_CODE + 1), StatusCode::BAD_REQUEST),
+        ] {
+            let body = json!({"id":"movie-1", "language": language}).to_string();
+            assert_eq!(
+                send(body, "application/json").await.0,
+                expected,
+                "{language}"
+            );
+        }
+    }
 }
 
 async fn play(
@@ -860,12 +893,28 @@ async fn play(
     }
     match state
         .player
-        .play(&body.id, body.hevc, body.start, body.release, body.skip)
+        .play(
+            &body.id,
+            body.hevc,
+            body.start,
+            body.release,
+            body.skip,
+            body.language,
+        )
         .await
     {
         Outcome::Ready(ready) => {
-            ([(header::CACHE_CONTROL, "no-store")], Json(ready)).into_response()
+            // What the title says of its language, so the page can tell a viewer who asked for one
+            // whether this is it.
+            let mut value = serde_json::to_value(&ready).unwrap_or_default();
+            value["languages"] = json!(akidev_core::languages::named_in(&ready.release));
+            ([(header::CACHE_CONTROL, "no-store")], Json(value)).into_response()
         }
+        Outcome::Failed(reason) => (
+            [(header::CACHE_CONTROL, "no-store")],
+            Json(json!({ "available": false, "reason": reason, "retry": true })),
+        )
+            .into_response(),
         Outcome::Unavailable(reason) => (
             [(header::CACHE_CONTROL, "no-store")],
             Json(json!({ "available": false, "reason": reason })),

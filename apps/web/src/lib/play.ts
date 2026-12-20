@@ -24,3 +24,6 @@ export function playErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.status === 503) return "The server is busy, try again in a moment.";
   return error instanceof Error ? error.message : "The API did not respond.";
 }
+
+/** What the player says when a version shows no picture for too long; the page moves on from it. */
+export const SLOW_START_MESSAGE = "This version is taking too long to start.";

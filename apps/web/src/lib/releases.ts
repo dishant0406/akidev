@@ -75,3 +75,74 @@ export function playingRelease(releases: Release[], picked: string | null, playe
   if (!playedTitle) return null;
   return releases.find((release) => release.title === playedTitle)?.id ?? null;
 }
+
+const names = new Map<string, string>();
+const displayNames = typeof Intl.DisplayNames === "function" ? new Intl.DisplayNames(["en"], { type: "language" }) : null;
+
+/** "Hindi", from a code. The browser knows the names, so there is no table here. */
+export function languageName(code: string): string {
+  let name = names.get(code);
+  if (name === undefined) {
+    try {
+      name = displayNames?.of(code) ?? code;
+    } catch {
+      name = code;
+    }
+    names.set(code, name);
+  }
+  return name;
+}
+
+/** "Hindi + English" in the order the title says them, or null when it names none. */
+export function languageLine(release: Release): string | null {
+  const names = (release.languages ?? []).map(languageName);
+  return names.length > 0 ? names.join(" + ") : null;
+}
+
+/** The languages the list names, the one most releases name first: what a viewer can choose from. */
+export function languagesFound(releases: Release[]): { code: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const release of releases) {
+    for (const code of new Set(release.languages ?? [])) counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+  return [...counts].map(([code, count]) => ({ code, count })).sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
+}
+
+/** What a viewer reads first on a row: the language, the picture and the size, in plain words. */
+export function releaseHeadline(release: Release): string {
+  return [languageLine(release), resolutionLabel(release.resolution), sizeLabel(release.size_bytes)].filter((part): part is string => part !== null).join(" · ");
+}
+
+/** Past this a file is slow to start on most connections; the server holds the same line (`heavy` in play.rs). */
+const LARGE_FILM = 9 * 1024 ** 3;
+const LARGE_EPISODE = 3 * 1024 ** 3;
+/** Fewer people than this share a release that is not already held by the debrid service. */
+const FEW_SEEDERS = 5;
+
+/** What to warn or promise about a release, in the viewer's words. */
+export function releaseTags(release: Release, film: boolean): string[] {
+  const large = release.size_bytes !== null && release.size_bytes > (film ? LARGE_FILM : LARGE_EPISODE);
+  const few = release.cached !== true && release.seeders !== null && release.seeders < FEW_SEEDERS;
+  return [
+    release.cached === true ? "Starts fast" : null,
+    release.dual_audio ? "Two audio tracks" : null,
+    release.pack ? "Season pack" : null,
+    large ? "Large file" : null,
+    few ? "Few people sharing" : null,
+  ].filter((tag): tag is string => tag !== null);
+}
+
+export type Order = "best" | "smallest";
+
+/** "best" is the order the server sent; "smallest" puts the lightest first and the ones with no size last. */
+export function orderReleases(releases: Release[], order: Order): Release[] {
+  if (order === "best") return releases;
+  const size = (release: Release) => release.size_bytes ?? Number.POSITIVE_INFINITY;
+  return [...releases].sort((a, b) => (size(a) === size(b) ? 0 : size(a) < size(b) ? -1 : 1));
+}
+
+/** The releases that name a language, and the rest, each in the order they came. */
+export function splitByLanguage(releases: Release[], code: string): { named: Release[]; rest: Release[] } {
+  const names = (release: Release) => release.languages?.includes(code) === true;
+  return { named: releases.filter(names), rest: releases.filter((release) => !names(release)) };
+}

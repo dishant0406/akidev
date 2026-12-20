@@ -87,14 +87,22 @@ A title in full. 404 when the id is unknown.
 
 ## `POST /v1/play`
 
-Body `{ "id": "series-tt0903747-s1e1", "hevc": false, "start": 1200, "release": "<info hash>", "skip": ["<info hash>"] }`. `hevc` says the browser
+Body `{ "id": "series-tt0903747-s1e1", "hevc": false, "start": 1200, "release": "<info hash>", "skip": ["<info hash>"], "language": "hi" }`. `hevc` says the browser
 can play HEVC; the server then keeps HEVC video as it is, and converts it otherwise. `start` is
 where the viewer means to begin, in seconds, and lets a conversion run that far ahead for a
 resume. `release` is the `id` of a release the viewer picked from `GET /v1/releases`: that one is
 played, and no other (`{ "available": false }` with a reason when it cannot be). Addon rows may use `<hash>:<zero-based fileIdx>`; legacy bare-hash ids remain accepted. `skip` accepts up to 24
 bare hashes or file-scoped ids of releases that did not play. A bare hash excludes its swarm; a
 file-scoped id excludes only that file.
-All of them are optional.
+`language` is the code of the language the viewer watches in (letters, digits and dashes, up to 16). It
+only changes the order: among releases that tie on the other rules (see below), the ones whose title names
+that language first, and have at least five seeders, are tried first. Nothing is left out, a code that
+matches nothing changes nothing, and a pinned `release` ignores it. All of them are optional.
+
+After `needs_encode`, heavy files and 10-bit video, the order is: releases whose title names the wanted
+language first (and with five or more seeders), then releases that name no language or name it later or
+with fewer seeders, then releases that name only other languages. The names come from the `languages`
+section of the sources document, so a language with no words there (Malayalam, for one) matches nothing.
 
 Finding a source searches indexers and may take tens of seconds, so the request stays open.
 The server admits four resolve tasks, waiting at most three seconds for a slot. Matching concurrent
@@ -122,8 +130,15 @@ media head before handing out its direct URL (see the [status and limitations](.
   "subtitles": [{ "label": "English", "lang": "en", "url": "https://.../s/<token>/sub/0.vtt" }] }
 ```
 
+The reply also has `"languages": ["hi", "en"]`: the codes the played release's title names, in order
+(empty when it names none). A title is a claim, not a check of the audio.
+
 or `{ "available": false, "reason": "No torrent found for \"...\"." }`. The reason is for the
-viewer. `503` with `{ "error": "busy" }` when the server is at its limits; try again shortly. `429` when
+viewer. When releases were found and none of them played, and the deadline has not passed, the reply
+also has `"retry": true`: asking again reaches the next releases, because the ones that just failed go to
+the back for five minutes. Without `retry`, asking again will not help soon (nothing was found, or the
+time ran out). A pinned `release` that fails also says `retry`, but asking again plays the same one: a
+client that lets the viewer pick should not retry by itself. `503` with `{ "error": "busy" }` when the server is at its limits; try again shortly. `429` when
 the client has used up its allowance: the video of a day (`MAX_STREAM_BYTES_PER_DAY`, off unless
 set) or the plays of ten minutes.
 
@@ -152,7 +167,8 @@ answers are reused. A successful empty answer is different from a provider failu
     "title": "Show S01E01 1080p WEB-DL x264 AAC",
     "size_bytes": 1400000000, "seeders": 66, "source": "knaben", "sources": ["knaben", "nyaa"],
     "resolution": 1080, "codec": "h264", "audio": "compressed",
-    "pack": false, "uncommon": false, "cached": true } ] }
+    "pack": false, "uncommon": false, "cached": true,
+    "languages": ["hi", "en"], "dual_audio": true } ] }
 ```
 
 `resolution` is 480, 720, 1080 or 2160; `codec` is `h264`, `hevc` or `av1`; `audio` is `lossless`
@@ -167,7 +183,9 @@ merged sightings of the same `(hash, fileIdx)`, in planned source/query order ra
 order. Seed counts are not summed and multiple sightings do not vote on identity. Old internal
 cached rows without `sources` retain their `source` as provenance.
 
-`pack` is a whole season in one torrent. `cached` is whether the
+`languages` is the codes the title names (`hi`, `ta`...), in the order it names them, and `[]` when it
+names none; `dual_audio` is whether the title says it holds more than one audio track (`Dual Audio`,
+`Multi Audio`). Both come from the title only. `pack` is a whole season in one torrent. `cached` is whether the
 debrid service already holds the release (it starts at once; the others wait for a swarm) and is
 `null` when there is no such service or it could not be asked. This is cache availability evidence,
 not proof the selected file is correct or decodes.

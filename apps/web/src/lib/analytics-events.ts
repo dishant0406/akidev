@@ -11,6 +11,10 @@ export type AnalyticsSiteSearchFrom = "palette" | "page";
 export type AnalyticsSiteSearchOutcome = "opened" | "all";
 export type AnalyticsSubtitleAdjustment = "nudge" | "rate_fix" | "two_point" | "reset" | "look";
 export type AnalyticsPlayerFeature = "picture_in_picture" | "double_tap_seek" | "frame_step" | "shortcuts_panel" | "captions_key" | "speed_key";
+export type AnalyticsVersionSwitchReason = "failed" | "slow" | "none_played";
+export type AnalyticsVersionsFrom = "player" | "waiting" | "error_card";
+export type AnalyticsVersionPick = "row" | "try_another";
+export type AnalyticsLanguageResult = "matched" | "not_found";
 export type AnalyticsStreamType = "hls" | "file";
 export type AnalyticsFrameMeasurement = "video_frame_callback" | "advancing_picture_fallback" | "gpui_render_submission";
 export type AnalyticsPlaybackStage = "player" | "no_source";
@@ -61,6 +65,16 @@ export const events = {
   subtitlesAdjusted: (p: { kind: AnalyticsSubtitleAdjustment }) => track("subtitles_adjusted", clean({ kind: p.kind })),
   /** A player feature is used. */
   playerFeatureUsed: (p: { feature: AnalyticsPlayerFeature }) => track("player_feature_used", clean({ feature: p.feature })),
+  /** The page moved to another version by itself. */
+  versionSwitched: (p: { reason: AnalyticsVersionSwitchReason; tries: number }) => track("version_switched", clean({ reason: p.reason, tries: p.tries })),
+  /** The list of versions is opened. */
+  versionsOpened: (p: { from: AnalyticsVersionsFrom }) => track("versions_opened", clean({ from: p.from })),
+  /** A version is picked, or another one is asked for. */
+  versionPicked: (p: { how: AnalyticsVersionPick; position?: number | null }) => track("version_picked", clean({ how: p.how, position: p.position ?? undefined })),
+  /** The viewer picks the language they watch in. */
+  languagePreferenceSet: (p: { language: string }) => track("language_preference_set", clean({ language: p.language })),
+  /** A play started for a viewer who set a language: whether a version in it was found. */
+  languageResultShown: (p: { result: AnalyticsLanguageResult }) => track("language_result_shown", clean({ result: p.result })),
   /** The first frame is shown. */
   playbackStarted: (p: { streamType?: AnalyticsStreamType | null; frameMeasurement: AnalyticsFrameMeasurement; titleId?: string | null; firstFrameMs?: number | null }) => track("playback_started", clean({ stream_type: p.streamType ?? undefined, frame_measurement: p.frameMeasurement, title_id: p.titleId ?? undefined, first_frame_ms: p.firstFrameMs ?? undefined })),
   /** Playback ends, fails or is left. */

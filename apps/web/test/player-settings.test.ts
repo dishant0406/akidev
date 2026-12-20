@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { SPEEDS, readSound, readSpeed, stepSpeed, writeSound, writeSpeed } from "../src/lib/player-settings.ts";
+import { SPEEDS, readLanguage, readSound, readSpeed, stepSpeed, writeLanguage, writeSound, writeSpeed } from "../src/lib/player-settings.ts";
 
 function memory() {
   const data = new Map<string, string>();
@@ -49,4 +49,17 @@ test("a blocked store is not an error", () => {
   assert.equal(readSpeed(blocked), 1);
   writeSound({ volume: 1, muted: false }, blocked);
   writeSpeed(2, blocked);
+});
+
+test("a kept language comes back, any means none, and a value that is not a code is ignored", () => {
+  const { data, store } = memory();
+  assert.equal(readLanguage(store), null);
+  writeLanguage("hi", store);
+  assert.equal(readLanguage(store), "hi");
+  writeLanguage("pt-BR", store);
+  assert.equal(readLanguage(store), "pt-BR");
+  writeLanguage(null, store);
+  assert.equal(readLanguage(store), null);
+  data.set("akidev.language", "hindi hindi");
+  assert.equal(readLanguage(store), null);
 });

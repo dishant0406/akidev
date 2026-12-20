@@ -84,6 +84,10 @@ export interface Release {
   audio: "lossless" | "compressed" | null;
   /** A whole season in one torrent. */
   pack: boolean;
+  /** Codes of the languages the title names, in the order it names them; empty when it names none. Absent on older servers. */
+  languages?: string[];
+  /** The title says it carries more than one audio track. Absent on older servers. */
+  dual_audio?: boolean;
   /** A codec that may not decode where it is shown (HEVC, AV1). */
   uncommon: boolean;
   /** Whether the debrid service already holds it; null when there is none or it could not be asked. */
@@ -116,8 +120,11 @@ export type PlayResult =
       source: string | null;
       /** Seconds, when known. */
       duration: number | null;
+      /** Codes of the languages the release's title names, in order. Absent on older servers. */
+      languages?: string[];
     }
-  | { available: false; reason: string };
+  /** `retry` says releases were found and none played, so asking again reaches the next ones. */
+  | { available: false; reason: string; retry?: boolean };
 
 export interface HomeRow {
   title: string;

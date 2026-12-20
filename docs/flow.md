@@ -876,3 +876,22 @@ Edge cases:
 - **A damaged or silly saved timing** (a stretch under 0.5 or over 2) is ignored.
 - **No duration known** (a live playlist): the number keys, seek and the position on the lock screen do nothing.
 - **Picture in picture not offered** (Firefox, some phones): no button, `i` does nothing.
+
+## Flow: a play that fails, and the language setting (2026-12-20)
+
+1. **First ask.** `watch/[key]/[id]/page.tsx` reads `akidev.language` after the page loads (`languageRead`), then `usePlay` sends `POST /v1/play` with `language`. It waits for that read so the first ask already has it.
+2. **Server.** `Player::resolve` sorts the releases (`play.rs`: needs encode, heavy, then `language_rank`), tries them, and answers one of three ways: ready, `available:false` (nothing found, or time ran out), or `available:false` with `retry:true` (`Outcome::Failed`: releases existed, none played, time is left).
+3. **Retry.** With `retry`, no picked version and not a guest, the page asks again after each failed answer, twice at most and starting no new ask after 150 s (`AUTO_RETRIES`, `RETRY_BUDGET`), counted for one search (episode, release, what failed, language: the `search` key), so a later language change gets its own retries. `askedAfter` stops the effect asking twice for the same answer. Each ask sends `version_switched` (none_played). The screen says "That one did not start. Trying another version." and has a "Choose a version" button for a host.
+4. **Failure card.** After the last try the card says "We could not start this", with "Try another version" and "Choose a version". Try another version is `tryAnother`: it leaves out the release that failed (the pick, if there was one, and forgets the pick), or, with nothing to leave out, asks once more, and the server puts what failed at the back. If the viewer had picked the version, the card says "That version did not start" instead. A guest sees the plain "Nothing playable yet" card. It sends `error_shown` and `playback_failed` (no_source). Without `retry` the card says "Nothing playable yet" and the button says "Try again".
+5. **A version that starts but shows nothing.** `player.tsx` has a 45 s timer from the moment the source is set. If there is no first frame and the video is not paused it ends the telemetry as failed and calls `onError("This version is taking too long to start.", true)`. An hls.js fatal error that it cannot recover from does the same. The page gives that release up (`giveUp`, then a new ask) when the viewer did not pick it, this is not a guest, and it is within 60 s of the link and under 3 switches. Otherwise it shows the message in a toast with "Try another version".
+6. **Versions panel.** Opens from the player's Versions button, the waiting screen or the failure card, and sends `versions_opened`. It loads `GET /v1/releases`. Chips come from the `languages` of the rows (`languagesFound`). A tap on a chip calls `chooseLanguage`: saves it, clears the pick, the skipped list and the held release, and asks again from the same second. A tap on a row calls `choose` and sends `version_picked`.
+7. **Language note.** If a language is set, nothing was picked, and the played release does not name it first, the page shows "No version says Hindi. Playing the best one." for 8 seconds. It sends `language_result_shown` once per release (matched or not_found).
+
+Edge cases:
+- **No language set:** the order is as before, no note, no event.
+- **A language no row names** (or one with no words in the sources document): the chip shows with (0), the panel says "No version says X. These are the ones found." and the best version plays.
+- **Party guest:** never retried or switched by the page. A host's retry or switch changes the release the guests are told to play.
+- **Picked version fails:** the toast gives "Try another version". The page never replaces it alone.
+- **Server busy (503) or any other error:** unchanged, the old "This one didn't load" card with "Try again".
+- **Storage blocked:** the language is not kept, and playing works.
+- **An old server** (no `retry`, no `languages`): no retry, no chips, rows show resolution and size only.

@@ -16,7 +16,7 @@ use crate::releases::{
 use crate::serve;
 #[cfg(feature = "streaming")]
 use crate::torrent::{Engine, StreamStats};
-use crate::{providers, sources};
+use crate::{languages, providers, sources};
 #[cfg(feature = "streaming")]
 use futures::StreamExt as _;
 use std::collections::{HashSet, VecDeque};
@@ -1059,6 +1059,11 @@ pub struct Choice {
     pub audio: Option<&'static str>,
     /// A whole season or series in one torrent, of which the episode is one file.
     pub pack: bool,
+    /// Codes of the languages the title names, in the order it names them. Empty when it names
+    /// none, which says nothing about the audio.
+    pub languages: Vec<String>,
+    /// The title says it carries more than one audio track.
+    pub dual_audio: bool,
     /// Not played unless picked: a codec that may not decode where it is shown.
     pub uncommon: bool,
 }
@@ -1096,6 +1101,8 @@ fn choice(release: &Release, uncommon: bool) -> Choice {
             Audio::Compressed => "compressed",
         }),
         pack: is_batch(&release.title),
+        languages: languages::named_in(&release.title),
+        dual_audio: languages::dual_audio(&release.title),
         uncommon,
     }
 }

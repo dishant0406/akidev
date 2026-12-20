@@ -141,6 +141,11 @@ The full list of screens and events, written from `content/analytics/events.json
 | `playback_speed_changed` | web | The viewer picks a playback speed. | `speed`: a number |
 | `subtitles_adjusted` | web | The viewer changes how a subtitle is timed or how it looks. | `kind`: one of `nudge`, `rate_fix`, `two_point`, `reset`, `look` |
 | `player_feature_used` | web | A player feature is used. | `feature`: one of `picture_in_picture`, `double_tap_seek`, `frame_step`, `shortcuts_panel`, `captions_key`, `speed_key` |
+| `version_switched` | web | The page moved to another version by itself. | `reason`: one of `failed`, `slow`, `none_played`<br>`tries`: a whole number |
+| `versions_opened` | web | The list of versions is opened. | `from`: one of `player`, `waiting`, `error_card` |
+| `version_picked` | web | A version is picked, or another one is asked for. | `how`: one of `row`, `try_another`<br>`position`: a whole number (optional) |
+| `language_preference_set` | web | The viewer picks the language they watch in. | `language`: a short id: a language code, or any |
+| `language_result_shown` | web | A play started for a viewer who set a language: whether a version in it was found. | `result`: one of `matched`, `not_found` |
 | `playback_started` | web, desktop | The first frame is shown. | `stream_type`: one of `hls`, `file` (optional)<br>`frame_measurement`: one of `video_frame_callback`, `advancing_picture_fallback`, `gpui_render_submission`<br>`title_id`: a short id: a title id (optional)<br>`first_frame_ms`: a number (optional) |
 | `playback_ended` | web, desktop | Playback ends, fails or is left. | `stream_type`: one of `hls`, `file` (optional)<br>`frame_measurement`: one of `video_frame_callback`, `advancing_picture_fallback`, `gpui_render_submission` (optional)<br>`title_id`: a short id: a title id (optional)<br>`outcome`: a short id: how it ended: played, failed or left (optional)<br>plus numeric measurements (names fixed in code) |
 | `playback_failed` | web, desktop | No source, or the player did not start. | `stage`: one of `player`, `no_source`<br>`stream_type`: one of `hls`, `file` (optional)<br>`media_error`: a whole number (optional)<br>`title_id`: a short id: a title id (optional) |

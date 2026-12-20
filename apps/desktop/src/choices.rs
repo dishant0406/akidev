@@ -92,6 +92,8 @@ mod tests {
             codec: Some("h264"),
             audio: Some("compressed"),
             pack: false,
+            languages: Vec::new(),
+            dual_audio: false,
             uncommon: false,
         }
     }

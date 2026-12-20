@@ -14,8 +14,10 @@ import { ApiError } from "@/lib/api";
 import { ROUTES, titlePath, watchPath } from "@/constants/routes";
 import { episodeCount, neighbour, titleLine } from "@/lib/episodes";
 import { parseMediaId } from "@/lib/media-id";
-import { playErrorMessage } from "@/lib/play";
+import { SLOW_START_MESSAGE, playErrorMessage } from "@/lib/play";
+import { readLanguage, writeLanguage } from "@/lib/player-settings";
 import { record, resumeAt } from "@/lib/progress";
+import { languageName } from "@/lib/releases";
 import { cameFrom, willReplace } from "@/lib/trail";
 import { useParty } from "@/providers/party";
 import { useDetail } from "@/query/use-media";
@@ -33,6 +35,11 @@ const SOURCE_TRIES = 3;
 const SWITCH_WITHIN = 60_000;
 /** How often a host that is still finding its source says so, so its guests know it is there. */
 const FINDING_BEAT = 2000;
+/** How many times a search that found releases and could play none is asked again by itself, and how long after the first ask it stops. */
+const AUTO_RETRIES = 2;
+const RETRY_BUDGET = 150_000;
+/** How long the note about a language that was not found stays up. */
+const NOTE_FOR = 8000;
 
 export default function WatchPage() {
   const params = useParams();
@@ -48,7 +55,17 @@ export default function WatchPage() {
   // A picked release belongs to the episode it was picked for; moving to another one forgets it.
   const [picked, setPicked] = useState<Pick | null>(null);
   const pick = picked && picked.episode === id ? picked : null;
-  const resumeFrom = pick ? pick.start : startAt;
+  // Where to carry on from after the language changed, which starts the best version in it over.
+  const [restart, setRestart] = useState<{ episode: string; start: number | null } | null>(null);
+  const restartHere = restart && restart.episode === id ? restart : null;
+  const resumeFrom = pick ? pick.start : restartHere ? restartHere.start : startAt;
+  // The language the viewer watches in, read once the page is up so the first draw matches the server's.
+  const [language, setLanguage] = useState<string | null>(null);
+  const [languageRead, setLanguageRead] = useState(false);
+  useEffect(() => {
+    setLanguage(readLanguage());
+    setLanguageRead(true);
+  }, []);
   const party = useParty();
   const guest = party.role === "guest";
   // A guest plays the very release the host plays, so everyone sees the same cut; if it cannot be
@@ -65,7 +82,7 @@ export default function WatchPage() {
     (release: string) => id && setSkippedFor((was) => ({ episode: id, releases: [...(was.episode === id ? was.releases : []), release] })),
     [id],
   );
-  const stream = usePlay(id, resumeFrom, partyRelease ?? pick?.release.id ?? heldRelease, skipped);
+  const stream = usePlay(id, resumeFrom, partyRelease ?? pick?.release.id ?? heldRelease, skipped, language, languageRead);
   const subtitles = useSubtitles(id);
   /** The episode whose source picker is open over the "no source" screen. */
   const [choosing, setChoosing] = useState<string | null>(null);
@@ -115,12 +132,39 @@ export default function WatchPage() {
 
   // A guest says how it is doing with this one (the picture says when it is ready), and the host's
   // list shows it: a film from a torrent can take a while to find.
-  const stuck = stream.isError || (!stream.isLoading && !stream.isIdle && !link?.available) || error !== null;
-  const searching = stream.isLoading || stream.isIdle;
+  // A search that found releases and could play none is asked again, twice at most and not for long,
+  // unless the viewer picked a release or this is a guest, who plays what the host plays. The server
+  // puts what just failed at the back, so each ask reaches other releases.
+  // One search is one episode, release, list of what failed and language: a new one starts the count and the clock over.
+  const search = JSON.stringify([id, partyRelease ?? pick?.release.id ?? heldRelease, skipped, language]);
+  const [retried, setRetried] = useState({ search: "", count: 0 });
+  const retries = retried.search === search ? retried.count : 0;
+  const searchStarted = useRef({ search: "", at: 0 });
+  if (searchStarted.current.search !== search) searchStarted.current = { search, at: Date.now() };
+  const pinned = Boolean(partyRelease ?? pick ?? heldRelease);
+  const failedWithRetry = Boolean(link && !link.available && link.retry) && !pinned && !guest;
+  const mayRetry = failedWithRetry && retries < AUTO_RETRIES && Date.now() - searchStarted.current.at < RETRY_BUDGET;
+  // An ask that ended in an error is not waited for: the error card has its own button.
+  const retrying = failedWithRetry && !stream.isError && (mayRetry || stream.isFetching);
+  const { refetch, dataUpdatedAt } = stream;
+  // Each failed answer is followed by one more ask, however often this runs before the ask begins.
+  const askedAfter = useRef(0);
+  useEffect(() => {
+    if (!mayRetry || stream.isFetching || !id || askedAfter.current === dataUpdatedAt) return;
+    askedAfter.current = dataUpdatedAt;
+    setRetried((was) => ({ search, count: (was.search === search ? was.count : 0) + 1 }));
+    events.versionSwitched({ reason: "none_played", tries: retries + 1 });
+    void refetch();
+  }, [mayRetry, stream.isFetching, id, search, retries, refetch, dataUpdatedAt]);
+
+  const searching = stream.isLoading || stream.isIdle || retrying;
+  const stuck = stream.isError || (!searching && !link?.available) || error !== null;
   // The screens that say a title cannot be played (what failed, not the message).
   const errorKind = stream.isError ? (stream.error instanceof ApiError && stream.error.status === 503 ? "busy" : "play_failed") : !searching && !link?.available ? "no_source" : null;
   useEffect(() => {
-    if (errorKind) events.errorShown({ place: "watch", kind: errorKind });
+    if (!errorKind) return;
+    events.errorShown({ place: "watch", kind: errorKind });
+    if (errorKind === "no_source") events.playbackFailed({ stage: "no_source" });
   }, [errorKind, id]);
   const { setStatus } = party;
   useEffect(() => {
@@ -160,8 +204,9 @@ export default function WatchPage() {
 
   // Picking a release plays that one, from where the viewer was.
   const choose = useCallback(
-    (release: Release, position: number) => {
+    (release: Release, position: number, index: number) => {
       if (!id) return;
+      events.versionPicked({ how: "row", position: index });
       setChoosing(null);
       setPicked({
         episode: id,
@@ -171,6 +216,59 @@ export default function WatchPage() {
     },
     [id],
   );
+
+  // Watching in a language plays the best version that says it, from where the viewer is. A version
+  // picked before is let go, and what did not play is forgotten with it.
+  const chooseLanguage = useCallback(
+    (code: string | null, position: number) => {
+      if (!id) return;
+      setChoosing(null);
+      // The language already chosen changes nothing, so a picked version stays.
+      if (code === language) return;
+      writeLanguage(code);
+      setLanguage(code);
+      events.languagePreferenceSet({ language: code ?? "any" });
+      setPicked(null);
+      setSkippedFor({ episode: "", releases: [] });
+      setPlaybackError(null);
+      setRestart({ episode: id, start: position >= RESUME_AFTER ? Math.floor(position) : null });
+    },
+    [id, language],
+  );
+
+  // One tap for a viewer who does not want to read a list: the version that did not play is left out
+  // and the best of the rest starts, even when it was the one they picked. With no version to leave
+  // out (the search found nothing that played) the same ask is made again, and the server puts what
+  // failed at the back.
+  const tryAnother = useCallback(() => {
+    if (!id) return;
+    events.versionPicked({ how: "try_another" });
+    const failed = releaseId ?? pick?.release.id ?? null;
+    if (failed) giveUp(failed);
+    else void refetch();
+    setPicked(null);
+    setPlaybackError(null);
+    setChoosing(null);
+    // From where the player last reported, which is within a few seconds of where the viewer is.
+    const position = resumeAt(id);
+    setRestart({ episode: id, start: position !== null && position >= RESUME_AFTER ? Math.floor(position) : null });
+  }, [id, releaseId, pick, giveUp, refetch]);
+
+  // Whether the version playing says the language the viewer asked for. A title is only a claim, so
+  // this says "says" and never promises the audio.
+  const languageMatched = language !== null && !pick && !partyRelease && link?.available && link.languages !== undefined ? link.languages.includes(language) : null;
+  const [noteGone, setNoteGone] = useState<string | null>(null);
+  const noteFor = releaseId ?? (link?.available ? link.release : null) ?? "";
+  useEffect(() => {
+    if (languageMatched === null) return;
+    events.languageResultShown({ result: languageMatched ? "matched" : "not_found" });
+  }, [languageMatched, noteFor]);
+  const languageNote = languageMatched === false && noteGone !== noteFor;
+  useEffect(() => {
+    if (!languageNote) return undefined;
+    const timer = setTimeout(() => setNoteGone(noteFor), NOTE_FOR);
+    return () => clearTimeout(timer);
+  }, [languageNote, noteFor]);
 
   const status = (children: React.ReactNode) => (
     <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-canvas px-6 text-center">
@@ -183,24 +281,40 @@ export default function WatchPage() {
       </button>
       {children}
       {choosing === id && (
-        <SidePanel title="Sources" onClose={() => setChoosing(null)} className="sm:bottom-4 sm:top-14">
-          <Sources id={id} picked={null} playedTitle={null} onPick={(release) => choose(release, 0)} />
+        <SidePanel title="Versions" onClose={() => setChoosing(null)} className="sm:bottom-4 sm:top-14">
+          <Sources
+            id={id}
+            picked={null}
+            playedTitle={null}
+            language={language}
+            from={searching ? "waiting" : "error_card"}
+            onLanguage={(code) => chooseLanguage(code, 0)}
+            onPick={(release, index) => choose(release, 0, index)}
+          />
         </SidePanel>
       )}
     </div>
   );
 
-  if (stream.isLoading || stream.isIdle) {
+  if (searching) {
     return status(
-      <StateCard title={pick ? "Finding this source" : "Finding the best source"} detail="This can take up to a minute.">
+      <StateCard
+        title={pick ? "Finding this version" : "Finding a version that plays"}
+        detail={retrying ? "That one did not start. Trying another version." : "This can take up to a minute."}
+      >
         <Spinner />
+        {!guest && (
+          <Button look="secondary" onClick={() => setChoosing(id ?? null)}>
+            Choose a version
+          </Button>
+        )}
       </StateCard>,
     );
   }
 
-  // Retrying the same source rarely helps, so a different one leads; the episodes either side are
+  // Retrying the same version rarely helps, so a different one leads; the episodes either side are
   // plain text links.
-  const ways = (retry: () => void) =>
+  const ways = (retry: () => void, retryLabel: string) =>
     guest ? (
       // A guest plays what the host plays: another source would be out of step.
       <>
@@ -211,9 +325,9 @@ export default function WatchPage() {
       </>
     ) : (
       <>
-        <Button onClick={() => setChoosing(id ?? null)}>Choose another source</Button>
-        <Button look="secondary" onClick={retry}>
-          Try again
+        <Button onClick={retry}>{retryLabel}</Button>
+        <Button look="secondary" onClick={() => setChoosing(id ?? null)}>
+          Choose a version
         </Button>
         {previous && (
           <Button look="ghost" onClick={() => go(previous)}>
@@ -231,20 +345,30 @@ export default function WatchPage() {
   if (stream.isError) {
     return status(
       <StateCard eyebrow="Can't play this" tone="trouble" title="This one didn't load" detail={playErrorMessage(stream.error)}>
-        {ways(() => stream.refetch())}
+        {ways(() => stream.refetch(), "Try again")}
       </StateCard>,
     );
   }
 
   if (!link?.available) {
+    // `retry` means releases were found and none played. A guest never asks again alone, and a
+    // pinned release is the only try there is.
+    const retryCard = Boolean(link?.retry) && !guest;
+    const triedMany = retryCard && !pick;
     return status(
       <StateCard
-        eyebrow="No signal"
+        eyebrow={retryCard ? "Could not start" : "No signal"}
         tone="trouble"
-        title="Nothing playable yet"
-        detail={link?.reason || "No source answered for this title. Another source may work."}
+        title={triedMany ? "We could not start this" : retryCard ? "That version did not start" : "Nothing playable yet"}
+        detail={
+          triedMany
+            ? "We tried several versions and none of them played. This is usually a busy time for this title."
+            : retryCard
+              ? "Try another one, or choose from the list."
+              : link?.reason || "No version answered for this title. Try again later."
+        }
       >
-        {ways(() => stream.refetch())}
+        {ways(retryCard ? tryAnother : () => stream.refetch(), retryCard ? "Try another version" : "Try again")}
       </StateCard>,
     );
   }
@@ -267,14 +391,17 @@ export default function WatchPage() {
         startAt={resumeFrom}
         onBack={leave}
         onError={(message, unplayable) => {
-          // A file this browser cannot decode gives way to the next best release, unless the viewer
-          // picked it or this is a guest, who plays what the host plays.
+          // A file this browser cannot decode, or one that shows no picture, gives way to the next best
+          // release, unless the viewer picked it or this is a guest, who plays what the host plays.
           if (unplayable && !guest && !pick && releaseId && skipped.length < SOURCE_TRIES && Date.now() - linkedAt.current <= SWITCH_WITHIN) {
+            events.versionSwitched({ reason: message === SLOW_START_MESSAGE ? "slow" : "failed", tries: skipped.length + 1 });
             giveUp(releaseId);
             return;
           }
           if (id) setPlaybackError({ id, message });
         }}
+        // A picture means whatever stopped it is over, such as a slow start that was only slow.
+        onStarted={() => setPlaybackError(null)}
         onProgress={onProgress}
         onNext={next && !guest ? onNext : undefined}
         sources={
@@ -285,10 +412,16 @@ export default function WatchPage() {
                   id={id}
                   picked={pick?.release.id ?? null}
                   playedTitle={link.release}
-                  onPick={(release) => {
+                  language={language}
+                  from="player"
+                  onLanguage={(code) => {
+                    close();
+                    chooseLanguage(code, position());
+                  }}
+                  onPick={(release, index) => {
                     close();
                     // The one already playing is not started over.
-                    if (release.id !== pick?.release.id && (pick || release.title !== link.release)) choose(release, position());
+                    if (release.id !== pick?.release.id && (pick || release.title !== link.release)) choose(release, position(), index);
                   }}
                 />
               )
@@ -303,10 +436,15 @@ export default function WatchPage() {
           </Button>
         </div>
       )}
-      {error && (
-        <p className="fixed inset-x-0 bottom-28 z-[70] mx-auto w-fit max-w-[90vw] material-panel rounded-xl px-4 py-2 text-sm text-dim shadow-[0_0_0_1px_rgb(var(--ink)/0.08),0_24px_60px_rgb(0_0_0/0.55)]">
-          {error}
-        </p>
+      {(error || languageNote) && (
+        <div className="fixed inset-x-0 bottom-28 z-[70] mx-auto flex w-fit max-w-[90vw] items-center gap-3 material-panel rounded-xl px-4 py-2 text-sm text-dim shadow-[0_0_0_1px_rgb(var(--ink)/0.08),0_24px_60px_rgb(0_0_0/0.55)]">
+          <p>{error ?? `No version says ${languageName(language ?? "")}. Playing the best one.`}</p>
+          {error && !guest && (
+            <Button look="secondary" onClick={tryAnother}>
+              Try another version
+            </Button>
+          )}
+        </div>
       )}
     </>
   );

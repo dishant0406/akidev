@@ -4,7 +4,7 @@ import { Captions, ChevronLeft, Keyboard, Layers, List, Maximize, Minimize, Paus
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import type { Choosing } from "@/lib/party/protocol";
-import { DAILY_LIMIT_MESSAGE } from "@/lib/play";
+import { DAILY_LIMIT_MESSAGE, SLOW_START_MESSAGE } from "@/lib/play";
 import { events } from "@/lib/analytics-events";
 import { PlaybackTelemetry, type PlaybackOutcome } from "@/lib/playback-telemetry";
 import { readSound, readSpeed, stepSpeed, writeSound, writeSpeed } from "@/lib/player-settings";
@@ -45,12 +45,14 @@ import { SubtitleTools } from "./subtitle-tools";
 const IDLE_FOR = 3000;
 /** How often the position is reported. */
 const REPORT_EVERY = 5000;
+/** How long a version may try to play without showing a picture before the page moves on from it. */
+const NO_PICTURE_AFTER = 45_000;
 /** How long a click waits to see whether it is the first of a double click. */
 const DOUBLE_CLICK = 250;
 /** How far the captions rise to stay clear of the control bar while it is showing. */
 const CUES_LIFT = "5.5rem";
 const CHOOSING: Record<Choosing, string> = {
-  source: "Choosing a source",
+  source: "Choosing a version",
   episode: "Choosing an episode",
   subtitles: "Choosing subtitles",
   finding: "Finding a source",
@@ -247,9 +249,18 @@ if (properties) {
       fallbackPosition = element.currentTime;
       sample();
     }, 1000);
+    // Before its first bytes arrive the video is paused too, so only a video that has loaded and is
+    // paused (a held guest, or a browser that blocked autoplay) is not a version that failed. One
+    // still going to its resume point is slow, not failed.
+    const noPicture = setTimeout(() => {
+      if (started.current || pendingStart.current !== null || (element.readyState >= 1 && element.paused)) return;
+      finish("failed");
+      callbacks.current.onError(SLOW_START_MESSAGE, true);
+    }, NO_PICTURE_AFTER);
     return () => {
       finish("left");
       clearInterval(timer);
+      clearTimeout(noPicture);
       if (frameCallback !== null) element.cancelVideoFrameCallback(frameCallback);
       element.removeEventListener("waiting", onWaiting);
       element.removeEventListener("playing", onPlaying);
@@ -335,13 +346,14 @@ hls.destroy();
         } else if (data.details === Hls.ErrorDetails.MANIFEST_LOAD_ERROR) {
 hls.destroy();
           endTelemetry.current("failed");
-          callbacks.current.onError("This stream has expired. Reload the episode to start it again.");
+          // Soon after it started this is a version that could not be prepared, not an expired one.
+          callbacks.current.onError("This stream has expired. Reload the episode to start it again.", true);
         } else if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
         else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
         else {
 hls.destroy();
           endTelemetry.current("failed");
-          callbacks.current.onError("Playback failed. Reload the episode to try again.");
+          callbacks.current.onError("Playback failed. Reload the episode to try again.", true);
         }
       });
       hls.loadSource(src);
@@ -989,7 +1001,7 @@ void attach().catch(() => {
                 <Captions className="size-[18px]" />
               </IconButton>
               {sources && (
-                <IconButton label="Sources" title="Sources" onClick={() => togglePanel("sources")} className="size-10 sm:size-9">
+                <IconButton label="Versions" title="Versions" onClick={() => togglePanel("sources")} className="size-10 sm:size-9">
                   <Layers className="size-[18px]" />
                 </IconButton>
               )}
@@ -1060,7 +1072,7 @@ void attach().catch(() => {
         </SidePanel>
       )}
       {sources && panel === "sources" && (
-        <SidePanel title="Sources" onClose={() => setPanel(null)}>
+        <SidePanel title="Versions" onClose={() => setPanel(null)}>
           {sources({
             position: () => video.current?.currentTime ?? 0,
             close: () => setPanel(null),

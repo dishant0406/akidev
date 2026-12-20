@@ -14,6 +14,7 @@ use crate::hls::{Hls, StartError};
 use crate::media::{self, Delivery as Plan};
 use crate::origin::Origin;
 use crate::sources::{archive, debrid::Debrid};
+use akidev_core::languages;
 use akidev_core::model::Release;
 use akidev_core::stream::{Choice, FailureMemory, FailureScope, Plan as ReleasePlan, Streamer};
 use futures::FutureExt;
@@ -40,6 +41,9 @@ const RESOLVE_GRACE: Duration = Duration::from_secs(60);
 pub enum Outcome {
     Ready(Ready),
     Unavailable(String),
+    /// Releases were found and none played, with time left: asking again reaches the next ones,
+    /// because a release that just failed is put at the back.
+    Failed(String),
     Busy,
 }
 
@@ -618,14 +622,16 @@ impl Player {
         start: Option<f64>,
         release: Option<String>,
         skip: Vec<String>,
+        language: Option<String>,
     ) -> Outcome {
         // A resume is part of the request, but only to the minute: it decides how far a conversion
-        // may run, not what is found. The release and what is skipped do decide it.
+        // may run, not what is found. The release, what is skipped and the language do decide it.
         let key = format!(
-            "{id}|{hevc}|{}|{}|{}",
+            "{id}|{hevc}|{}|{}|{}|{}",
             start.map_or(0, |seconds| (seconds / 60.) as u64),
             release.as_deref().unwrap_or(""),
-            skip.join(",")
+            skip.join(","),
+            language.as_deref().unwrap_or("")
         );
         let (player, id, release) = (self.clone(), id.to_string(), release);
         let limit = Duration::from_millis(self.settings.resolve_deadline_ms) + RESOLVE_GRACE;
@@ -637,7 +643,14 @@ impl Player {
                 move || async move {
                     match tokio::time::timeout(
                         limit,
-                        player.resolve(&id, hevc, start, release.as_deref(), &skip),
+                        player.resolve(
+                            &id,
+                            hevc,
+                            start,
+                            release.as_deref(),
+                            &skip,
+                            language.as_deref(),
+                        ),
                     )
                     .await
                     {
@@ -659,6 +672,7 @@ impl Player {
         start: Option<f64>,
         release: Option<&str>,
         skip: &[String],
+        language: Option<&str>,
     ) -> Outcome {
         let Ok(Ok(_slot)) =
             tokio::time::timeout(QUEUE_FOR, self.slots.clone().acquire_owned()).await
@@ -702,11 +716,17 @@ impl Player {
         }
         // What costs this server least is tried first: a release a browser can play without a
         // re-encode (10-bit H.264 is the common one it cannot), and one light enough to download
-        // faster than it plays (a REMUX is not). The order is otherwise the library's own.
+        // faster than it plays (a REMUX is not). Among those, the viewer's language comes first.
+        // The order is otherwise the library's own.
         let episode = plan.playback_episode();
         let movie = episode.is_none();
-        plan.ranked
-            .sort_by_key(|release| (needs_encode_by_name(&release.title), heavy(release, movie)));
+        plan.ranked.sort_by_key(|release| {
+            (
+                needs_encode_by_name(&release.title),
+                heavy(release, movie),
+                language_rank(release, language),
+            )
+        });
         let failure_scope = FailureScope {
             file_index: None,
             capability: Some(if hevc { "web-hevc" } else { "web-h264" }.into()),
@@ -812,14 +832,18 @@ impl Player {
         }
         // The last reason is from the source that got furthest: a source is only asked when the
         // ones before it declined.
-        let reason = reasons.pop();
-        Outcome::Unavailable(
-            search.plan.with_too_new_note(
-                reason
-                    .as_deref()
-                    .unwrap_or("No stream source could serve this episode."),
-            ),
-        )
+        let reason = search.plan.with_too_new_note(
+            reasons
+                .pop()
+                .as_deref()
+                .unwrap_or("No stream source could serve this episode."),
+        );
+        // Another try can only help when there was time left: a slow search would run out again.
+        if Instant::now() < deadline {
+            Outcome::Failed(reason)
+        } else {
+            Outcome::Unavailable(reason)
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -979,6 +1003,34 @@ pub fn needs_encode_by_name(title: &str) -> bool {
         .is_match(title)
 }
 
+/// Fewest seeders a release needs for its language to count: one nobody shares would only be
+/// tried and fail.
+const LANGUAGE_MIN_SEEDERS: u32 = 5;
+
+/// Where a release sits for a viewer who asked for a language: 0 when the title names that
+/// language first and the release is alive, 2 when it names only other languages, 1 otherwise
+/// (it names none, or names the language after another, as "Dual Audio English Hindi" does). A title
+/// is a claim about the audio, so this orders and never hides. Always 0 when no language was asked.
+fn language_rank(release: &Release, wanted: Option<&str>) -> u8 {
+    let Some(wanted) = wanted else { return 0 };
+    let named = languages::named_in(&release.title);
+    match named.first() {
+        Some(first) if first.eq_ignore_ascii_case(wanted) => {
+            if release
+                .seeders
+                .is_some_and(|seeders| seeders >= LANGUAGE_MIN_SEEDERS)
+            {
+                0
+            } else {
+                1
+            }
+        }
+        Some(_) if named.iter().any(|code| code.eq_ignore_ascii_case(wanted)) => 1,
+        Some(_) => 2,
+        None => 1,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1085,6 +1137,47 @@ mod tests {
             source: "stand-in".into(),
             sources: Vec::new(),
         }
+    }
+
+    fn named(title: &str, seeders: Option<u32>) -> Release {
+        Release {
+            title: title.into(),
+            seeders,
+            ..found_release('a')
+        }
+    }
+
+    #[test]
+    fn a_language_puts_the_releases_that_name_it_first_and_hides_nothing() {
+        let hindi = named("Film 2020 Hindi 1080p WEBRip", Some(30));
+        let unnamed = named("Film 2020 1080p WEBRip", Some(500));
+        let dual_second = named("Film 2020 English Hindi Dual Audio", Some(40));
+        let tamil = named("Film 2020 Tamil 1080p", Some(900));
+        let rank = |release: &Release| language_rank(release, Some("hi"));
+        assert_eq!(rank(&hindi), 0);
+        assert_eq!(rank(&unnamed), 1);
+        assert_eq!(rank(&dual_second), 1);
+        assert_eq!(rank(&tamil), 2);
+        // Asking for no language leaves the order as it was.
+        for release in [&hindi, &unnamed, &dual_second, &tamil] {
+            assert_eq!(language_rank(release, None), 0);
+        }
+    }
+
+    #[test]
+    fn a_release_nobody_shares_does_not_win_on_language() {
+        for seeders in [None, Some(0), Some(LANGUAGE_MIN_SEEDERS - 1)] {
+            let dead = named("Film 2020 Hindi 1080p", seeders);
+            assert_eq!(language_rank(&dead, Some("hi")), 1, "{seeders:?}");
+        }
+        let alive = named("Film 2020 Hindi 1080p", Some(LANGUAGE_MIN_SEEDERS));
+        assert_eq!(language_rank(&alive, Some("hi")), 0);
+    }
+
+    #[test]
+    fn the_language_code_may_be_written_in_any_case() {
+        let hindi = named("Film 2020 Hindi 1080p", Some(30));
+        assert_eq!(language_rank(&hindi, Some("HI")), 0);
     }
 
     fn plan(ranked: Vec<Release>) -> ReleasePlan {
@@ -1239,7 +1332,7 @@ mod tests {
             LONG,
         )
         .await;
-        assert!(matches!(outcome, Outcome::Unavailable(reason) if reason == "last reason"));
+        assert!(matches!(outcome, Outcome::Failed(reason) if reason == "last reason"));
     }
 
     #[tokio::test]
@@ -1284,7 +1377,7 @@ mod tests {
             LONG,
         )
         .await;
-        assert!(matches!(picked, Outcome::Unavailable(_)));
+        assert!(matches!(picked, Outcome::Failed(_)));
         assert_eq!((torrent.asked(), own_file.asked()), (1, 0));
         // Without a pick it is asked, and it is the one that plays.
         let free = run(
@@ -1349,7 +1442,7 @@ mod tests {
             )
             .await;
         assert!(
-            matches!(alone, Outcome::Unavailable(reason) if reason == "Unknown stream source \"nonsense\".")
+            matches!(alone, Outcome::Failed(reason) if reason == "Unknown stream source \"nonsense\".")
         );
         // With a working source after it, that one is asked and plays.
         let working = Fake::new("working", Answer::Ready(None));
@@ -1394,6 +1487,16 @@ mod tests {
             matches!(outcome, Outcome::Unavailable(reason) if reason == "Timed out looking for a playable source.")
         );
         assert_eq!(source.asked(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_failure_with_time_left_says_another_try_may_help_and_a_slow_one_does_not() {
+        let source = Fake::new("only", Answer::Reason("not playable"));
+        let quick = run(&[&source], plan(vec![found_release('a')]), false, LONG).await;
+        assert!(matches!(quick, Outcome::Failed(reason) if reason == "not playable"));
+        // Nothing found is not a failure to retry: the same search would find the same.
+        let none = run(&[&source], plan(vec![]), false, LONG).await;
+        assert!(matches!(none, Outcome::Unavailable(_)));
     }
 
     #[tokio::test]

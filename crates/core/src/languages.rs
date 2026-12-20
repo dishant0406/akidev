@@ -6,7 +6,10 @@
 
 use crate::sources::{self, Sources};
 use anyhow::ensure;
+use regex::Regex;
 use serde::Deserialize;
+use std::collections::HashSet;
+use std::sync::LazyLock;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Language {
@@ -98,6 +101,42 @@ pub fn words(sources: &Sources) -> Vec<String> {
         .collect()
 }
 
+/// The codes of the languages a release title names, in the order the title names them. A title that
+/// names none gives an empty list. This is a claim made by whoever named the file, not a fact about
+/// its audio.
+pub fn named_in(title: &str) -> Vec<String> {
+    let lower = title.to_lowercase();
+    let tokens: Vec<&str> = lower
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|token| !token.is_empty())
+        .collect();
+    let sources = sources::current();
+    let mut found: Vec<(usize, String)> = Vec::new();
+    for language in sources.languages_or_built_in() {
+        let first = tokens
+            .iter()
+            .position(|token| language.words.iter().any(|word| word == token));
+        if let Some(position) = first {
+            found.push((position, language.code.clone()));
+        }
+    }
+    found.sort();
+    let mut seen = HashSet::new();
+    found
+        .into_iter()
+        .map(|(_, code)| code)
+        .filter(|code| seen.insert(code.clone()))
+        .collect()
+}
+
+/// Whether a release title says it carries more than one audio track ("Dual Audio", "Multi Audio").
+pub fn dual_audio(title: &str) -> bool {
+    static DUAL: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)\b(?:dual|multi)[ ._-]?(?:audio|track|lang(?:uage)?)\b").unwrap()
+    });
+    DUAL.is_match(title)
+}
+
 /// The words and tags that prove a release is from this country (or in this language), or `None`
 /// when no language claims it, so nothing can be asked of the release.
 pub fn markers_for(country: &str) -> Option<Vec<String>> {
@@ -128,6 +167,37 @@ mod tests {
         assert_eq!(find("zh_TW").unwrap().0, "zh-TW");
         assert_eq!(find("xx"), None);
         assert_eq!(find(""), None);
+    }
+
+    #[test]
+    fn a_title_names_its_languages_in_the_order_it_says_them() {
+        assert_eq!(
+            named_in("Inception 2010 BluRay Dual Audio [Hindi 5.1 English 5.1] 720p"),
+            ["hi", "en"]
+        );
+        assert_eq!(named_in("RRR (2022) Hindi 1080p HDCAM"), ["hi"]);
+        assert_eq!(
+            named_in("Baahubali 2 Tamil Telugu Hindi"),
+            ["ta", "te", "hi"]
+        );
+        assert_eq!(named_in("Hindi-Eng Hindi"), ["hi"]);
+    }
+
+    #[test]
+    fn a_title_that_names_no_language_gives_none() {
+        assert!(named_in("RRR 2022 1080p BluRay x264 AAC5.1-[YTS.MX]").is_empty());
+        assert!(named_in("Interstellar 2014 MULTI VFF 1080p BluRay").is_empty());
+        assert!(named_in("The Hindu Times 2020 1080p").is_empty());
+    }
+
+    #[test]
+    fn dual_and_multi_audio_are_told_apart_from_a_plain_multi_tag() {
+        assert!(dual_audio(
+            "Inception 2010 BluRay Dual Audio [Hindi English]"
+        ));
+        assert!(dual_audio("Show S01 Multi-Audio 1080p"));
+        assert!(dual_audio("Film.2020.DUAL.AUDIO.1080p"));
+        assert!(!dual_audio("Interstellar 2014 MULTI VFF 1080p"));
     }
 
     #[test]

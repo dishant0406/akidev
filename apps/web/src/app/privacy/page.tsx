@@ -34,7 +34,7 @@ export default async function PrivacyPage() {
         <p>
           The site is served through Cloudflare and talks to the Akidev API. Like any web server, they see the address
           of your connection and the pages you request, and keep short-lived technical logs to run and protect the
-          service. Searching or playing sends the title or search term to the API so it can answer.
+          service. Searching or playing sends the title or search term to the API so it can answer. If you chose a language to watch in, playing also sends that language code, so the API can pick a version in it. The choice itself is kept on your device.
         </p>
       </Section>
 
@@ -42,7 +42,8 @@ export default async function PrivacyPage() {
         <p>
           To learn what is used and what breaks, the site uses PostHog (US cloud). It records the pages you open, when
           you press play on a title and whether playback worked, the playback speed you pick and which player features you
-          use (such as picture in picture or the subtitle timing tools, never what the subtitles say), which download you clicked, and the errors the site
+          use (such as picture in picture or the subtitle timing tools, never what the subtitles say), when the site moves to another version
+          of a title or you pick one (how many times and why, never its name), when you open the list of versions, the language code you choose to watch in and whether a version in it was found, which download you clicked, and the errors the site
           runs into. Each visitor is a random identifier kept in your browser&apos;s local storage; it is not linked to a
           name, an email or an account, there are no session recordings, and nothing is sold or used for advertising.
           Events go through <code>akidev.live</code> to PostHog, so your browser contacts only Akidev. Clear the

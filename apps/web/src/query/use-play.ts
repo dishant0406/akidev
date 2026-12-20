@@ -17,19 +17,20 @@ import { playStaleTime } from "./play-policy";
 * A result with `available: false` is a normal outcome, rendered as an honest message,
  * but immediately stale so an outage does not hide newly available sources for ten minutes.
  */
-export function usePlay(id: string | undefined, start: number | null = null, release?: string, skip: string[] = []) {
+export function usePlay(id: string | undefined, start: number | null = null, release?: string, skip: string[] = [], language: string | null = null, ready = true) {
   const client = useQueryClient();
-  const key = [QUERY_KEYS.PLAY, id, release ?? null, skip];
+  const key = [QUERY_KEYS.PLAY, id, release ?? null, skip, language];
   const previous = client.getQueryData<PlayResult>(key);
   return useQuery(
     key,
     // `start` is where the viewer means to begin, so a conversion runs that far ahead. It is read
     // when the request is made and is not part of the key: the same episode is the same source.
     // `release` is one the viewer picked from the list; without it the server tries the best first,
-    // leaving out the `skip` releases, which did not play.
-    ({ signal }) => post<PlayResult>("/v1/play", { id, hevc: canPlayHevc(), start: start ?? undefined, release, skip: skip.length > 0 ? skip : undefined }, signal),
+    // leaving out the `skip` releases, which did not play, and putting those in the viewer's `language` first.
+    ({ signal }) => post<PlayResult>("/v1/play", { id, hevc: canPlayHevc(), start: start ?? undefined, release, skip: skip.length > 0 ? skip : undefined, language: language ?? undefined }, signal),
     {
-      enabled: Boolean(id),
+      // `ready` waits for the saved language to be read, so the first request already carries it.
+      enabled: Boolean(id) && ready,
       // Finding a source is expensive on the server, so a resolved episode is kept for a
       // while and re-used when the viewer moves back and forth.
       staleTime: playStaleTime(previous),
