@@ -14,6 +14,11 @@ const BUILD_ID = process.env.AKIDEV_BUILD_ID;
 
 const nextConfig = {
   reactStrictMode: true,
+  // Next streams the title, the manifest link and the apple-mobile-web-app tags into the body for
+  // browsers. iPhone Safari reads only the head when a site is added to the Home Screen, so it saw
+  // none of them: no app name, no manifest, no translucent status bar. A pattern that matches every
+  // browser puts them in the head.
+  htmlLimitedBots: /.*/,
   generateBuildId: () => BUILD_ID,
   env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID, NEXT_PUBLIC_SERVICE_WORKER: process.env.SERVICE_WORKER ?? "" },
   experimental: {
