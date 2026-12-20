@@ -53,7 +53,7 @@
     "language_result": ["matched", "not_found"],
     "display_mode": ["browser", "installed"],
     "install_action": ["shown", "accepted", "dismissed", "installed"],
-    "install_via": ["android_prompt", "ios_sheet"],
+    "install_via": ["android_prompt", "ios_sheet", "desktop_card", "desktop_stall"],
     "update_action": ["shown", "applied"]
   },
  "buckets": {
@@ -203,11 +203,12 @@
   "language_preference_set": {"platforms": ["web"], "doc": "The viewer picks the language they watch in.", "props": {"language": {"type": "code", "note": "a language code, or any"}}},
   "language_result_shown": {"platforms": ["web"], "doc": "A play started for a viewer who set a language: whether a version in it was found.", "props": {"result": {"type": "enum", "of": "language_result"}}},
   "web_app_opened": {"platforms": ["web"], "doc": "The site is opened: in a browser tab, or from the Home Screen as an installed app.", "props": {"display_mode": {"type": "enum", "of": "display_mode"}}},
-  "install_prompt_action": {"platforms": ["web"], "doc": "The offer to install the web app is shown, taken, closed, or the app got installed.", "props": {"action": {"type": "enum", "of": "install_action"}, "via": {"type": "enum", "of": "install_via"}}},
+  "install_prompt_action": {"platforms": ["web"], "doc": "The offer to install the web app, or on a computer to get the desktop app, is shown, taken, closed, or the web app got installed.", "props": {"action": {"type": "enum", "of": "install_action"}, "via": {"type": "enum", "of": "install_via"}}},
   "app_update_action": {"platforms": ["web"], "doc": "The installed web app has a new version waiting: the message is shown, or the viewer reloads.", "props": {"action": {"type": "enum", "of": "update_action"}}},
   "playback_started": {"platforms": ["web", "desktop"], "doc": "The first frame is shown.", "props": {"stream_type": {"type": "enum", "of": "stream_type", "optional": true}, "frame_measurement": {"type": "enum", "of": "frame_measurement"}, "title_id": {"type": "code", "note": "a title id", "optional": true}, "first_frame_ms": {"type": "number", "optional": true}}},
   "playback_ended": {"platforms": ["web", "desktop"], "doc": "Playback ends, fails or is left.", "props": {"stream_type": {"type": "enum", "of": "stream_type", "optional": true}, "frame_measurement": {"type": "enum", "of": "frame_measurement", "optional": true}, "title_id": {"type": "code", "note": "a title id", "optional": true}, "outcome": {"type": "code", "note": "how it ended: played, failed or left", "optional": true}}, "metrics": true},
   "playback_failed": {"platforms": ["web", "desktop"], "doc": "No source, or the player did not start.", "props": {"stage": {"type": "enum", "of": "playback_stage"}, "stream_type": {"type": "enum", "of": "stream_type", "optional": true}, "media_error": {"type": "int", "optional": true}, "title_id": {"type": "code", "note": "a title id", "optional": true}}},
+  "playback_picture_restarted": {"platforms": ["web"], "doc": "The clock was moving with no new picture, so the player paused and played again by itself.", "props": {"stream_type": {"type": "enum", "of": "stream_type", "optional": true}}},
   "app_closed": {"platforms": ["desktop"], "doc": "The desktop app quits.", "props": {"session_seconds": {"type": "int"}}},
   "update_available": {"platforms": ["desktop"], "doc": "The update check found a newer version.", "props": {"version": {"type": "code", "note": "an app version"}}},
   "update_started": {"platforms": ["desktop"], "doc": "An update starts to install.", "props": {"version": {"type": "code", "note": "an app version"}}},

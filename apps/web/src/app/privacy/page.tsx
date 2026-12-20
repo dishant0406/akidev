@@ -52,7 +52,7 @@ export default async function PrivacyPage() {
           To learn what is used and what breaks, the site uses PostHog (US cloud). It records the pages you open, when
           you press play on a title and whether playback worked, the playback speed you pick and which player features you
           use (such as picture in picture or the subtitle timing tools, never what the subtitles say), when the site moves to another version
-          of a title or you pick one (how many times and why, never its name), when you open the list of versions, the language code you choose to watch in and whether a version in it was found, whether the site was opened in a browser tab or from the Home Screen as an installed app, whether the offer to install it was shown, taken or closed, whether a new version of the installed app was shown or loaded, which download you clicked, and the errors the site
+          of a title or you pick one (how many times and why, never its name), when you open the list of versions, the language code you choose to watch in and whether a version in it was found, whether the site was opened in a browser tab or from the Home Screen as an installed app, whether the offer to install it, or on a computer to get the desktop app (also when a film is buffering), was shown, taken or closed, whether a new version of the installed app was shown or loaded, which download you clicked, and the errors the site
           runs into. Each visitor is a random identifier kept in your browser&apos;s local storage; it is not linked to a
           name, an email or an account, there are no session recordings, and nothing is sold or used for advertising.
           Events go through <code>akidev.live</code> to PostHog, so your browser contacts only Akidev. Clear the
@@ -69,7 +69,7 @@ export default async function PrivacyPage() {
         <p>
           The app also reports how it is used and what breaks, to PostHog (US cloud). That is: when it opens and closes
           and for how long, which screens you open, which title you open or play and how long it took to start and how
-          long it played, whether finding a source and playback worked, which subtitle language you chose, update
+          long it played, whether finding a source and playback worked (and whether the player had to restart a picture that did not show), which subtitle language you chose, update
           checks and installs, and the errors and crashes it runs into (the message and where in the code it happened).
           Each report carries the app version and your operating system. An install is a random identifier made at the
           first start and kept in the app&apos;s settings file; it is not linked to a name, an email or an account.

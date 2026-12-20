@@ -14,7 +14,7 @@ import { ApiError } from "@/lib/api";
 import { ROUTES, titlePath, watchPath } from "@/constants/routes";
 import { episodeCount, neighbour, titleLine } from "@/lib/episodes";
 import { parseMediaId } from "@/lib/media-id";
-import { SLOW_START_MESSAGE, playErrorMessage } from "@/lib/play";
+import { DAILY_LIMIT_MESSAGE, SLOW_START_MESSAGE, playErrorMessage } from "@/lib/play";
 import { readLanguage, writeLanguage } from "@/lib/player-settings";
 import { record, resumeAt } from "@/lib/progress";
 import { languageName } from "@/lib/releases";
@@ -400,6 +400,8 @@ export default function WatchPage() {
           }
           if (id) setPlaybackError({ id, message });
         }}
+        failure={error ? { message: error, retry: guest || error === DAILY_LIMIT_MESSAGE ? undefined : { label: "Try another version", run: tryAnother } } : undefined}
+        note={languageNote ? `No version says ${languageName(language ?? "")}. Playing the best one.` : null}
         // A picture means whatever stopped it is over, such as a slow start that was only slow.
         onStarted={() => setPlaybackError(null)}
         onProgress={onProgress}
@@ -434,16 +436,6 @@ export default function WatchPage() {
           <Button look="secondary" onClick={() => router.replace(watchPath(parseMediaId(party.item?.id)?.key ?? "", party.item?.id ?? ""))}>
             Join them
           </Button>
-        </div>
-      )}
-      {(error || languageNote) && (
-        <div className="fixed inset-x-0 bottom-28 z-[70] mx-auto flex w-fit max-w-[90vw] items-center gap-3 material-panel rounded-xl px-4 py-2 text-sm text-dim shadow-[0_0_0_1px_rgb(var(--ink)/0.08),0_24px_60px_rgb(0_0_0/0.55)]">
-          <p>{error ?? `No version says ${languageName(language ?? "")}. Playing the best one.`}</p>
-          {error && !guest && (
-            <Button look="secondary" onClick={tryAnother}>
-              Try another version
-            </Button>
-          )}
         </div>
       )}
     </>

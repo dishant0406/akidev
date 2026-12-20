@@ -4,7 +4,7 @@ import { Captions, ChevronLeft, Keyboard, Layers, List, Maximize, Minimize, Paus
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import type { Choosing } from "@/lib/party/protocol";
-import { DAILY_LIMIT_MESSAGE, SLOW_START_MESSAGE } from "@/lib/play";
+import { DAILY_LIMIT_MESSAGE, explainFailure, SLOW_START_MESSAGE } from "@/lib/play";
 import { events } from "@/lib/analytics-events";
 import { keepScreenOn, lockLandscape } from "@/lib/screen";
 import { PlaybackTelemetry, type PlaybackOutcome } from "@/lib/playback-telemetry";
@@ -36,6 +36,7 @@ import { Button, IconButton } from "./button";
 import CaptionsMenu from "./captions-menu";
 import PartyButton from "./party";
 import { usePartyPlayback } from "./player-party";
+import DesktopHint from "./desktop-hint";
 import { Shortcuts, SpeedMenu } from "./player-panels";
 import { NextOffer, Timeline } from "./player-timeline";
 import { SidePanel } from "./side-panel";
@@ -48,6 +49,8 @@ const IDLE_FOR = 3000;
 const REPORT_EVERY = 5000;
 /** How long a version may try to play without showing a picture before the page moves on from it. */
 const NO_PICTURE_AFTER = 45_000;
+/** Seconds of a moving clock with no new frame before the picture is restarted. */
+const PICTURE_STUCK_SECONDS = 3;
 /** How long a click waits to see whether it is the first of a double click. */
 const DOUBLE_CLICK = 250;
 /** How far the captions rise to stay clear of the control bar while it is showing. */
@@ -93,6 +96,10 @@ type Props = {
   onBack: () => void;
   /** `unplayable` is a file this browser cannot decode, as opposed to a stream that failed. */
   onError: (message: string, unplayable?: boolean) => void;
+  /** Why it stopped, shown in the middle of the picture, with a way to carry on when there is one. */
+  failure?: { message: string; retry?: { label: string; run: () => void } };
+  /** A quiet line under the top bar that goes by itself, such as "Playing the best one". */
+  note?: string | null;
   /** Called once, the first time the picture is actually playing. */
   onStarted?: () => void;
   /** Reported every few seconds and when playback pauses, so the home page can offer to carry on. */
@@ -130,6 +137,8 @@ export default function Player({
   startAt,
   onBack,
   onError,
+  failure,
+  note,
   onStarted,
   onProgress,
   onNext,
@@ -191,6 +200,8 @@ export default function Player({
   // rebuild the stream on every render.
   const callbacks = useRef({ onError, onStarted, onProgress, onNext });
 const started = useRef(false);
+  // A party plays as one, so a pause here would pause everyone: the picture is only restarted when playing alone.
+  const alone = useRef(true);
   const endTelemetry = useRef<(outcome: PlaybackOutcome) => void>(() => {});
 
   useEffect(() => {
@@ -201,6 +212,9 @@ const started = useRef(false);
     let waiting = false;
     let frameCallback: number | null = null;
     let fallbackPosition = element.currentTime;
+    let framesBefore = 0;
+    let stuckSeconds = 0;
+    let restarted = false;
     const sample = () => {
       let lead = 0;
       for (let i = 0; i < element.buffered.length; i++) {
@@ -257,6 +271,20 @@ if (properties) {
           callbacks.current.onStarted?.();
         }
       }
+      if (!restarted && alone.current) {
+        // A phone's browser can keep playing the sound and the clock with no picture on screen until
+        // the viewer pauses and plays again. The tell is time moving while no new frame is decoded.
+        const frames = element.getVideoPlaybackQuality?.().totalVideoFrames;
+        const moving = !element.paused && !element.seeking && !waiting && !document.hidden && element.readyState >= 3 && element.currentTime > fallbackPosition + 0.2;
+        stuckSeconds = moving && frames !== undefined && frames === framesBefore ? stuckSeconds + 1 : 0;
+        framesBefore = frames ?? 0;
+        if (stuckSeconds >= PICTURE_STUCK_SECONDS) {
+          restarted = true;
+          events.playbackPictureRestarted({ streamType: isHls ? "hls" : "file" });
+          element.pause();
+          element.play().catch(() => {});
+        }
+      }
       fallbackPosition = element.currentTime;
       sample();
     }, 1000);
@@ -285,6 +313,7 @@ if (endTelemetry.current === finish) endTelemetry.current = () => {};
   }, [src, isHls, startAt]);
   useEffect(() => {
     callbacks.current = { onError, onStarted, onProgress, onNext };
+    alone.current = party.role === "none";
   });
 
   useEffect(() => {
@@ -873,20 +902,9 @@ void attach().catch(() => {
         }}
         onEnded={() => callbacks.current.onNext?.()}
         onError={(event) => {
-          // The common real failure is a codec the browser lacks; "could not play" with no
-          // detail is what makes that look like a broken site.
-          const code = event.currentTarget.error?.code;
-          if (code === 4) {
-            callbacks.current.onError("Your browser cannot play this file. The release uses a codec it does not support.", true);
-            return;
-          }
-          // The element does not say why a request failed, so ask: a HEAD sends no video.
-          void fetch(src, { method: "HEAD" })
-            .then((response) => response.status === 429)
-            .catch(() => false)
-            .then((limited) =>
-              callbacks.current.onError(limited ? DAILY_LIMIT_MESSAGE : "Playback failed. The stream may have expired - reload the episode to try again."),
-            );
+          void explainFailure(src, event.currentTarget.error?.code).then(({ message, unplayable }) =>
+            callbacks.current.onError(message, unplayable),
+          );
         }}
       >
         {active && (
@@ -894,10 +912,24 @@ void attach().catch(() => {
         )}
       </video>
 
-      {!ready && (
+      {!ready && !failure && (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2">
           <Spinner />
           <p className="text-sm font-semibold text-ink">{isHls ? "Converting for your browser" : "Buffering"}</p>
+          <DesktopHint />
+        </div>
+      )}
+
+      {failure && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 px-8 text-center">
+          <p className="max-w-xs text-[15px] leading-relaxed text-dim">{failure.message}</p>
+          {failure.retry && <Button look="secondary" onClick={failure.retry.run}>{failure.retry.label}</Button>}
+        </div>
+      )}
+
+      {note && !failure && (
+        <div className="pointer-events-none absolute left-1/2 top-20 max-w-[90%] -translate-x-1/2 rounded-full bg-black/60 px-4 py-2 text-center text-sm text-ink">
+          {note}
         </div>
       )}
 

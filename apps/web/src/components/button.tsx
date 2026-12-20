@@ -23,11 +23,13 @@ type Props = {
   href?: string;
   /** Fetch the page ahead, for the actions a screen exists to offer. */
   prefetch?: boolean;
+  /** A file or another site: a plain link, so the router does not try to open it as a page. */
+  plain?: boolean;
   className?: string;
   children?: ReactNode;
 } & Omit<ComponentProps<"button">, "className" | "children">;
 
-export function Button({ look = "primary", icon, href, prefetch, className, children, ...rest }: Props) {
+export function Button({ look = "primary", icon, href, prefetch, plain, className, children, ...rest }: Props) {
   const classes = cn(BASE, LOOKS[look], look === "ghost" && "py-1", className);
   const content = (
     <>
@@ -35,6 +37,13 @@ export function Button({ look = "primary", icon, href, prefetch, className, chil
       {children}
     </>
   );
+  if (href && plain) {
+    return (
+      <a href={href} className={classes} onClick={rest.onClick as MouseEventHandler<HTMLAnchorElement> | undefined}>
+        {content}
+      </a>
+    );
+  }
   if (href) {
     return (
       <Link href={href} prefetch={prefetch} className={classes} onClick={rest.onClick as MouseEventHandler<HTMLAnchorElement> | undefined}>

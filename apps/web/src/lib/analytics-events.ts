@@ -17,7 +17,7 @@ export type AnalyticsVersionPick = "row" | "try_another";
 export type AnalyticsLanguageResult = "matched" | "not_found";
 export type AnalyticsDisplayMode = "browser" | "installed";
 export type AnalyticsInstallAction = "shown" | "accepted" | "dismissed" | "installed";
-export type AnalyticsInstallVia = "android_prompt" | "ios_sheet";
+export type AnalyticsInstallVia = "android_prompt" | "ios_sheet" | "desktop_card" | "desktop_stall";
 export type AnalyticsUpdateAction = "shown" | "applied";
 export type AnalyticsStreamType = "hls" | "file";
 export type AnalyticsFrameMeasurement = "video_frame_callback" | "advancing_picture_fallback" | "gpui_render_submission";
@@ -81,7 +81,7 @@ export const events = {
   languageResultShown: (p: { result: AnalyticsLanguageResult }) => track("language_result_shown", clean({ result: p.result })),
   /** The site is opened: in a browser tab, or from the Home Screen as an installed app. */
   webAppOpened: (p: { displayMode: AnalyticsDisplayMode }) => track("web_app_opened", clean({ display_mode: p.displayMode })),
-  /** The offer to install the web app is shown, taken, closed, or the app got installed. */
+  /** The offer to install the web app, or on a computer to get the desktop app, is shown, taken, closed, or the web app got installed. */
   installPromptAction: (p: { action: AnalyticsInstallAction; via: AnalyticsInstallVia }) => track("install_prompt_action", clean({ action: p.action, via: p.via })),
   /** The installed web app has a new version waiting: the message is shown, or the viewer reloads. */
   appUpdateAction: (p: { action: AnalyticsUpdateAction }) => track("app_update_action", clean({ action: p.action })),
@@ -91,4 +91,6 @@ export const events = {
   playbackEnded: (p: { streamType?: AnalyticsStreamType | null; frameMeasurement?: AnalyticsFrameMeasurement | null; titleId?: string | null; outcome?: string | null; metrics?: Record<string, number> }) => track("playback_ended", clean({ stream_type: p.streamType ?? undefined, frame_measurement: p.frameMeasurement ?? undefined, title_id: p.titleId ?? undefined, outcome: p.outcome ?? undefined, ...p.metrics })),
   /** No source, or the player did not start. */
   playbackFailed: (p: { stage: AnalyticsPlaybackStage; streamType?: AnalyticsStreamType | null; mediaError?: number | null; titleId?: string | null }) => track("playback_failed", clean({ stage: p.stage, stream_type: p.streamType ?? undefined, media_error: p.mediaError ?? undefined, title_id: p.titleId ?? undefined })),
+  /** The clock was moving with no new picture, so the player paused and played again by itself. */
+  playbackPictureRestarted: (p: { streamType?: AnalyticsStreamType | null }) => track("playback_picture_restarted", clean({ stream_type: p.streamType ?? undefined })),
 };

@@ -147,11 +147,12 @@ The full list of screens and events, written from `content/analytics/events.json
 | `language_preference_set` | web | The viewer picks the language they watch in. | `language`: a short id: a language code, or any |
 | `language_result_shown` | web | A play started for a viewer who set a language: whether a version in it was found. | `result`: one of `matched`, `not_found` |
 | `web_app_opened` | web | The site is opened: in a browser tab, or from the Home Screen as an installed app. | `display_mode`: one of `browser`, `installed` |
-| `install_prompt_action` | web | The offer to install the web app is shown, taken, closed, or the app got installed. | `action`: one of `shown`, `accepted`, `dismissed`, `installed`<br>`via`: one of `android_prompt`, `ios_sheet` |
+| `install_prompt_action` | web | The offer to install the web app, or on a computer to get the desktop app, is shown, taken, closed, or the web app got installed. | `action`: one of `shown`, `accepted`, `dismissed`, `installed`<br>`via`: one of `android_prompt`, `ios_sheet`, `desktop_card`, `desktop_stall` |
 | `app_update_action` | web | The installed web app has a new version waiting: the message is shown, or the viewer reloads. | `action`: one of `shown`, `applied` |
 | `playback_started` | web, desktop | The first frame is shown. | `stream_type`: one of `hls`, `file` (optional)<br>`frame_measurement`: one of `video_frame_callback`, `advancing_picture_fallback`, `gpui_render_submission`<br>`title_id`: a short id: a title id (optional)<br>`first_frame_ms`: a number (optional) |
 | `playback_ended` | web, desktop | Playback ends, fails or is left. | `stream_type`: one of `hls`, `file` (optional)<br>`frame_measurement`: one of `video_frame_callback`, `advancing_picture_fallback`, `gpui_render_submission` (optional)<br>`title_id`: a short id: a title id (optional)<br>`outcome`: a short id: how it ended: played, failed or left (optional)<br>plus numeric measurements (names fixed in code) |
 | `playback_failed` | web, desktop | No source, or the player did not start. | `stage`: one of `player`, `no_source`<br>`stream_type`: one of `hls`, `file` (optional)<br>`media_error`: a whole number (optional)<br>`title_id`: a short id: a title id (optional) |
+| `playback_picture_restarted` | web | The clock was moving with no new picture, so the player paused and played again by itself. | `stream_type`: one of `hls`, `file` (optional) |
 | `app_closed` | desktop | The desktop app quits. | `session_seconds`: a whole number |
 | `update_available` | desktop | The update check found a newer version. | `version`: a short id: an app version |
 | `update_started` | desktop | An update starts to install. | `version`: a short id: an app version |

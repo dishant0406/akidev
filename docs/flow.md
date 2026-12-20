@@ -902,7 +902,7 @@ Edge cases:
 2. **Install of the worker.** It fetches `/offline`, saves it, and saves every `/_next/static/...` file named in it, and `/icon.svg`. No control of the page yet.
 3. **Next visits.** Home (`/`): the worker answers from the `pages-<build>` cache at once and refreshes it behind (`homePage`). The page sees `renderedAt` is old and asks the API again. Other pages (`page`): network, but after 3 seconds a saved copy wins. Built files (`file`): saved copy first.
 4. **Lists.** `query-provider.tsx` restores the saved home, catalogue and title lists from IndexedDB after the page loads, and saves them again when they change.
-5. **Install card.** `install-prompt.tsx` waits 15 s, then (Android) shows Install and holds `beforeinstallprompt`, or (iPhone and iPad) shows the Share steps. It sends `install_prompt_action`.
+5. **Install card.** `install-prompt.tsx` waits 1 s, then (Android) shows Install and holds `beforeinstallprompt`, or (iPhone and iPad) shows the Share steps. It sends `install_prompt_action`.
 6. **Update.** A new build gives a new worker file. On open, and when the app returns to the front, the page calls `update()`. The new worker installs and waits. The page shows "A new version is ready". Reload sends `"update"`, the worker calls `skipWaiting`, and the page reloads on `controllerchange`.
 7. **Watching.** On play, `player.tsx` keeps the screen on (`keepScreenOn`) and, in fullscreen, locks landscape (`lockLandscape`).
 
@@ -915,3 +915,49 @@ Edge cases:
 - **Worker broken in the field:** build with `SERVICE_WORKER=off` and deploy. The page stops registering and asks the phone's worker to update. The new script removes itself and the caches, then reloads the open page once.
 - **No service worker support or private mode:** the site works as before, nothing is saved.
 - **Wake lock refused or not supported:** playing works, the screen may dim.
+
+## Flow: the desktop app card (2026-12-20)
+
+1. `install-prompt.tsx` runs `desktopSystem()` once: Windows by the user agent, a Mac if it has no touch screen and Chrome does not report an Intel chip. Anything else is `null`.
+2. One second after the page opens, the card shows (not installed, not dismissed lately, no party, not `/watch`, not `/download`, no update waiting). It sends `install_prompt_action` shown, via `desktop_card`.
+3. "Not now": sends dismissed, saves the time in `akidev.install-dismissed`, hides the card for 30 days. "Download": sends accepted and `download_clicked`, saves the same key, and the link `/download/windows` (or `/download/mac`) answers with a redirect to the installer on GitHub, so the download starts with no page in between.
+
+Edge cases:
+- **Storage blocked:** the card shows again on the next visit.
+- **Narrow desktop window:** the card sits above the tab bar, like the phone card.
+- **Phone or iPad:** `desktopSystem()` is `null`, so the phone card logic runs as before.
+
+## Flow: the buffering line (2026-12-20)
+
+1. `player.tsx` shows "Buffering" while `ready` is false (a `waiting` event sets it false, `playing` sets it true). Inside that block it mounts `DesktopHint`.
+2. `DesktopHint` checks `offerDismissedLately()` and `desktopSystem()`. After 3 s, if still mounted and not in a party, it shows the line and sends `install_prompt_action` shown, via `desktop_stall`.
+3. "Get it for Windows" (or Mac) links to `/download/windows` and sends accepted and `download_clicked`, remembers the answer, and hides the line. The download starts, the film stays.
+4. × sends dismissed and remembers it for 30 days. When the wait ends the block unmounts, so the next wait starts again from step 2.
+
+Edge cases:
+- **Linux, phones, iPads, Intel Macs known from Chrome:** no line.
+- **Short waits (under 3 s):** no line, no event.
+- **GitHub does not answer:** the route redirects to `/download`, and the viewer leaves the film.
+
+## Flow: a picture that does not show (2026-12-20)
+
+1. The telemetry effect in `player.tsx` ticks once a second while a version plays.
+2. If the clock moved more than 0.2 s, the video is not paused, seeking or waiting, the page is visible and `readyState` is 3 or more, but `totalVideoFrames` is the same as last tick, a counter goes up. Any other tick sets it to 0.
+3. At 3 in a row, and if no one else is in a party, the player sends `playback_picture_restarted`, then `pause()` and `play()`. It does this once for that version.
+4. If the picture is still missing, the 45 s rule (`NO_PICTURE_AFTER`) and the viewer's own pause and play still apply.
+
+Edge cases:
+- **Party:** no restart, because a pause would reach everyone.
+- **Browser without `getVideoPlaybackQuality`:** the count is undefined, so it never restarts.
+- **Tab in the background:** no restart, a hidden page does not draw frames.
+
+## Flow: the video fails to start (2026-12-20)
+
+1. The `<video>` fires `error`. `player.tsx` calls `explainFailure(src, code)`.
+2. It sends a HEAD to the stream. 429: daily-limit text, no retry button, no automatic switch. Code 4 with a 2xx answer: format text. Code 4 with anything else: "could not be loaded". Other codes: "Playback failed. The stream may have expired".
+3. The page decides: for a format or load problem on a version it chose itself, within a minute, it tries the next version by itself (up to 3 times). Otherwise it passes `failure` to the player, which draws the message in the middle with "Try another version".
+4. A first picture clears the message (`onStarted`). The Versions panel opens over it.
+
+Edge cases:
+- **Guest in a party:** no retry button, the guest plays what the host plays.
+- **HEAD itself fails (offline):** status 0, so "could not be loaded".

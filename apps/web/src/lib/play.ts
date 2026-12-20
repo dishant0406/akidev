@@ -2,7 +2,9 @@
 
 import { ApiError } from "./api.ts";
 
-const HEVC = 'video/mp4; codecs="hvc1.1.6.L120.90"';
+// The server keeps HEVC as it is, 8-bit or 10-bit, so a browser has to play both: one that decodes only
+// 8-bit would play the sound with no picture.
+const HEVC = ['video/mp4; codecs="hvc1.1.6.L120.90"', 'video/mp4; codecs="hvc1.2.4.L120.90"'];
 
 let hevc: boolean | undefined;
 
@@ -10,7 +12,7 @@ let hevc: boolean | undefined;
 export function canPlayHevc(): boolean {
   if (hevc === undefined) {
     if (typeof MediaSource === "undefined") return false;
-    hevc = MediaSource.isTypeSupported(HEVC);
+    hevc = HEVC.every((type) => MediaSource.isTypeSupported(type));
   }
   return hevc;
 }
@@ -27,3 +29,20 @@ export function playErrorMessage(error: unknown): string {
 
 /** What the player says when a version shows no picture for too long; the page moves on from it. */
 export const SLOW_START_MESSAGE = "This version is taking too long to start.";
+
+export const FORMAT_MESSAGE = "This version is in a format your device cannot play.";
+export const UNLOADED_MESSAGE = "This version could not be loaded.";
+const FAILED_MESSAGE = "Playback failed. The stream may have expired. Reload the episode to try again.";
+
+/**
+ * What to tell the viewer when the video element fails. Safari reports "not supported" (code 4) for a
+ * refused or missing file as well as for a format it cannot decode, so the server is asked first: a
+ * HEAD sends no video. A daily limit is never a reason to try another version, because the next one is
+ * refused too. `unplayable` says the page may move on to the next version by itself.
+ */
+export async function explainFailure(src: string, code: number | undefined): Promise<{ message: string; unplayable: boolean }> {
+  const status = await fetch(src, { method: "HEAD" }).then((response) => response.status, () => 0);
+  if (status === 429) return { message: DAILY_LIMIT_MESSAGE, unplayable: false };
+  if (code !== 4) return { message: FAILED_MESSAGE, unplayable: false };
+  return { message: status >= 200 && status < 300 ? FORMAT_MESSAGE : UNLOADED_MESSAGE, unplayable: true };
+}
