@@ -68,6 +68,11 @@ services:
       # for why it is not compiled here.
       context: apps/server
     restart: unless-stopped
+    # A 4 GB box with 2 GB of swap. When all of it runs out, the box can lose its network and the site
+    # goes down. memswap_limit is memory plus swap. A container that passes it is killed and
+    # restarted alone.
+    mem_limit: 2g
+    memswap_limit: 3g
     ports:
       # The torrent port, the same number inside and out because it is what the trackers and the
       # DHT announce. Without it no peer can connect in, and a small swarm is mostly out of reach.
@@ -160,6 +165,9 @@ services:
         NEXT_PUBLIC_SITE_DOMAIN: ${NEXT_PUBLIC_SITE_DOMAIN:-akidev.live}
         NEXT_PUBLIC_POSTHOG_TOKEN: ${NEXT_PUBLIC_POSTHOG_TOKEN:-}
     restart: unless-stopped
+    # Its memory grows with traffic. See the api's limit.
+    mem_limit: 1g
+    memswap_limit: 1g
     environment:
       NODE_ENV: production
       PORT: 3000
