@@ -1,6 +1,8 @@
 package live.akidev.manga.design
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -75,7 +77,9 @@ fun AkiImage(
     val named = if (description != null) Modifier.semantics { contentDescription = description; role = Role.Image } else Modifier
     Box(modifier.then(shape).then(named).clipToBounds().onSizeChanged { widthPx = it.width }.background(Aki.colors.secondary), contentAlignment = Alignment.Center) {
         if (pageNumber != null && bitmap == null) AkiPagePlaceholder(pageNumber + 1, failed) { attempt += 1 }
-        Crossfade(bitmap, label = "picture") { shown ->
+        // A long page appears at once: fading it would need a layer as tall as the page, which some phones cannot make.
+        val fades = bitmap == null || fill || free || canFade(bitmap.width, bitmap.height, widthPx)
+        Crossfade(bitmap, animationSpec = if (fades) tween() else snap(), label = "picture") { shown ->
             if (shown != null) {
                 Image(shown.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = if (fill || free) ContentScale.Crop else ContentScale.FillWidth)
             } else if (failed && pageNumber == null) {
