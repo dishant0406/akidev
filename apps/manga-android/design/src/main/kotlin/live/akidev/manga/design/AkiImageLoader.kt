@@ -16,7 +16,6 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.ByteBuffer
-import java.security.MessageDigest
 
 /**
  * Loads covers and pages: a request with the headers a source needs, decoded off the main thread at the size it will be shown (a
@@ -38,11 +37,11 @@ object AkiImageLoader {
         var waiters = 0
         var downloading = false
     }
-    private lateinit var folder: File
+    private lateinit var files: PictureFiles
 
     /** Called once, when the app starts. */
     fun start(context: Context) {
-        folder = File(context.cacheDir, "images").apply { mkdirs() }
+        files = PictureFiles(File(context.cacheDir, "images"), DISK_LIMIT)
     }
 
     /** The picture if it is already decoded at that width, at once; nothing is fetched. A row scrolled back into view shows it in its first frame. */
@@ -50,7 +49,7 @@ object AkiImageLoader {
 
     fun clear() {
         memory.evictAll()
-        folder.listFiles()?.forEach { it.delete() }
+        files.clear()
     }
 
     /**
@@ -65,15 +64,15 @@ object AkiImageLoader {
             val found = inflight.getOrPut(key) {
                 Pending().also { pending ->
                     pending.job = work.async {
-                        val file = File(folder, hash(url))
+                        val file = files.file(url)
                         val kept = file.exists()
                         val bytes = runCatching {
-                            if (kept) readKept(file) else connections.withPermit { pending.downloading = true; download(url, headers) }
+                            if (kept) files.read(file) else connections.withPermit { pending.downloading = true; download(url, headers) }
                         }.getOrNull()
                         val bitmap = bytes?.let { runCatching { decode(it, widthPx) }.getOrNull() }
-                        // Only a picture that opens is kept, written under another name first so a half-written file is never taken for a whole one.
+                        // Only a picture that opens is kept.
                         if (bitmap == null && kept) file.delete()
-                        if (bitmap != null && !kept && !url.startsWith("file:")) keep(file, bytes)
+                        if (bitmap != null && !kept && !url.startsWith("file:")) files.keep(file, bytes)
                         if (bitmap != null) memory.put(key, bitmap)
                         synchronized(inflight) { inflight.remove(key, pending) }
                         bitmap
@@ -94,18 +93,6 @@ object AkiImageLoader {
                 }
             }
         }
-    }
-
-    private fun readKept(file: File): ByteArray {
-        file.setLastModified(System.currentTimeMillis())
-        return file.readBytes()
-    }
-
-    private fun keep(file: File, bytes: ByteArray) {
-        val partial = File(folder, file.name + ".part")
-        partial.writeBytes(bytes)
-        partial.renameTo(file)
-        trim()
     }
 
     private fun download(url: String, headers: Map<String, String>): ByteArray {
@@ -150,21 +137,7 @@ object AkiImageLoader {
 
     private fun decode(bytes: ByteArray, widthPx: Int): Bitmap =
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->
-            val width = info.size.width
-            if (width > widthPx && widthPx > 0) decoder.setTargetSize(widthPx, (info.size.height.toLong() * widthPx / width).toInt().coerceAtLeast(1))
+            val (width, height) = decodedSize(info.size.width, info.size.height, widthPx)
+            if (width < info.size.width || height < info.size.height) decoder.setTargetSize(width, height)
         }
-
-    /** When the pictures kept on disk pass the limit, the ones looked at longest ago go. */
-    private fun trim() {
-        val files = folder.listFiles() ?: return
-        var total = files.sumOf { it.length() }
-        if (total <= DISK_LIMIT) return
-        for (file in files.sortedBy { it.lastModified() }) {
-            total -= file.length()
-            file.delete()
-            if (total <= DISK_LIMIT * 3 / 4) break
-        }
-    }
-
-    private fun hash(text: String) = MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 }
