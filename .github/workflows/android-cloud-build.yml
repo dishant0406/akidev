@@ -1,0 +1,107 @@
+name: Android cloud build
+
+# Tests and builds the Android reader on a GitHub runner, and makes a copy to try on a phone. It runs only for this branch, uses no
+# secret and publishes nothing: the release signing key and the Play key are not on GitHub, so this is never a Play upload.
+
+on:
+  push:
+    branches: [android-cloud-build]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-cloud-build
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: apps/manga-android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android
+
+      - name: Install cargo-ndk
+        run: command -v cargo-ndk || cargo install cargo-ndk --locked
+
+      - name: Build the engine
+        # The script picks the newest NDK itself, and names the library as a Mac does.
+        run: |
+          unset ANDROID_NDK ANDROID_NDK_HOME ANDROID_NDK_ROOT ANDROID_NDK_LATEST_HOME
+          ls "$ANDROID_HOME/ndk" "$ANDROID_HOME/platforms"
+          sed 's/libakimanga\.dylib/libakimanga.so/' scripts/build-engine.sh > scripts/build-engine-linux.sh
+          bash scripts/build-engine-linux.sh
+
+      - name: Unit tests
+        id: tests
+        run: ./gradlew :app:testDebugUnitTest --console=plain
+
+      - name: Lint
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: ./gradlew lintDebug --console=plain
+
+      - name: Release build
+        id: release
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        run: |
+          ./gradlew :app:assembleRelease --console=plain
+          ls -l app/build/outputs/apk/release
+
+      - name: Copy to try on a phone
+        # The same release code under another app id and name, signed with a throwaway key, so it installs next to the Play version
+        # and never touches its library.
+        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          def change(path, old, new):
+              file = pathlib.Path(path)
+              text = file.read_text()
+              assert text.count(old) == 1, (path, old)
+              file.write_text(text.replace(old, new))
+          change("app/build.gradle.kts", 'signingConfigs.findByName("upload")?.let { signingConfig = it }',
+                 'signingConfig = signingConfigs.getByName("debug")\n            applicationIdSuffix = ".cloudtest"')
+          change("app/src/main/AndroidManifest.xml", 'android:label="Akidev"', 'android:label="Akidev test"')
+          PY
+          ./gradlew :app:assembleRelease --console=plain
+          mkdir -p ../../out
+          cp app/build/outputs/apk/release/app-release.apk ../../out/akidev-1.15-test.apk
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          "$tools/apksigner" verify --verbose ../../out/akidev-1.15-test.apk | head -8
+          "$tools/aapt2" dump badging ../../out/akidev-1.15-test.apk | grep -E "^package|^application-label:|native-code|sdkVersion|targetSdk"
+          "$tools/zipalign" -c -P 16 4 ../../out/akidev-1.15-test.apk && echo "aligned for 16 KB pages"
+          sha256sum ../../out/akidev-1.15-test.apk
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: akidev-1.15-test
+          path: out/akidev-1.15-test.apk
+          if-no-files-found: warn
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: reports
+          path: |
+            apps/manga-android/app/build/reports
+            apps/manga-android/*/build/reports/lint-results-debug.*
+          if-no-files-found: warn
+          retention-days: 14
