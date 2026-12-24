@@ -14,8 +14,8 @@ android {
         applicationId = "live.akidev.manga"
         minSdk = 29
         targetSdk = 36
-        versionCode = 20
-        versionName = "1.14"
+        versionCode = 21
+        versionName = "1.15"
         // The engine is built for 64-bit ARM phones only (and the emulator on an Apple-silicon Mac); JNA's own library comes for each of these.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
