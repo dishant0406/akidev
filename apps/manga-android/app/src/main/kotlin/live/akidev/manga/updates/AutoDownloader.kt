@@ -4,6 +4,7 @@ import live.akidev.manga.analytics.*
 import android.content.Context
 import android.net.ConnectivityManager
 import androidx.core.content.edit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import org.json.JSONArray
@@ -58,9 +59,16 @@ class AutoDownloader(private val context: Context, private val engine: Engine, p
             for (item in queue) {
                 if (!currentCoroutineContext().isActive) return
                 if (item.key !in kept) {
-                    val ok = try { engine.downloadChapter(item.source, item.series, item.chapter); true } catch (failure: Exception) { false }
-                    Events.chapterDownloaded(ok, AnalyticsDownloadFrom.Auto)
-                    if (!ok) continue
+                    val failure = try {
+                        engine.downloadChapter(item.source, item.series, item.chapter)
+                        null
+                    } catch (stopped: CancellationException) {
+                        throw stopped
+                    } catch (failure: Exception) {
+                        failure
+                    }
+                    Events.chapterDownloaded(failure == null, AnalyticsDownloadFrom.Auto, failure?.let(Analytics::errorKind))
+                    if (failure != null) continue
                 }
                 queue = queue.filter { it.key != item.key }
             }

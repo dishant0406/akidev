@@ -146,7 +146,7 @@
   "reader_setting_changed": {"platforms": ["ios", "android"], "doc": "A reader setting changes.", "props": {"setting": {"type": "enum", "of": "reader_setting"}}},
   "auto_scroll_toggled": {"platforms": ["ios", "android"], "doc": "Auto scroll starts or stops.", "props": {"on": {"type": "bool"}}},
   "bookmark_toggled": {"platforms": ["ios", "android"], "doc": "A page bookmark is added or removed.", "props": {"on": {"type": "bool"}}},
-  "chapter_downloaded": {"platforms": ["ios", "android"], "doc": "A chapter download ends.", "props": {"ok": {"type": "bool"}, "from": {"type": "enum", "of": "download_from"}}},
+  "chapter_downloaded": {"platforms": ["ios", "android"], "doc": "A chapter download ends. failure is the kind of error when it did not arrive.", "props": {"ok": {"type": "bool"}, "from": {"type": "enum", "of": "download_from"}, "failure": {"type": "enum", "of": "error_kind", "optional": true}}},
   "download_deleted": {"platforms": ["ios", "android"], "doc": "Downloads are removed.", "props": {"scope": {"type": "enum", "of": "download_scope"}}},
   "reader_failed": {"platforms": ["ios", "android"], "doc": "Pages could not load.", "props": {"kind": {"type": "enum", "of": "error_kind"}}},
   "updates_refreshed": {"platforms": ["ios", "android"], "doc": "The library is checked for new chapters.", "props": {"new_bucket": {"type": "bucket", "of": "count"}, "ok": {"type": "bool"}}},

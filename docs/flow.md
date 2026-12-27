@@ -961,3 +961,10 @@ Edge cases:
 Edge cases:
 - **Guest in a party:** no retry button, the guest plays what the host plays.
 - **HEAD itself fails (offline):** status 0, so "could not be loaded".
+
+## When the site is down (522)
+
+1. `curl` on `akidev.live` always gets 403. That is the bot rule, not a fault. Use a browser, `https://api.akidev.live/health`, or `https://stream.akidev.live/s/x` (400 is good).
+2. Check the server: `aws lightsail get-instance-metric-data` for `StatusCheckFailed` on `konflix` in `us-east-1`. If it is failing, run `aws lightsail reboot-instance --instance-name konflix --region us-east-1`. The containers start by themselves in under a minute.
+3. Find the cause on the server: `journalctl -b -1 | grep -E "Out of memory|Could not set"`.
+4. If a container is over its memory limit, it is killed and started again by itself. People see one failed load or a stream that stops, and a retry works. `journalctl -k | grep oom` shows it.

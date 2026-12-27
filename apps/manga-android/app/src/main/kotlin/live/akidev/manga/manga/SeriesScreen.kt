@@ -90,6 +90,7 @@ fun SeriesScreen(ref: SeriesRef) {
     }
 
     LaunchedEffect(Unit) { series.load() }
+    LaunchedEffect(app.downloadsEnded) { if (app.downloadsEnded > 0) series.refreshKept() }
     // Back from the reader the page finds where the person got to.
     LaunchedEffect(router.top) { if ((router.top as? SeriesRoute)?.ref === ref) series.refreshProgress() }
 
@@ -178,7 +179,6 @@ private fun Controls(
 ) {
     val router = LocalRouter.current
     val app = LocalApp.current
-    val chapters = series.chapters
     // A series from a source is shared as the source and the series; a comic that came from a file, as the file.
     val share = {
         val title = series.detail?.title ?: series.ref.title
@@ -200,7 +200,7 @@ private fun Controls(
             "more", Copy.Series.moreOptions, onMedia = true, items = listOf(
                 AkiMenuItem(Copy.Home.markAllAsRead, "check") { series.markAll(read = true) },
                 AkiMenuItem(Copy.Series.markAllAsUnread, "check") { series.markAll(read = false) },
-                AkiMenuItem(Copy.Series.downloadUnreadChapters, "download") { scope.launch { series.download(chapters.filter { !it.finished && it.id !in series.kept }) } },
+                AkiMenuItem(Copy.Series.downloadUnreadChapters, "download") { series.downloadUnread() },
                 AkiMenuItem(Copy.Series.refresh, "refresh") { scope.launch { series.load(force = true) } },
                 AkiMenuItem(Copy.Series.share, "share", onClick = share),
                 AkiMenuItem(Copy.Library.changeCategories, "folder", onClick = onCategories),
@@ -241,7 +241,7 @@ private fun LazyListScope.sheet(series: SeriesModel, tab: SeriesTab, onTab: (Ser
                 Modifier.heightIn(min = 280.dp),
             )
         }
-        tab == SeriesTab.Chapters -> chapterRows(series, openChapter, scope)
+        tab == SeriesTab.Chapters -> chapterRows(series, openChapter)
         else -> sheetItem { Details(series) }
     }
     item { Box(Modifier.fillMaxWidth().height(120.dp).offset(y = (-30).dp).background(Aki.colors.background)) }
@@ -259,12 +259,12 @@ private fun LazyListScope.sheetItem(content: @Composable () -> Unit) {
     item { SheetRow(content) }
 }
 
-private fun LazyListScope.chapterRows(series: SeriesModel, openChapter: (ChapterEntry) -> Unit, scope: kotlinx.coroutines.CoroutineScope) {
+private fun LazyListScope.chapterRows(series: SeriesModel, openChapter: (ChapterEntry) -> Unit) {
     if (series.chapters.isEmpty() && series.loading) sheetItem { AkiListSkeleton(rows = 4) }
     items(series.chapters.size, key = { series.chapters[it].id }) { index ->
         val chapter = series.chapters[index]
         val download = if (chapter.id in series.kept) AkiMenuItem(Copy.Series.deleteDownload, "trash", destructive = true) { series.removeDownload(chapter) }
-        else AkiMenuItem(Copy.Series.download, "download") { scope.launch { series.download(listOf(chapter)) } }
+        else AkiMenuItem(Copy.Series.download, "download") { series.download(listOf(chapter)) }
         SheetRow {
             AkiTapMenu(listOf(download), onClick = { openChapter(chapter) }) {
                 AkiListCard(

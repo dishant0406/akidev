@@ -1822,3 +1822,11 @@ The owner saw a black band at the top of the installed app, where the clock and 
 - **Text colour.** `black-translucent` always draws white clock and battery, which suits this dark site.
 - **The real cause of "it still did nothing".** Next streams the page title, the manifest link and all the `apple-mobile-web-app-*` tags into the body for normal browsers. iPhone Safari reads only the head when someone adds the site to the Home Screen, so it saw none of them: no short name, no manifest and no translucent bar. The Add sheet even offered the long page title instead of "Akidev". `htmlLimitedBots: /.*/` in `next.config.mjs` makes Next put them in the head for every browser. The tags are small, so the cost is a few hundred bytes of head.
 - **Tested in the iPhone 17 Pro simulator (iOS 26.4).** Before the fix a fresh install had a 812 px tall page (874 px screen) and the hero started below the bar. After it, a fresh install has an 874 px page, `--top` is 62 px, the top bar is 118 px tall from y 0, and the hero picture goes under the status bar. The style is fixed when the app is added, so people who already added the app must remove the icon and add it again. A page that came from the service worker cache can still be the old one, so test on a new address.
+
+## Memory caps on the site and the API (2026-12-24)
+
+The site went down (Cloudflare 522). The server ran out of all 4 GB of RAM and 2 GB of swap. While it was out, the network service timed out setting an IPv6 address and marked the network card as failed (logged once in 33 days, at 22:57 UTC on 2026-12-23). The server dropped off the network about 40 to 55 minutes later, most likely because the address lease ran out and was not renewed. It kept running, but nobody could reach it.
+
+- **Chosen:** limits in `docker-compose.yml`: the API gets 2 GB of memory plus 1 GB of swap, the site 1 GB and no swap. That leaves about 1 GB for the system. A container that goes over is killed and restarted by itself, and the server stays up.
+- **Rejected:** a bigger server (costs more, and a leak would fill it too). A nightly restart (memory filled up several times a day).
+- **Trade-off:** a kill cuts the streams or page loads of that moment. This does not fix why memory grows. The site went from about 150 MB to 2 GB, so it looks like a leak. That is not looked into yet.

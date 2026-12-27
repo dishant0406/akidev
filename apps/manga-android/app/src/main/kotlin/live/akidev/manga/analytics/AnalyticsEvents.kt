@@ -522,11 +522,12 @@ object Events {
         Analytics.track("bookmark_toggled", p)
     }
 
-    /** A chapter download ends. */
-    fun chapterDownloaded(ok: Boolean, from: AnalyticsDownloadFrom) {
+    /** A chapter download ends. failure is the kind of error when it did not arrive. */
+    fun chapterDownloaded(ok: Boolean, from: AnalyticsDownloadFrom, failure: AnalyticsErrorKind? = null) {
         val p = mutableMapOf<String, Any>()
         p["ok"] = ok
         p["from"] = from.value
+        if (failure != null) p["failure"] = failure.value
         Analytics.track("chapter_downloaded", p)
     }
 
