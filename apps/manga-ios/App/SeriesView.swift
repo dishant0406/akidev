@@ -157,7 +157,7 @@ struct SeriesView: View {
                 AkiMenu(symbol: "more", label: Copy.Series.moreOptions, onMedia: true, items: [
                     AkiMenuItem(title: Copy.Home.markAllAsRead, icon: "check") { markAll(read: true) },
                     AkiMenuItem(title: Copy.Series.markAllAsUnread, icon: "check") { markAll(read: false) },
-                    AkiMenuItem(title: Copy.Series.downloadUnreadChapters, icon: "download") { download(chapters.filter { !$0.finished && !kept.contains($0.id) }) },
+                    AkiMenuItem(title: Copy.Series.downloadUnreadChapters, icon: "download") { download(chapters.filter { !$0.finished && !kept.contains($0.id) && !isLocked($0) }) },
                     AkiMenuItem(title: Copy.Series.refresh, icon: "refresh") { Task { await load(force: true) } },
                     AkiMenuItem(title: Copy.Series.share, icon: "share") { model.sharing = SharePresented(item: .series(ref)) },
                     AkiMenuItem(title: Copy.Library.changeCategories, icon: "folder") { presented = .categories },
@@ -385,13 +385,18 @@ struct SeriesView: View {
         akiAnnounce(Copy.Series.downloading)
         Task {
             var failed = 0
+            // After a few failures in a row the network or the site is not answering: the rest are not asked for.
+            var inARow = 0
             for chapter in list.reversed() {
+                if inARow == 5 { failed += 1; continue }
                 do {
                     try await model.engine.downloadChapter(source: ref.source, series: ref.id, chapter: chapter.id)
+                    inARow = 0
                     Events.chapterDownloaded(ok: true, from: .manual)
                 } catch {
                     failed += 1
-                    Events.chapterDownloaded(ok: false, from: .manual)
+                    inARow += 1
+                    Events.chapterDownloaded(ok: false, from: .manual, failure: errorKind(error))
                 }
                 loadKept()
             }

@@ -217,6 +217,11 @@ impl Fetcher {
         *self.user_agent.lock().unwrap() = user_agent.to_string();
     }
 
+    /// What this source's requests say they are.
+    pub fn user_agent(&self) -> String {
+        self.user_agent.lock().unwrap().clone()
+    }
+
     /// The requests a recorded fetcher was asked for, in order.
     pub fn seen(&self) -> Vec<String> {
         match &self.transport {
@@ -289,7 +294,7 @@ impl Fetcher {
                     reqwest::Method::from_bytes(req.method.as_bytes()).context("bad method")?;
                 let mut builder = client()
                     .request(method, &req.url)
-                    .header("user-agent", self.user_agent.lock().unwrap().clone());
+                    .header("user-agent", self.user_agent());
                 let cookie = self
                     .cookies
                     .lock()

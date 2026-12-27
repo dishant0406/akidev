@@ -1,9 +1,15 @@
 //! Keeping a chapter's images on the device so it reads without a network.
 
+use crate::fetch::{Challenge, Rejected, Unreachable};
 use anyhow::Context;
+use reqwest::StatusCode;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 const MAX_IMAGE: usize = 40 * 1024 * 1024;
+
+/// How long to wait before a picture is asked for again, after each time it did not arrive.
+const WAITS: [Duration; 2] = [Duration::from_millis(500), Duration::from_secs(2)];
 
 /// A folder name for one part of the path: readable characters kept, never empty or all dots, and a short hash of
 /// the original so two different names never share a folder.
@@ -64,6 +70,77 @@ pub fn clear_unfinished(root: &Path) {
     walk(root, 0);
 }
 
+/// The client pictures are fetched with. It says what the source's own requests say: many picture servers (Cloudflare's
+/// browser check, on unless a site turns it off) refuse a request that says nothing.
+pub fn client(user_agent: &str) -> anyhow::Result<reqwest::Client> {
+    crate::http::client_builder()
+        .user_agent(user_agent)
+        .timeout(Duration::from_secs(60))
+        .connect_timeout(Duration::from_secs(15))
+        .build()
+        .context("cannot make a client for the pictures")
+}
+
+/// Asks for one picture, and again when the network or the server stumbled: a chapter has dozens, and one lost picture
+/// loses the chapter. A refusal is an answer, so it is not asked again.
+async fn image(
+    client: &reqwest::Client,
+    url: &str,
+    headers: &[(String, String)],
+) -> anyhow::Result<Vec<u8>> {
+    let mut waits = WAITS.into_iter();
+    loop {
+        let error = match image_once(client, url, headers).await {
+            Ok(bytes) => return Ok(bytes),
+            Err(error) => error,
+        };
+        let passing = error.is::<Unreachable>()
+            || error
+                .downcast_ref::<Rejected>()
+                .is_some_and(|rejected| rejected.status.is_server_error());
+        match waits.next() {
+            Some(wait) if passing => tokio::time::sleep(wait).await,
+            _ => return Err(error),
+        }
+    }
+}
+
+async fn image_once(
+    client: &reqwest::Client,
+    url: &str,
+    headers: &[(String, String)],
+) -> anyhow::Result<Vec<u8>> {
+    let lost = |error: reqwest::Error| Unreachable {
+        url: url.to_string(),
+        reason: format!("{:#}", anyhow::Error::new(error.without_url())),
+    };
+    let mut request = client.get(url);
+    for (name, value) in headers {
+        request = request.header(name, value);
+    }
+    let mut response = request.send().await.map_err(lost)?;
+    let (url, status) = (url.to_string(), response.status());
+    if matches!(
+        status,
+        StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS
+    ) {
+        let status = status.as_u16();
+        return Err(Challenge { url, status }.into());
+    }
+    if !status.is_success() {
+        return Err(Rejected { url, status }.into());
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(lost)? {
+        anyhow::ensure!(
+            bytes.len() + chunk.len() <= MAX_IMAGE,
+            "{url} is larger than a page should be"
+        );
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
+}
+
 /// Fetches every image (http or https only, each capped in size) with the headers the source needs and writes
 /// them as `0000.ext`, `0001.ext`… into a `.part` folder that replaces `folder` only when all are in, so a stop
 /// half way leaves nothing readable and a failed redownload leaves the old copy. Calls `progress(done)` after
@@ -85,24 +162,7 @@ pub async fn fetch(
                 url.starts_with("http://") || url.starts_with("https://"),
                 "{url} is not a web address"
             );
-            let mut request = client.get(url);
-            for (name, value) in headers {
-                request = request.header(name, value);
-            }
-            let mut response = request
-                .send()
-                .await
-                .with_context(|| format!("cannot reach {url}"))?
-                .error_for_status()
-                .with_context(|| format!("{url} did not answer"))?;
-            let mut bytes = Vec::new();
-            while let Some(chunk) = response.chunk().await? {
-                anyhow::ensure!(
-                    bytes.len() + chunk.len() <= MAX_IMAGE,
-                    "{url} is larger than a page should be"
-                );
-                bytes.extend_from_slice(&chunk);
-            }
+            let bytes = image(client, url, headers).await?;
             let ext = Path::new(url.split('?').next().unwrap_or(url))
                 .extension()
                 .and_then(|ext| ext.to_str())
@@ -128,13 +188,16 @@ mod tests {
     use super::*;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-    /// Answers each request with the page's path as its body, and 404 for `/missing`.
+    /// Answers each request with the page's path as its body, 404 for `/missing`, 403 for `/refused`, and 503 the first time
+    /// for `/busy`.
     async fn serve() -> String {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
+        let busy = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
         tokio::spawn(async move {
             loop {
                 let (mut socket, _) = listener.accept().await.unwrap();
+                let busy = busy.clone();
                 tokio::spawn(async move {
                     let mut buffer = [0; 1024];
                     let read = socket.read(&mut buffer).await.unwrap();
@@ -142,6 +205,12 @@ mod tests {
                     let path = request.split_whitespace().nth(1).unwrap_or("/").to_string();
                     let (status, body) = if path == "/missing" {
                         ("404 Not Found", String::new())
+                    } else if path == "/refused" {
+                        ("403 Forbidden", String::new())
+                    } else if path == "/busy"
+                        && busy.swap(false, std::sync::atomic::Ordering::SeqCst)
+                    {
+                        ("503 Service Unavailable", String::new())
                     } else {
                         ("200 OK", path)
                     };
@@ -175,10 +244,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_picture_is_asked_for_again_when_the_server_stumbles_and_not_when_it_refuses() {
+        let base = serve().await;
+        let client = client("Test/1").unwrap();
+        let ask = async |path: &str| image(&client, &format!("{base}{path}"), &[]).await;
+        assert_eq!(ask("/busy").await.unwrap(), b"/busy");
+        let started = std::time::Instant::now();
+        assert!(ask("/refused").await.unwrap_err().is::<Challenge>());
+        assert!(ask("/missing").await.unwrap_err().is::<Rejected>());
+        assert!(started.elapsed() < WAITS[0], "a refusal is not waited on");
+    }
+
+    #[tokio::test]
     async fn a_chapter_is_kept_page_by_page_and_a_failure_leaves_nothing() {
         let base = serve().await;
         let root = std::env::temp_dir().join(format!("aki-dl-{}", std::process::id()));
-        let client = crate::http::client_builder().build().unwrap();
+        let client = client("Test/1").unwrap();
         let folder = folder(&root, "mangadex", "a/b", "c1");
         assert_ne!(
             self::folder(&root, "m", "a/b", "c"),

@@ -144,6 +144,11 @@ class SeriesModel(private val app: AppModel, val ref: SeriesRef) {
         kept = readKept()
     }
 
+    /** A chapter was kept, or was not, for this page or for one the person has left. */
+    suspend fun refreshKept() {
+        kept = app.io { readKept() }
+    }
+
     fun loadBookmarks() {
         bookmarks = runCatching { engine.bookmarks(ref.source, ref.id) }.getOrDefault(emptyList())
     }
@@ -153,17 +158,16 @@ class SeriesModel(private val app: AppModel, val ref: SeriesRef) {
         loadBookmarks()
     }
 
-    /** Downloads each chapter in turn, oldest first. Returns whether every one arrived. */
-    suspend fun download(list: List<ChapterEntry>): Boolean {
-        var failed = 0
-        for (chapter in list.reversed()) {
-            val ok = try { engine.downloadChapter(ref.source, ref.id, chapter.id); true } catch (failure: Exception) { failed += 1; false }
-            Events.chapterDownloaded(ok, AnalyticsDownloadFrom.Manual)
-            loadKept()
+    /** Downloads each chapter in turn, oldest first. The app does it, not the page: leaving the page, to read say, does not end it. */
+    fun download(list: List<ChapterEntry>) {
+        app.launch {
+            val lost = app.downloads.keep(ref.source, ref.id, list.reversed().map { it.id })
+            if (lost > 0) problem = Copy.Series.chaptersNotDownloaded(lost)
         }
-        if (failed > 0) problem = Copy.Series.chaptersNotDownloaded(failed)
-        return failed == 0
     }
+
+    /** Every unread chapter that is not on the phone yet and that the person can open. */
+    fun downloadUnread() = download(chapters.filter { !it.finished && it.id !in kept && !isLocked(it) })
 
     fun removeDownload(chapter: ChapterEntry) {
         runCatching { engine.deleteDownload(ref.source, ref.id, chapter.id) }
@@ -228,6 +232,7 @@ class SeriesModel(private val app: AppModel, val ref: SeriesRef) {
     }
 
     fun forget() {
+        app.downloads.forget(ref.source, ref.id)
         runCatching { engine.forgetSeries(ref.source, ref.id) }
         Events.historyCleared(AnalyticsHistoryScope.Series)
         app.refresh()

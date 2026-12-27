@@ -530,11 +530,12 @@ public enum Events {
         Analytics.track("bookmark_toggled", p)
     }
 
-    /// A chapter download ends.
-    public static func chapterDownloaded(ok: Bool, from: AnalyticsDownloadFrom) {
+    /// A chapter download ends. failure is the kind of error when it did not arrive.
+    public static func chapterDownloaded(ok: Bool, from: AnalyticsDownloadFrom, failure: AnalyticsErrorKind? = nil) {
         var p: [String: Any] = [:]
         p["ok"] = ok
         p["from"] = from.rawValue
+        if let failure { p["failure"] = failure.rawValue }
         Analytics.track("chapter_downloaded", p)
     }
 

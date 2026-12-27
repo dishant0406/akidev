@@ -15,7 +15,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, RwLock, Weak};
 use std::time::{Duration, Instant};
 
 mod share;
@@ -656,8 +656,9 @@ pub struct Engine {
     store: Store,
     themes: RwLock<Themes>,
     sources: RwLock<BTreeMap<String, Arc<Source>>>,
-    /// Chapters being downloaded now, as `source/series/chapter`, so one is never fetched twice at once.
-    downloading: std::sync::Mutex<std::collections::HashSet<String>>,
+    /// One turn at a time per chapter being downloaded, as `source/series/chapter`, so one is never fetched twice at once.
+    /// Each is held by the calls it is for and goes with them, even when a call is abandoned half way.
+    download_turns: std::sync::Mutex<BTreeMap<String, Weak<tokio::sync::Mutex<()>>>>,
     /// Page lists asked of a site in the last few minutes.
     page_lists: std::sync::Mutex<PageCache>,
     /// One turn at a time per chapter: a second ask for a chapter being fetched waits for that fetch and reuses its answer.
@@ -1118,7 +1119,7 @@ impl Engine {
             store,
             themes: RwLock::default(),
             sources: RwLock::default(),
-            downloading: Default::default(),
+            download_turns: Default::default(),
             page_lists: Default::default(),
             page_turns: Default::default(),
             installing: Default::default(),
@@ -2138,20 +2139,36 @@ impl Engine {
 
     // --- downloads -----------------------------------------------------------------------------
 
-    /// Keeps a chapter on the device. Returns when it is done; a failed one is recorded as such.
+    /// Keeps a chapter on the device. Returns when it is done; a failed one is recorded as such. A second ask for a chapter
+    /// on its way waits for the first, and fetches it only if that one did not manage to.
     pub async fn download_chapter(
         &self,
         source: String,
         series: String,
         chapter: String,
     ) -> Result<()> {
-        let key = format!("{source}/{series}/{chapter}");
-        if !self.downloading.lock().unwrap().insert(key.clone()) {
-            return Ok(());
-        }
-        let result = self.download_one(&source, &series, &chapter).await;
-        self.downloading.lock().unwrap().remove(&key);
-        result
+        let turn = {
+            let mut turns = self.download_turns.lock().unwrap();
+            turns.retain(|_, turn| turn.strong_count() > 0);
+            let key = format!("{source}/{series}/{chapter}");
+            let running = turns.get(&key).and_then(Weak::upgrade);
+            running.unwrap_or_else(|| {
+                let turn = Arc::default();
+                turns.insert(key, Arc::downgrade(&turn));
+                turn
+            })
+        };
+        let _held = match turn.try_lock() {
+            Ok(held) => held,
+            Err(_) => {
+                let held = turn.lock().await;
+                if self.store.is_downloaded(&source, &series, &chapter)? {
+                    return Ok(());
+                }
+                held
+            }
+        };
+        self.download_one(&source, &series, &chapter).await
     }
 
     pub fn downloads(&self) -> Result<Vec<DownloadInfo>> {
@@ -2230,13 +2247,10 @@ impl Engine {
         };
         self.store.set_download(&row)?;
         let outcome = async {
-            let list = self.source(&source)?.pages(&series, &chapter).await?;
+            let site = self.source(&source)?;
+            let list = site.pages(&series, &chapter).await?;
             let folder = downloads::folder(&self.dir.join("downloads"), &source, &series, &chapter);
-            let client = akidev_manga::http::client_builder()
-                .timeout(std::time::Duration::from_secs(60))
-                .connect_timeout(std::time::Duration::from_secs(15))
-                .build()
-                .map_err(|error| anyhow::anyhow!("{error}"))?;
+            let client = downloads::client(&site.fetcher().user_agent())?;
             let headers: Vec<(String, String)> = list.headers.into_iter().collect();
             let bytes = downloads::fetch(&client, &list.images, &headers, &folder, |done| {
                 row.pages = done;
