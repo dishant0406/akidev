@@ -510,7 +510,7 @@ fn failure_sentence(reason: &str) -> String {
 /// How far the download is, or `None` when there is nothing to show a fraction of (the size
 /// is unknown, or it is past downloading and into checking and installing).
 fn download_fraction(done: u64, total: u64, stage: u8) -> Option<f32> {
-    (stage != INSTALLING && total > 0 && done < total).then(|| done as f32 / total as f32)
+    (stage != INSTALLING && total > 0 && done < total).then_some(done as f32 / total as f32)
 }
 
 /// "Downloading 43%", then "Installing" once the file is whole and being checked.
