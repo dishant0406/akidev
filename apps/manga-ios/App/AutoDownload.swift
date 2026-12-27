@@ -60,7 +60,7 @@ final class AutoDownloader {
                     try await engine.downloadChapter(source: item.source, series: item.series, chapter: item.chapter)
                     Events.chapterDownloaded(ok: true, from: .auto)
                 } catch {
-                    Events.chapterDownloaded(ok: false, from: .auto)
+                    Events.chapterDownloaded(ok: false, from: .auto, failure: errorKind(error))
                     continue
                 }
             }

@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import live.akidev.manga.books.BooksModel
 import live.akidev.manga.design.Copy
 import live.akidev.manga.listen.ReadAloudModel
+import live.akidev.manga.manga.ChapterDownloads
 import live.akidev.manga.manga.DiscoverModel
 import live.akidev.manga.manga.LibraryModel
 import live.akidev.manga.manga.UpdatesModel
@@ -70,6 +71,14 @@ class AppModel(private val context: Context) {
     val glass = GlassGovernor(prefs)
     val whatsNew = WhatsNewModel(prefs)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** Counts the chapters a person asked for that have arrived or failed, so a series page knows to look at what is kept. */
+    var downloadsEnded by mutableStateOf(0)
+        private set
+    val downloads = ChapterDownloads({ source, series, chapter -> engine.downloadChapter(source, series, chapter) }) { failure ->
+        Events.chapterDownloaded(failure == null, AnalyticsDownloadFrom.Manual, failure?.let(Analytics::errorKind))
+        downloadsEnded++
+    }
     private val downloader = AutoDownloader(context, engine) { prefs.downloadOnWifiOnly }
 
     /** Everything installed; [visibleSources] is what the person's content settings let through. */

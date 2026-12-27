@@ -817,7 +817,7 @@ fn average(bytes: &[u8]) -> Option<u32> {
         b += f64::from(pb) * w;
         weight += w;
     }
-    (weight > 0.).then(|| {
-        (((r / weight) as u32) << 16) | (((g / weight) as u32) << 8) | ((b / weight) as u32)
-    })
+    (weight > 0.).then_some(
+        (((r / weight) as u32) << 16) | (((g / weight) as u32) << 8) | ((b / weight) as u32),
+    )
 }

@@ -90,7 +90,7 @@ The full list of screens and events, written from `content/analytics/events.json
 | `reader_setting_changed` | ios, android | A reader setting changes. | `setting`: one of `background`, `orientation`, `invert_taps`, `auto_scroll_speed`, `keep_awake` |
 | `auto_scroll_toggled` | ios, android | Auto scroll starts or stops. | `on`: true or false |
 | `bookmark_toggled` | ios, android | A page bookmark is added or removed. | `on`: true or false |
-| `chapter_downloaded` | ios, android | A chapter download ends. | `ok`: true or false<br>`from`: one of `manual`, `auto` |
+| `chapter_downloaded` | ios, android | A chapter download ends. failure is the kind of error when it did not arrive. | `ok`: true or false<br>`from`: one of `manual`, `auto`<br>`failure`: one of `network`, `timeout`, `blocked`, `parse`, `not_found`, `storage`, `auth`, `other`, `load_failed`, `busy`, `play_failed`, `no_source`, `catalogue_unreachable` (optional) |
 | `download_deleted` | ios, android | Downloads are removed. | `scope`: one of `chapter`, `all` |
 | `reader_failed` | ios, android | Pages could not load. | `kind`: one of `network`, `timeout`, `blocked`, `parse`, `not_found`, `storage`, `auth`, `other`, `load_failed`, `busy`, `play_failed`, `no_source`, `catalogue_unreachable` |
 | `updates_refreshed` | ios, android | The library is checked for new chapters. | `new_bucket`: a count as a bucket: `0`, `1`, `2-5`, `6-20`, `21+`<br>`ok`: true or false |
