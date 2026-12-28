@@ -15,7 +15,12 @@ concurrency:
 
 jobs:
   iphone:
-    runs-on: macos-15
+    # GitHub is short of Apple silicon runners, so the Intel ones are asked too.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
