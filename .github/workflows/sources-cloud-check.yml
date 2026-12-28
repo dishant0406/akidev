@@ -27,7 +27,7 @@ jobs:
           key: iphone
       - run: xcodebuild -version; xcodebuild -showsdks | grep -i ios; brew install xcodegen
       # The folder holds only a generated file, so a fresh clone does not have it.
-      - run: mkdir -p apps/manga-ios/Packages/AkiManga/Sources/AkiManga && PROFILE=debug bash apps/manga-ios/scripts/build-ffi.sh
+      - run: mkdir -p apps/manga-ios/Packages/AkiManga/Sources/AkiManga && bash apps/manga-ios/scripts/build-ffi.sh
       - name: Build the app for the simulator
         working-directory: apps/manga-ios
         run: |
