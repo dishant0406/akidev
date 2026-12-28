@@ -121,6 +121,8 @@ class AppModel(private val context: Context) {
     var refreshing by mutableStateOf(false)
         private set
     private var lastRefreshMs = 0L
+    // Above `init`, whose first check sets it.
+    private var lastSourcesCheckMs = 0L
     private var libraryRead = LibraryRead.Idle
 
     /** The tabs, with what the person mostly reads first. */
@@ -386,23 +388,30 @@ class AppModel(private val context: Context) {
         UpdateWorker.schedule(context, prefs.notifyUpdates || prefs.autoDownload)
     }
 
-    private var lastSourcesCheckMs = 0L
-
     /**
-     * Updates installed sources whose repository has a newer version, and keeps Akidev's own list's sources the same as the list (the engine
-     * installs what it gained and removes what it dropped). Quiet if there is nothing or no network. A check that is not [force]d (opening the
-     * Sources tab) waits ten minutes after the last one.
+     * Makes the installed sources follow the lists they came from (the engine updates what a list changed, installs what it gained and removes
+     * what it dropped). Quiet if there is nothing or no network. A check that is not [force]d (coming back to the app, opening the Sources tab)
+     * waits ten minutes after the last one that reached a list.
      */
     suspend fun updateSources(force: Boolean = true) {
         val now = System.currentTimeMillis()
         if (!force && now - lastSourcesCheckMs < 10 * 60_000) return
+        val before = lastSourcesCheckMs
         lastSourcesCheckMs = now
         // Off the main thread: the first call builds the network client and reads the saved lists, about 50 ms that the first screen must not wait for.
-        val updated = runCatching { withContext(Dispatchers.IO) { engine.updateSources() } }.getOrDefault(emptyList())
+        val updated = runCatching { withContext(Dispatchers.IO) { engine.updateSources() } }.getOrElse {
+            lastSourcesCheckMs = before
+            emptyList()
+        }
         if (updated.isNotEmpty()) {
             Events.sourcesUpdated(updated.size)
             refresh()
         }
+    }
+
+    /** The app is in front again. Android keeps it running for days, so the check at its start alone would miss what the lists publish meanwhile. */
+    fun cameToFront() {
+        scope.launch { updateSources(force = false) }
     }
 
     fun launch(block: suspend () -> Unit): Job = scope.launch { block() }

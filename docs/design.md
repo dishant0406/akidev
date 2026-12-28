@@ -1538,7 +1538,7 @@ Streaming apps keep the privacy page as the limit. Web does not pass `title_id` 
 Basically, a phone that added Akidev's own source list used to keep exactly the sources it got that day. The list is edited all the time (a site dies, a new one is added), and the phone only ever updated the versions of what it already had. So a new source never came, and a dropped one (Flame Comics) stayed forever.
 
 - Chosen: on every sync, `Engine::update_sources` also calls `mirror_list` for Akidev's list. A source the list gained is installed. A source the list dropped is removed. The owner picked this over "add new, keep dropped" and "only show a badge".
-- Akidev's list is `https://sources.akidev.live/read/v1/`, or the GitHub repository it is published from (older apps added that one). Every other list a person adds works as before: versions only.
+- Akidev's list is `https://sources.akidev.live/read/v1/`, or the GitHub repository it is published from (older apps added that one). Every other list a person adds works as before: versions only. (Changed on 2026-12-28, see below.)
 - A source a person removed by hand is not put back. The engine keeps the ids the list offered at the last sync (a `listing` row named `akidev-list-seen`, with the list address as its kind). Only an id that was not in that record counts as new. The very first sync has no record, so it counts everything as new once.
 - Adult (18+) sources are never installed by the sync, as with the "Add Akidev sources" button. They stay a choice the person makes.
 - A list with no sources is treated as broken and changes nothing. A list that cannot be reached or does not verify is skipped, as before. So a server problem cannot empty the phone.
@@ -1548,6 +1548,16 @@ Basically, a phone that added Akidev's own source list used to keep exactly the 
 - Reports: the existing `sources_updated` event now counts every id that changed (updated, installed or removed). No new event, because the person does no new action: the sync has no screen of its own, and the Sources tab already sends its screen event.
 - Rejected: a flag on each list saying "mirror this one". It would need a new field on both apps. The list address already says it.
 - Trade-off: a source that was dropped by mistake is removed from every phone on its next sync, and comes back on the sync after it returns to the list. The signed list and a short cache time (60 seconds) keep that window small.
+
+**Every list is followed, and not only at a cold start (2026-12-28).** The owner published a new Arena Scans and four new sources, and had to update by hand. The sync above was there, but it missed cases:
+
+- **It ran only when the app's process started.** Phones keep an app in memory for days, so opening it again checked nothing. Now coming back to the app also checks, at most every ten minutes. A check that reached no list does not count, so a start without network is tried again at the next return.
+- **A list that was removed and added back was no longer followed.** Removing a list cuts its sources loose, and adding it again did not take them back, so they showed "Update" but never updated. Now a source with no list whose file is exactly the one offered is taken back. Pasted sources never match, so they stay the person's.
+- **A new theme version reached nobody** until one of its sources also got a new version. Now it does. It goes by version, not by hash, because two lists can each have a theme called `madara` and would take turns replacing it. A theme that would break an installed source on this app version is not taken.
+- **The same version with another file** now counts as a change.
+- **Every other list adds and removes too**, by the owner's choice (before: versions only). What a list offers on the day it is added stays the person's choice. Only what it gains later is installed. Adult sources are never installed by the sync.
+- **The key is checked in the sync.** The list's page refused a list signed with another key, but the sync did not look. It matters more now that a list can add sources.
+- Trade-off: a list a person added can now put new sources on the phone without a tap. It could already change every source it had, so this is not a new kind of trust. Reads of `index.json` also go up (a return to the app can read it), so `sources_index_fetched` counts opens, not only cold starts, from this version on.
 
 **The Continue pill stays on one line (2026-12-14).** The series page pill ("Continue · Chapter 76 · The Awakened Guardian of the Forest") wrapped to two lines when a chapter name was long. `AkiButton` has a new `lines` option, and that pill uses `lines: 1`, so the end of the name is cut with "…". At the biggest accessibility text sizes on iPhone the limit is lifted, as for all text, so the full name still shows. Rejected: shortening the label to "Continue · Chapter 76". Some sources have no number in the name, so the number alone would say less.
 

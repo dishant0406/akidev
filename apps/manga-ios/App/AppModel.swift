@@ -342,15 +342,20 @@ final class AppModel {
         sources.first { $0.id == source }?.name ?? source
     }
 
-    /// Updates installed sources whose repository has a newer version, and keeps Akidev's own list's sources the same as the list
-    /// (the engine installs what it gained and removes what it dropped). Quiet if there is nothing or no network. A check that
-    /// is not `force`d (opening the Sources tab) waits ten minutes after the last one.
+    /// Makes the installed sources follow the lists they came from (the engine updates what a list changed, installs what it
+    /// gained and removes what it dropped). Quiet if there is nothing or no network. A check that is not `force`d (coming back
+    /// to the app, opening the Sources tab) waits ten minutes after the last one that reached a list.
     func updateSources(force: Bool = true) async {
-        if !force, let last = lastSourcesCheck, Date().timeIntervalSince(last) < 600 { return }
+        let before = lastSourcesCheck
+        if !force, let before, Date().timeIntervalSince(before) < 600 { return }
         lastSourcesCheck = Date()
-        if let updated = try? await engine.updateSources(), !updated.isEmpty {
+        do {
+            let updated = try await engine.updateSources()
+            guard !updated.isEmpty else { return }
             Events.sourcesUpdated(count: updated.count)
             refresh()
+        } catch {
+            lastSourcesCheck = before
         }
     }
 

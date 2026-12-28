@@ -648,6 +648,14 @@ struct BackupSource {
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// This app is new enough for a source a list offers.
+fn runs_here(offered: &repo::IndexSource) -> bool {
+    offered
+        .min_app
+        .as_deref()
+        .is_none_or(|wanted| repo::app_at_least(APP_VERSION, wanted))
+}
+
 /// The app is a renderer: it has no source of its own. Everything it reads comes from a definition the
 /// person installed, usually from a repository they added.
 #[derive(uniffi::Object)]
@@ -779,11 +787,7 @@ impl Engine {
             .sources
             .iter()
             .map(|offered| {
-                let state = if offered
-                    .min_app
-                    .as_deref()
-                    .is_some_and(|wanted| !repo::app_at_least(APP_VERSION, wanted))
-                {
+                let state = if !runs_here(offered) {
                     SourceState::NeedsNewerApp
                 } else {
                     match self.installed_version(&offered.id) {
@@ -848,7 +852,7 @@ impl Engine {
     }
 
     /// Installs these sources from a repository at the same time, after their themes (each downloaded once). The ids that
-    /// were installed go in `done`.
+    /// were installed go in `done`. A source that needs a newer app is left as it is, and so is its theme.
     async fn install_together(
         &self,
         base: &str,
@@ -856,22 +860,107 @@ impl Engine {
         ids: &[&String],
         done: &mut Vec<String>,
     ) {
-        let themes: std::collections::BTreeSet<String> = index
+        let ready: Vec<&repo::IndexSource> = index
             .sources
             .iter()
-            .filter(|offered| ids.contains(&&offered.id))
+            .filter(|offered| ids.contains(&&offered.id) && runs_here(offered))
+            .collect();
+        let themes: std::collections::BTreeSet<String> = ready
+            .iter()
             .flat_map(|offered| offered.requires.clone())
             .collect();
         // A theme that cannot be had fails the sources that need it, one by one, below.
         let _ = self
             .ensure_themes(base, index, &themes.into_iter().collect::<Vec<_>>())
             .await;
-        let results =
-            futures::future::join_all(ids.iter().map(|id| self.install_one(base, index, id))).await;
-        for (id, result) in ids.iter().zip(results) {
+        let results = futures::future::join_all(
+            ready
+                .iter()
+                .map(|offered| self.install_one(base, index, &offered.id)),
+        )
+        .await;
+        for (offered, result) in ready.iter().zip(results) {
             if result.is_ok() {
-                done.push((*id).clone());
+                done.push(offered.id.clone());
             }
+        }
+    }
+
+    /// The file kept for a source is, byte for byte, the one the list offers.
+    fn is_as_offered(&self, offered: &repo::IndexSource) -> bool {
+        std::fs::read(
+            self.dir
+                .join("sources")
+                .join(format!("{}.json", offered.id)),
+        )
+        .is_ok_and(|bytes| repo::sha256_hex(&bytes).eq_ignore_ascii_case(&offered.sha256))
+    }
+
+    /// Takes back sources that belong to no list and are exactly what this one offers: they came from it (or a copy of it)
+    /// and were left behind when that list was removed. Without this they would never update again, even with the list back.
+    fn adopt(&self, base: &str, index: &repo::Index) {
+        for offered in &index.sources {
+            if let Ok(Some((None, version))) = self.store.origin(&offered.id)
+                && version == offered.version
+                && self.is_as_offered(offered)
+            {
+                let _ = self.store.set_origin(&offered.id, Some(base), version);
+            }
+        }
+    }
+
+    /// Brings the themes of this list's installed sources to the version the list has: a fix in a theme reaches the sources
+    /// that extend it even when none of them has a new version. A theme that would stop an installed source from loading (it
+    /// needs a newer app, say) is not taken. The ids of the sources that got a new theme go in `changed`.
+    async fn update_themes(&self, base: &str, index: &repo::Index, changed: &mut Vec<String>) {
+        let mut followers: BTreeMap<&String, Vec<&String>> = BTreeMap::new();
+        for offered in &index.sources {
+            let ours = matches!(self.store.origin(&offered.id), Ok(Some((Some(origin), _))) if origin == base);
+            if ours && runs_here(offered) {
+                for theme in &offered.requires {
+                    followers.entry(theme).or_default().push(&offered.id);
+                }
+            }
+        }
+        let mut saved = false;
+        for theme in &index.themes {
+            let Some(sources) = followers.get(&theme.id) else {
+                continue;
+            };
+            // By version and not by hash: two lists may each have a theme of this name, and must not take turns replacing it.
+            let have = self.themes.read().unwrap().version(&theme.id);
+            if !plain_name(&theme.id) || have.is_some_and(|have| have >= theme.version) {
+                continue;
+            }
+            let Ok(text) = repo::fetch_file(base, &theme.path, &theme.sha256).await else {
+                continue;
+            };
+            let Ok(document) = serde_json::from_str(&text) else {
+                continue;
+            };
+            let mut with = self.themes.read().unwrap().clone();
+            with.insert(&theme.id, document);
+            let breaks = self
+                .read_dir_json("sources")
+                .into_iter()
+                .any(|(id, source)| {
+                    source.get("extends").is_some()
+                        && self.installed_version(&id).is_some()
+                        && with.resolve(source).and_then(Source::live).is_err()
+                });
+            if breaks || self.save("themes", &theme.id, &text).is_err() {
+                continue;
+            }
+            *self.themes.write().unwrap() = with;
+            saved = true;
+            for id in sources {
+                if !changed.contains(id) {
+                    changed.push((*id).clone());
+                }
+            }
+        }
+        if saved {
+            self.reload();
         }
     }
 
@@ -920,37 +1009,54 @@ impl Engine {
         Ok(())
     }
 
-    /// Makes what Akidev's list put on this phone follow the list: a source the list gained is installed, and a
-    /// source it dropped is removed. The ids the list offered last time are kept, so a source a person removed by
-    /// hand is not put back. A list with no sources is a broken list: it changes nothing. Ids that changed go in `changed`.
-    async fn mirror_list(&self, base: &str, index: &repo::Index, changed: &mut Vec<String>) {
+    /// The ids a list offered at the last look. `None`: it was never looked at.
+    fn seen_in(&self, base: &str) -> Option<Vec<String>> {
+        let text = self.store.listing(LIST_SEEN, base).ok().flatten()?;
+        serde_json::from_str(&text).ok()
+    }
+
+    fn keep_seen(&self, base: &str, ids: &[&String]) {
+        if let Ok(text) = serde_json::to_string(ids) {
+            let _ = self.store.keep_listing(LIST_SEEN, base, &text, now_ms());
+        }
+    }
+
+    /// Makes what a list put on this phone follow the list: a source the list gained is installed, and a source it dropped
+    /// is removed. The ids the list offered last time are kept, so a source a person removed by hand is not put back.
+    /// The first look at Akidev's own list (`own`) installs all of it. The first look at any other list only remembers what
+    /// it offers, because the person chose what to install from it. A list with no sources is a broken list: it changes
+    /// nothing. Ids that changed go in `changed`.
+    async fn mirror_list(
+        &self,
+        base: &str,
+        index: &repo::Index,
+        own: bool,
+        changed: &mut Vec<String>,
+    ) {
         if index.sources.is_empty() {
             return;
         }
-        let seen: Option<Vec<String>> = self
-            .store
-            .listing(LIST_SEEN, base)
-            .ok()
-            .flatten()
-            .and_then(|text| serde_json::from_str(&text).ok());
+        let seen = self.seen_in(base);
         let new: Vec<&String> = index
             .sources
             .iter()
             .filter(|offered| {
-                seen.as_ref().is_none_or(|ids| !ids.contains(&offered.id))
+                seen.as_ref().map_or(own, |ids| !ids.contains(&offered.id))
                     && !offered.nsfw
                     && self.installed_version(&offered.id).is_none()
             })
             .map(|offered| &offered.id)
             .collect();
-        self.install_together(base, index, &new, changed).await;
+        let mut added = Vec::new();
+        self.install_together(base, index, &new, &mut added).await;
         let mut seen_now = Vec::new();
         for offered in &index.sources {
             // A source that could not be installed is not marked as seen, so the next sync tries again.
-            if !new.contains(&&offered.id) || changed.contains(&offered.id) {
-                seen_now.push(offered.id.clone());
+            if !new.contains(&&offered.id) || added.contains(&offered.id) {
+                seen_now.push(&offered.id);
             }
         }
+        changed.append(&mut added);
         for (id, origin) in self.store.origins().unwrap_or_default() {
             let dropped = !index.sources.iter().any(|offered| offered.id == id);
             if origin.as_deref() == Some(base) && dropped && self.remove_source(id.clone()).is_ok()
@@ -958,9 +1064,7 @@ impl Engine {
                 changed.push(id);
             }
         }
-        if let Ok(text) = serde_json::to_string(&seen_now) {
-            let _ = self.store.keep_listing(LIST_SEEN, base, &text, now_ms());
-        }
+        self.keep_seen(base, &seen_now);
     }
 
     /// The source a document makes, and the text it is kept as. One pasted on its own has the themes it
@@ -1029,7 +1133,7 @@ const PICKS_KEPT: &str = "akidev-picks";
 /// A kept copy this young is as new as the site can serve (the edge keeps a file for five minutes), so no call goes out.
 const PICKS_FRESH_MS: i64 = 5 * 60_000;
 
-/// Where the sync of Akidev's own list (see `mirror_list`) keeps the ids the list offered last time.
+/// Where the sync of a list (see `mirror_list`) keeps the ids the list offered last time, by the list's address.
 const LIST_SEEN: &str = "akidev-list-seen";
 
 /// Akidev's own list: on its site, or on the GitHub repository it is published from (what older apps added).
@@ -1285,6 +1389,11 @@ impl Engine {
             fetched.signed,
             now_ms(),
         )?;
+        // What a list offers now is for the person to choose from; what it gains after this, the sync installs.
+        if !is_akidev_list(&base) && self.seen_in(&base).is_none() {
+            let ids: Vec<&String> = fetched.index.sources.iter().map(|s| &s.id).collect();
+            self.keep_seen(&base, &ids);
+        }
         Ok(self.view(&base, &fetched.index.name, fetched.signed, &fetched.index))
     }
 
@@ -1431,8 +1540,8 @@ impl Engine {
     pub fn remove_repo(&self, base: String) -> Result<()> {
         if base.starts_with(picks::AKIDEV_LIST) {
             self.store.forget_source(PICKS_KEPT)?;
-            self.store.forget_source(LIST_SEEN)?;
         }
+        self.store.forget_listing(LIST_SEEN, &base)?;
         Ok(self.store.remove_repo(&base)?)
     }
 
@@ -1463,9 +1572,10 @@ impl Engine {
         Ok(self.install_one(&base, &fetched.index, &source).await?)
     }
 
-    /// Updates every installed source whose repository offers a newer version. Akidev's own list is also kept the
-    /// same as the list: what it gained is installed and what it dropped is removed. Returns the ids that changed.
-    /// A repository that cannot be reached is skipped, not a failure.
+    /// Makes the installed sources follow the lists they came from: what a list changed is updated, what it gained is
+    /// installed (never an adult source) and what it dropped is removed. Returns the ids that changed. A list that cannot be
+    /// reached, or does not verify, is skipped and changes nothing. It is a failure only when that is so for every list, so
+    /// the app knows that nothing was checked and can ask again soon.
     pub async fn update_sources(&self) -> Result<Vec<String>> {
         let mut updated = Vec::new();
         // Every list is asked for at the same time; what each one changes is then done one list after another.
@@ -1473,26 +1583,51 @@ impl Engine {
         let answers =
             futures::future::join_all(repos.iter().map(|(base, _, _)| repo::fetch_index(base)))
                 .await;
+        let mut checked = false;
+        let mut problem = None;
         for ((base, _, _), fetched) in repos.iter().zip(answers) {
-            let Ok(fetched) = fetched else {
-                continue;
+            // A list that is now signed with another key may have changed hands: it is refused here too, not only on its page.
+            let fetched = fetched.and_then(|fetched| {
+                self.store.add_repo(
+                    base,
+                    &fetched.index.name,
+                    fetched.index.key.as_deref(),
+                    fetched.signed,
+                    now_ms(),
+                )?;
+                Ok(fetched)
+            });
+            let index = match fetched {
+                Ok(fetched) => fetched.index,
+                Err(error) => {
+                    problem = Some(error);
+                    continue;
+                }
             };
-            if is_akidev_list(base) {
-                self.mirror_list(base, &fetched.index, &mut updated).await;
-            }
+            checked = true;
+            self.adopt(base, &index);
+            self.mirror_list(base, &index, is_akidev_list(base), &mut updated)
+                .await;
             let mut newer = Vec::new();
-            for offered in &fetched.index.sources {
+            for offered in &index.sources {
                 let Some((Some(origin), version)) = self.store.origin(&offered.id)? else {
                     continue;
                 };
-                if origin == *base && version < offered.version {
+                // The same version with another content is a change its author forgot to number.
+                let differs = version < offered.version
+                    || (version == offered.version && !self.is_as_offered(offered));
+                if origin == *base && differs {
                     newer.push(&offered.id);
                 }
             }
-            self.install_together(base, &fetched.index, &newer, &mut updated)
+            self.install_together(base, &index, &newer, &mut updated)
                 .await;
+            self.update_themes(base, &index, &mut updated).await;
         }
-        Ok(updated)
+        match problem {
+            Some(error) if !checked => Err(error.into()),
+            _ => Ok(updated),
+        }
     }
 
     /// After the person has a clearance cookie for a site (pasted in, say), or a login: cookies a
@@ -2405,28 +2540,252 @@ mod tests {
 
     /// Writes a list folder that offers exactly these sources, and returns its index.
     fn publish(dir: &Path, ids: &[&str]) -> repo::Index {
+        let offers: Vec<Offer> = ids.iter().map(|id| (*id, 1, "")).collect();
+        publish_all(dir, &offers, 1, None)
+    }
+
+    /// A source a test list offers: its id, its version, and more fields of its definition (text that starts with a comma).
+    type Offer<'a> = (&'a str, u64, &'a str);
+
+    /// Like `publish`, with each source's version and more fields, the version of the theme they share, and a key pair
+    /// (secret, public) to sign the index with.
+    fn publish_all(
+        dir: &Path,
+        offers: &[Offer],
+        theme_version: u64,
+        key: Option<&(String, String)>,
+    ) -> repo::Index {
         let _ = std::fs::remove_dir_all(dir.join("sources"));
         std::fs::create_dir_all(dir.join("themes")).unwrap();
         std::fs::create_dir_all(dir.join("sources")).unwrap();
-        std::fs::copy(
+        let theme = std::fs::read_to_string(
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../manga/testdata/themes/madara.json"),
-            dir.join("themes/madara.json"),
         )
         .unwrap();
+        let mut theme: serde_json::Value = serde_json::from_str(&theme).unwrap();
+        theme["version"] = theme_version.into();
+        std::fs::write(dir.join("themes/madara.json"), theme.to_string()).unwrap();
         std::fs::write(dir.join("repo.json"), r#"{"name":"Akidev sources"}"#).unwrap();
-        for id in ids {
+        for (id, version, more) in offers {
             let source = format!(
-                r#"{{"extends":"madara","id":"{id}","name":"{id}","version":1,"lang":["en"],"base_url":"http://127.0.0.1:1","rate_per_second":20}}"#
+                r#"{{"extends":"madara","id":"{id}","name":"{id}","version":{version},"lang":["en"],"base_url":"http://127.0.0.1:1","rate_per_second":20{more}}}"#
             );
             std::fs::write(dir.join(format!("sources/{id}.json")), source).unwrap();
         }
-        let index = repo::build_index(dir, None).unwrap();
+        let index = repo::build_index(dir, key.map(|(_, public)| public.clone())).unwrap();
+        let text = serde_json::to_string(&index).unwrap();
+        if let Some((secret, _)) = key {
+            let signature = repo::sign(text.as_bytes(), secret).unwrap();
+            std::fs::write(dir.join("index.json.sig"), signature).unwrap();
+        }
+        std::fs::write(dir.join("index.json"), text).unwrap();
+        index
+    }
+
+    /// A served list folder, its address, and an engine with nothing in it.
+    async fn list_and_engine(name: &str) -> (PathBuf, PathBuf, String, Arc<Engine>) {
+        let temp = std::env::temp_dir().join(format!("akimanga-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        let list_dir = temp.join("list");
+        std::fs::create_dir_all(&list_dir).unwrap();
+        let base = format!("{}/", serve_folder(list_dir.clone()).await);
+        let engine = Engine::new(temp.join("data").to_string_lossy().to_string()).unwrap();
+        (temp, list_dir, base, engine)
+    }
+
+    fn version_of(engine: &Engine, id: &str) -> Option<u64> {
+        engine.installed_version(id)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn any_list_updates_adds_and_removes_but_never_what_the_person_did_not_choose() {
+        let (temp, list_dir, base, engine) = list_and_engine("follow").await;
+        publish(&list_dir, &["a", "b", "left-out"]);
+        engine.add_repo(base.clone()).await.unwrap();
+        for id in ["a", "b"] {
+            engine
+                .install_from_repo(base.clone(), id.into())
+                .await
+                .unwrap();
+        }
+        // The person did not take "left-out" when they added the list: a sync does not install it.
+        assert!(engine.update_sources().await.unwrap().is_empty());
+        assert_eq!(installed(&engine), ["a", "b"]);
+
+        // One publish: "a" is newer, "b" is gone, "c" and an adult "d" are new, and "e" needs an app that is not out yet.
+        let next = [
+            ("a", 2, ""),
+            ("left-out", 1, ""),
+            ("c", 1, ""),
+            ("d", 1, r#","nsfw":true"#),
+            ("e", 1, r#","min_app":"999.0.0""#),
+        ];
+        publish_all(&list_dir, &next, 1, None);
+        let mut changed = engine.update_sources().await.unwrap();
+        changed.sort();
+        assert_eq!(changed, ["a", "b", "c"]);
+        assert_eq!(installed(&engine), ["a", "c"]);
+        assert_eq!(version_of(&engine, "a"), Some(2));
+
+        // Nothing new: nothing changes. A source removed by hand stays away. One that can run now arrives.
+        assert!(engine.update_sources().await.unwrap().is_empty());
+        engine.remove_source("c".into()).unwrap();
+        assert!(engine.update_sources().await.unwrap().is_empty());
+        let mut next = next;
+        next[4].2 = "";
+        publish_all(&list_dir, &next, 1, None);
+        assert_eq!(engine.update_sources().await.unwrap(), ["e"]);
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_list_that_cannot_be_read_removes_nothing() {
+        let (temp, list_dir, base, engine) = list_and_engine("broken").await;
+        publish(&list_dir, &["a", "b"]);
+        engine.add_repo(base.clone()).await.unwrap();
+        for id in ["a", "b"] {
+            engine
+                .install_from_repo(base.clone(), id.into())
+                .await
+                .unwrap();
+        }
+        let whole = std::fs::read_to_string(list_dir.join("index.json")).unwrap();
+        // Cut short, not a list at all, and a schema this app does not read.
+        for broken in [
+            &whole[..whole.len() / 2],
+            "",
+            "<html>502</html>",
+            r#"{"schema":2,"name":"x","sources":[]}"#,
+        ] {
+            std::fs::write(list_dir.join("index.json"), broken).unwrap();
+            assert!(engine.update_sources().await.is_err(), "{broken:?}");
+            assert_eq!(installed(&engine), ["a", "b"], "{broken:?}");
+        }
+        // A good answer with no sources in it is not believed either, and no answer at all is a failure.
         std::fs::write(
-            dir.join("index.json"),
+            list_dir.join("index.json"),
+            r#"{"schema":1,"name":"x","sources":[]}"#,
+        )
+        .unwrap();
+        assert!(engine.update_sources().await.unwrap().is_empty());
+        std::fs::remove_file(list_dir.join("index.json")).unwrap();
+        assert!(engine.update_sources().await.is_err());
+        assert_eq!(installed(&engine), ["a", "b"]);
+
+        // One list that cannot be read does not stop the others, and is not a failure.
+        let (other_temp, other_dir, other, _) = list_and_engine("other").await;
+        publish(&other_dir, &["z"]);
+        engine.add_repo(other).await.unwrap();
+        publish(&other_dir, &["z", "y"]);
+        assert_eq!(engine.update_sources().await.unwrap(), ["y"]);
+        assert_eq!(installed(&engine), ["a", "b", "y"]);
+        let _ = std::fs::remove_dir_all(&temp);
+        let _ = std::fs::remove_dir_all(&other_temp);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_source_follows_its_list_again_after_the_list_was_removed_and_added_back() {
+        let (temp, list_dir, base, engine) = list_and_engine("adopt").await;
+        publish(&list_dir, &["a", "b"]);
+        engine.add_repo(base.clone()).await.unwrap();
+        for id in ["a", "b"] {
+            engine
+                .install_from_repo(base.clone(), id.into())
+                .await
+                .unwrap();
+        }
+        // One pasted by hand over the list's own: it is the person's, and stays as it is.
+        engine
+            .install_source(std::fs::read_to_string(list_dir.join("sources/b.json")).unwrap())
+            .unwrap();
+        engine.remove_repo(base.clone()).unwrap();
+        engine.add_repo(base.clone()).await.unwrap();
+        assert!(engine.update_sources().await.unwrap().is_empty());
+
+        publish_all(&list_dir, &[("a", 2, ""), ("b", 2, "")], 1, None);
+        assert_eq!(engine.update_sources().await.unwrap(), ["a"]);
+        assert_eq!(version_of(&engine, "a"), Some(2));
+        assert_eq!(version_of(&engine, "b"), Some(1));
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_theme_or_a_file_that_changed_reaches_the_sources_without_a_new_source_version() {
+        let (temp, list_dir, base, engine) = list_and_engine("theme").await;
+        publish(&list_dir, &["a", "b"]);
+        engine.add_repo(base.clone()).await.unwrap();
+        for id in ["a", "b"] {
+            engine
+                .install_from_repo(base.clone(), id.into())
+                .await
+                .unwrap();
+        }
+        let theme = || engine.themes.read().unwrap().version("madara");
+        assert_eq!(theme(), Some(1));
+
+        // Only the theme is newer: both sources get it, once.
+        publish_all(&list_dir, &[("a", 1, ""), ("b", 1, "")], 2, None);
+        let mut changed = engine.update_sources().await.unwrap();
+        changed.sort();
+        assert_eq!(changed, ["a", "b"]);
+        assert_eq!(theme(), Some(2));
+        assert!(engine.update_sources().await.unwrap().is_empty());
+
+        // An older one is not taken back, so two lists with a theme of one name do not take turns.
+        publish_all(&list_dir, &[("a", 1, ""), ("b", 1, "")], 1, None);
+        assert!(engine.update_sources().await.unwrap().is_empty());
+        assert_eq!(theme(), Some(2));
+
+        // A newer theme that the installed sources cannot load with is left alone, and they go on working.
+        std::fs::write(
+            list_dir.join("themes/madara.json"),
+            r#"{"theme":true,"version":3,"schema":1,"popular":"new kind"}"#,
+        )
+        .unwrap();
+        let index = repo::build_index(&list_dir, None).unwrap();
+        std::fs::write(
+            list_dir.join("index.json"),
             serde_json::to_string(&index).unwrap(),
         )
         .unwrap();
-        index
+        assert!(engine.update_sources().await.unwrap().is_empty());
+        assert_eq!(
+            (theme(), installed(&engine)),
+            (Some(2), vec!["a".into(), "b".into()])
+        );
+
+        // A source whose file changed under the same version is updated too, once.
+        publish_all(
+            &list_dir,
+            &[("a", 1, r#","nsfw":false"#), ("b", 1, "")],
+            2,
+            None,
+        );
+        assert_eq!(engine.update_sources().await.unwrap(), ["a"]);
+        assert!(engine.update_sources().await.unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_list_signed_with_another_key_changes_nothing() {
+        let (temp, list_dir, base, engine) = list_and_engine("rekey").await;
+        let (first, second) = (repo::generate_key().unwrap(), repo::generate_key().unwrap());
+        publish_all(&list_dir, &[("a", 1, "")], 1, Some(&first));
+        engine.add_repo(base.clone()).await.unwrap();
+        engine
+            .install_from_repo(base.clone(), "a".into())
+            .await
+            .unwrap();
+        let next = [("a", 2, ""), ("b", 1, "")];
+        for key in [Some(&second), None] {
+            publish_all(&list_dir, &next, 1, key);
+            assert!(engine.update_sources().await.is_err());
+            assert_eq!(installed(&engine), ["a"]);
+            assert_eq!(version_of(&engine, "a"), Some(1));
+        }
+        publish_all(&list_dir, &next, 1, Some(&first));
+        assert_eq!(engine.update_sources().await.unwrap(), ["b", "a"]);
+        let _ = std::fs::remove_dir_all(&temp);
     }
 
     fn installed(engine: &Engine) -> Vec<String> {
@@ -2451,13 +2810,13 @@ mod tests {
 
         // Three new sources share one theme: it is downloaded once, and all three are installed.
         let index = publish(&list_dir, &["a", "b", "c"]);
-        engine.mirror_list(&base, &index, &mut changed).await;
+        engine.mirror_list(&base, &index, true, &mut changed).await;
         assert_eq!(installed(&engine), ["a", "b", "c"]);
         assert_eq!(theme_asks.load(std::sync::atomic::Ordering::SeqCst), 1);
 
         // A fourth source arrives later: the theme the phone has (the same bytes) is not downloaded again.
         let index = publish(&list_dir, &["a", "b", "c", "d"]);
-        engine.mirror_list(&base, &index, &mut changed).await;
+        engine.mirror_list(&base, &index, true, &mut changed).await;
         assert_eq!(installed(&engine), ["a", "b", "c", "d"]);
         assert_eq!(theme_asks.load(std::sync::atomic::Ordering::SeqCst), 1);
         let _ = std::fs::remove_dir_all(&temp);
@@ -2474,7 +2833,7 @@ mod tests {
 
         // The first sync installs what the list offers.
         let index = publish(&list_dir, &["a"]);
-        engine.mirror_list(&base, &index, &mut changed).await;
+        engine.mirror_list(&base, &index, true, &mut changed).await;
         assert_eq!(
             (installed(&engine), changed.clone()),
             (vec!["a".to_string()], vec!["a".to_string()])
@@ -2483,7 +2842,7 @@ mod tests {
         // The list gains a source: it is installed on the next sync, and "a" is left alone.
         changed.clear();
         let index = publish(&list_dir, &["a", "b"]);
-        engine.mirror_list(&base, &index, &mut changed).await;
+        engine.mirror_list(&base, &index, true, &mut changed).await;
         assert_eq!(
             (installed(&engine), changed.clone()),
             (vec!["a".into(), "b".into()], vec!["b".to_string()])
@@ -2492,7 +2851,7 @@ mod tests {
         // A person removes "a" by hand: the list still offers it, but it is not put back.
         changed.clear();
         engine.remove_source("a".into()).unwrap();
-        engine.mirror_list(&base, &index, &mut changed).await;
+        engine.mirror_list(&base, &index, true, &mut changed).await;
         assert_eq!(
             (installed(&engine), changed.is_empty()),
             (vec!["b".to_string()], true)
@@ -2501,7 +2860,7 @@ mod tests {
         // A broken list with no sources changes nothing.
         let mut empty = index.clone();
         empty.sources.clear();
-        engine.mirror_list(&base, &empty, &mut changed).await;
+        engine.mirror_list(&base, &empty, true, &mut changed).await;
         assert_eq!(
             (installed(&engine), changed.is_empty()),
             (vec!["b".to_string()], true)
@@ -2509,7 +2868,7 @@ mod tests {
 
         // The list drops "b" and gains "c": "c" is installed and "b" is removed.
         let index = publish(&list_dir, &["c"]);
-        engine.mirror_list(&base, &index, &mut changed).await;
+        engine.mirror_list(&base, &index, true, &mut changed).await;
         assert_eq!(
             (installed(&engine), changed),
             (

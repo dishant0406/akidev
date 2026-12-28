@@ -841,6 +841,14 @@ impl Store {
         Ok(())
     }
 
+    pub fn forget_listing(&self, source: &str, kind: &str) -> anyhow::Result<()> {
+        self.db().execute(
+            "DELETE FROM listing WHERE source = ?1 AND kind = ?2",
+            params![source, kind],
+        )?;
+        Ok(())
+    }
+
     /// What was read most recently, newest first, with what to show for it.
     pub fn history(&self, limit: u32) -> anyhow::Result<Vec<HistoryItem>> {
         let db = self.db();

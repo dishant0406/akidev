@@ -28,6 +28,11 @@ class MainActivity : ComponentActivity() {
         setContent { AkiApp(model) }
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as AkiApplication).model.cameToFront()
+    }
+
     /** An address opened while the app is running. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
