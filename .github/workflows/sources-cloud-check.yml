@@ -1,0 +1,102 @@
+name: Sources cloud check
+
+# Tests the engine and builds both phone apps on GitHub runners. It runs only for this branch, uses no secret and publishes nothing.
+
+on:
+  push:
+    branches: [sources-cloud-check]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sources-cloud-check
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: engine
+      - run: cargo fmt --all --check
+      - run: cargo test -p akidev-manga -p akidev-manga-ffi
+      - if: ${{ !cancelled() }}
+        run: cargo clippy -p akidev-manga -p akidev-manga-ffi --all-targets -- -D warnings
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: apps/manga-android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android
+      - run: command -v cargo-ndk || cargo install cargo-ndk --locked
+      - name: Build the engine
+        run: |
+          unset ANDROID_NDK ANDROID_NDK_HOME ANDROID_NDK_ROOT ANDROID_NDK_LATEST_HOME
+          sed 's/libakimanga\.dylib/libakimanga.so/' scripts/build-engine.sh > scripts/build-engine-linux.sh
+          bash scripts/build-engine-linux.sh
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --console=plain
+      - name: Lint
+        run: ./gradlew lintDebug --console=plain
+      - name: Copy to try on a phone
+        # The release code under another app id and name, signed with a throwaway key, so it installs next to the Play version.
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          def change(path, old, new):
+              file = pathlib.Path(path)
+              text = file.read_text()
+              assert text.count(old) == 1, (path, old)
+              file.write_text(text.replace(old, new))
+          change("app/build.gradle.kts", 'signingConfigs.findByName("upload")?.let { signingConfig = it }',
+                 'signingConfig = signingConfigs.getByName("debug")\n            applicationIdSuffix = ".cloudtest"')
+          change("app/src/main/AndroidManifest.xml", 'android:label="Akidev"', 'android:label="Akidev test"')
+          PY
+          ./gradlew :app:assembleRelease --console=plain
+          mkdir -p ../../out
+          cp app/build/outputs/apk/release/app-release.apk ../../out/akidev-sources-test.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: akidev-sources-test
+          path: out/akidev-sources-test.apk
+          retention-days: 14
+
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: iphone
+      - run: xcodebuild -version; xcodebuild -showsdks | grep -i ios; brew install xcodegen
+      - run: bash apps/manga-ios/scripts/build-ffi.sh
+      - name: Build the app for the simulator
+        working-directory: apps/manga-ios
+        run: |
+          xcodegen generate
+          set -o pipefail
+          xcodebuild -project AkiManga.xcodeproj -scheme AkiMangaApp -destination 'generic/platform=iOS Simulator' ARCHS=arm64 -derivedDataPath build build | grep -E "error:|warning: .*(AppModel|AkiMangaApp)|BUILD|\*\*"
