@@ -97,7 +97,7 @@ services:
       # The browser calls the API from the site, so that origin must be allowed.
       CORS_ORIGINS: https://${NEXT_PUBLIC_SITE_DOMAIN:-akidev.live}
       CACHE_DIR: /data
-      STREAM_SOURCES: ${STREAM_SOURCES:-debrid,torrent,archive-org}
+      STREAM_SOURCES: ${STREAM_SOURCES:-debrid,torrent,link,archive-org}
       TORBOX_API_KEY: ${TORBOX_API_KEY:-}
       # Watch parties: devices connect to each other, and this only helps them find the way. Empty
       # STUN_URLS means the public servers. CF_TURN_KEY_ID and CF_TURN_TOKEN are a Cloudflare Realtime

@@ -10,7 +10,7 @@ use akidev_core::model::Release;
 use akidev_core::model::{Filters, Kind, Media, Shape, Sort};
 use akidev_core::releases::{Codec, VideoFile, parse_codec, parse_resolution, pick_for_identity};
 use akidev_core::screens::RowStyle;
-use akidev_core::{providers, search as catalogue_search, sources, stream, subtitles};
+use akidev_core::{links, providers, search as catalogue_search, sources, stream, subtitles};
 use std::path::PathBuf;
 use std::sync::{Once, OnceLock};
 use std::time::Duration;
@@ -550,11 +550,27 @@ fn link(
 ) -> Result<Stream, TvError> {
     let torbox = TorBox::new(&key);
     let found = runtime().block_on(async {
-        tokio::time::timeout(FIND_FOR, find(&id, &skip, only.as_deref(), &torbox))
+        let found = tokio::time::timeout(FIND_FOR, find(&id, &skip, only.as_deref(), &torbox))
             .await
-            .map_err(|_| "Took too long to find a playable copy.".to_string())?
+            .map_err(|_| "Took too long to find a playable copy.".to_string())
+            .and_then(|found| found);
+        match found {
+            // No torrent TorBox holds, and the viewer did not ask for one in particular.
+            Err(reason) if only.is_none() => download_link(&id, &skip).await.ok_or(reason),
+            found => found,
+        }
     });
     found.map_err(|reason| failed(torbox.redact(reason)))
+}
+
+/// A download link, which the TV plays as it is. Its id stands where a torrent's hash does, so
+/// "try another" skips it the same way.
+async fn download_link(id: &str, skip: &[String]) -> Option<Stream> {
+    let link = links::first(id, None, skip).await?;
+    Some(Stream {
+        url: link.url,
+        hash: link.id,
+    })
 }
 
 /// The releases for a title in the order to try them, and which of them TorBox holds.

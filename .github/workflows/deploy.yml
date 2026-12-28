@@ -236,7 +236,7 @@ jobs:
           PUBLIC_URL="${PUBLIC_URL:-https://api.akidev.live}"
           NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL:-$PUBLIC_URL}"
           NEXT_PUBLIC_SITE_DOMAIN="${NEXT_PUBLIC_SITE_DOMAIN:-akidev.live}"
-          STREAM_SOURCES="${STREAM_SOURCES:-debrid,torrent,archive-org}"
+          STREAM_SOURCES="${STREAM_SOURCES:-debrid,torrent,link,archive-org}"
           MAX_CACHE_BYTES="${MAX_CACHE_BYTES:-12884901888}"
 
           umask 077

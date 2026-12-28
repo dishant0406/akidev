@@ -15,6 +15,7 @@ use crate::media::{self, Delivery as Plan};
 use crate::origin::Origin;
 use crate::sources::{archive, debrid::Debrid};
 use akidev_core::languages;
+use akidev_core::links;
 use akidev_core::model::Release;
 use akidev_core::stream::{Choice, FailureMemory, FailureScope, Plan as ReleasePlan, Streamer};
 use futures::FutureExt;
@@ -222,6 +223,9 @@ pub(crate) struct Search<'a> {
     pub season: Option<u32>,
     pub movie: bool,
     pub expected_seconds: Option<f64>,
+    /// The download link the viewer asked for, and the releases they said did not play.
+    pub link: Option<&'a str>,
+    pub skip: &'a [String],
 }
 
 /// Somewhere a playable file can come from. `Player::try_sources` asks them in the order the settings give.
@@ -490,6 +494,81 @@ impl StreamSource for ArchiveSource {
     }
 }
 
+/// Direct download links, for an episode no torrent has. The server reads the file itself.
+struct LinkSource;
+
+impl StreamSource for LinkSource {
+    fn name(&self) -> &str {
+        "link"
+    }
+
+    fn honors_pick(&self) -> bool {
+        false
+    }
+
+    fn find<'a>(
+        &'a self,
+        player: &'a Player,
+        search: &'a mut Search<'_>,
+        deadline: Instant,
+    ) -> BoxFuture<'a, Result<Ready, Miss>> {
+        async move {
+            let mut attempt = Err(Miss::Reason("No download link could be played.".into()));
+            let found = tokio::time::timeout_at(deadline.into(), links::find(search.id))
+                .await
+                .unwrap_or_default();
+            let mut found = found;
+            // A browser without HEVC would need a re-encode, which the server has few slots for.
+            if !search.hevc {
+                found.sort_by_key(|link| needs_encode_by_name(&link.title));
+            }
+            let wanted = found
+                .into_iter()
+                .filter(|link| search.link.is_none_or(|only| link.id == only))
+                .filter(|link| !search.skip.contains(&link.id))
+                .take(TORRENT_TRIES)
+                .collect::<Vec<_>>();
+            tracing::info!("[links] {}: trying {}", search.id, wanted.len());
+            for link in wanted {
+                let length =
+                    match tokio::time::timeout_at(deadline.into(), links::size(&link.url)).await {
+                        Ok(Ok(length)) => length,
+                        Ok(Err(error)) => {
+                            tracing::warn!("[links] {}: {error:#}", link.title);
+                            continue;
+                        }
+                        Err(_) => {
+                            tracing::warn!("[links] {}: out of time", search.id);
+                            break;
+                        }
+                    };
+                let origin = Origin::Link {
+                    url: link.url,
+                    length,
+                    name: link.title.clone(),
+                };
+                attempt = player
+                    .deliver_checked(
+                        origin,
+                        link.title,
+                        Some(link.id),
+                        "link",
+                        search.hevc,
+                        search.start,
+                        search.expected_seconds,
+                        deadline,
+                    )
+                    .await;
+                if !matches!(attempt, Err(Miss::Reason(_))) {
+                    break;
+                }
+            }
+            attempt
+        }
+        .boxed()
+    }
+}
+
 /// A name in `STREAM_SOURCES` that is not a source: it answers with that, so the settings can be corrected.
 struct UnknownSource(String);
 
@@ -521,6 +600,7 @@ pub(crate) fn sources_named(
             match name.as_str() {
                 "debrid" => Arc::new(DebridSource(debrid.clone())),
                 "torrent" => Arc::new(TorrentSource),
+                "link" => Arc::new(LinkSource),
                 "archive-org" => Arc::new(ArchiveSource {
                     base: archive_base.to_string(),
                 }),
@@ -690,9 +770,11 @@ impl Player {
         };
         let started = Instant::now();
         let deadline = started + Duration::from_millis(self.settings.resolve_deadline_ms);
+        // A download link is named like a release, but only the link source can open it.
+        let link = release.filter(|release| links::is_link(release));
         // A viewer who picked a release gets that one and no other: it is what they asked for, and
         // a different one played in its place would be the opposite of choosing.
-        if let Some(selection) = release {
+        if let Some(selection) = release.filter(|_| link.is_none()) {
             let Some((hash, file_idx)) = Release::parse_selection_id(selection) else {
                 return Outcome::Unavailable(
                     "That release is no longer listed. Pick another.".into(),
@@ -752,11 +834,24 @@ impl Player {
             season,
             movie,
             expected_seconds,
+            link,
+            skip,
         };
+        // A named link is opened by the link source alone. Otherwise that source takes a share of
+        // the time only where it could have something.
+        let sources: Vec<Arc<dyn StreamSource>> = self
+            .sources
+            .iter()
+            .filter(|source| match source.name() {
+                "link" => link.is_some() || links::covers(id),
+                _ => link.is_none(),
+            })
+            .cloned()
+            .collect();
         self.try_sources(
-            &self.sources,
+            &sources,
             &mut search,
-            release.is_some(),
+            release.is_some() && link.is_none(),
             started,
             deadline,
         )
@@ -909,10 +1004,13 @@ impl Player {
             tracing::warn!("[play] {release}: {error:#}");
             Miss::Reason("The file could not be read.".into())
         })?;
+        // A torrent far longer than the episode is a pack. A link names its one episode, and some
+        // shows run well past the catalogue's figure (Bigg Boss: 68 minutes against 42).
+        let longest = if source == "link" { f64::INFINITY } else { 1.5 };
         if expected_seconds.is_some_and(|expected| {
             probe
                 .duration
-                .is_some_and(|actual| actual < expected * 0.65 || actual > expected * 1.5)
+                .is_some_and(|actual| actual < expected * 0.65 || actual > expected * longest)
         }) {
             return Err(Miss::Reason(
                 "The file does not match the expected running time.".into(),
@@ -1239,6 +1337,8 @@ mod tests {
             season: Some(1),
             movie: false,
             expected_seconds: None,
+            link: None,
+            skip: &[],
         }
     }
 
@@ -1459,7 +1559,7 @@ mod tests {
         assert!(matches!(outcome, Outcome::Ready(ready) if ready.url == "/working"));
         assert_eq!(working.asked(), 1);
 
-        let names: Vec<String> = ["debrid", "torrent", "archive-org"]
+        let names: Vec<String> = ["debrid", "torrent", "link", "archive-org"]
             .into_iter()
             .map(String::from)
             .collect();
@@ -1469,7 +1569,12 @@ mod tests {
                 .iter()
                 .map(|source| (source.name(), source.honors_pick()))
                 .collect::<Vec<_>>(),
-            [("debrid", true), ("torrent", true), ("archive-org", false)]
+            [
+                ("debrid", true),
+                ("torrent", true),
+                ("link", false),
+                ("archive-org", false)
+            ]
         );
     }
 

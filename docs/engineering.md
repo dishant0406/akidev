@@ -98,15 +98,19 @@ other indexer's results: the desktop joins the swarm on the viewer's device; the
 joins it or relays a cached TorBox file. Distinct `(infoHash, fileIdx)` rows remain distinct choices,
 and the selected file is checked against the requested title, season and episode again after torrent
 or debrid metadata arrives. Stremio's local client is what joins the swarm there, so copying an addon
-response without this delivery layer would not itself play anything. A configured addon's direct URL
-is not accepted either: it may hold a debrid credential. Only its validated torrent hash enters the
-shared pipeline.
+response without this delivery layer would not itself play anything. An indexer addon's direct URL
+is not accepted either: a configured one may hold a debrid credential. Only its validated torrent
+hash enters the shared pipeline.
+
+Direct links are a separate list (`links` in the sources document), for an episode no torrent has.
+The addon address there holds no account key, a link must be HTTPS on a host the list names, the
+file's name must carry the asked season and episode, and the server follows no redirect.
 
 A stream source is different: it is code, because where the bytes come from is a different
 mechanism each time (`apps/server/src/sources/` for debrid and the Internet Archive, and the
 torrent engine in `crates/core`). `STREAM_SOURCES` lists them in order of preference: `debrid`
-serves from a CDN cache, `torrent` joins a swarm and relays, `archive-org` returns a direct HTTPS
-URL. A source that is not usable - `debrid` without an API key - is skipped rather than failing
+serves from a CDN cache, `torrent` joins a swarm and relays, `link` reads a direct download itself
+and converts it like the other two, `archive-org` returns a direct HTTPS URL. A source that is not usable - `debrid` without an API key - is skipped rather than failing
 the request, and `GET /health` reports what is configured.
 
 ## How a row and a search are ordered

@@ -1840,3 +1840,14 @@ The site went down (Cloudflare 522). The server ran out of all 4 GB of RAM and 2
 - **Chosen:** limits in `docker-compose.yml`: the API gets 2 GB of memory plus 1 GB of swap, the site 1 GB and no swap. That leaves about 1 GB for the system. A container that goes over is killed and restarted by itself, and the server stays up.
 - **Rejected:** a bigger server (costs more, and a leak would fill it too). A nightly restart (memory filled up several times a day).
 - **Trade-off:** a kill cuts the streams or page loads of that moment. This does not fix why memory grows. The site went from about 150 MB to 2 GB, so it looks like a leak. That is not looked into yet.
+
+## Direct links for episodes with no torrent (2026-12-28)
+
+Some Indian shows have almost no torrents. Bigg Boss season 20 had 5 of 106 episodes. The HdHub Stremio addon lists direct download links for most of the rest.
+
+- **Chosen:** a `links` list in the sources document, asked only when no torrent could play. The desktop and TV apps hand the link to their player. The website's server reads the link and converts it like a torrent.
+- **Rejected:** TorBox "web download". None of 23 sampled links was cached there, and one 1.2 GB file was only 68% done after 318 seconds. Rejected too: private trackers (accounts, and a passkey inside the magnet), and making links into releases (they would reach the torrent engine, the debrid check and the release list old apps read).
+- **Rules for a link:** HTTPS, a listed host, the season and episode in the file name. The server follows no redirect.
+- **Running time:** a link is only refused when it is too short. The catalogue says Bigg Boss runs 42 minutes and the real episodes run 67 to 68.
+- **Trade-off:** the files are pirated copies on someone's addon. It can vanish, and it adds takedown risk. PixelDrain gives one IP 6 GB a day, then slows to 1 MiB/s, and the whole website shares the server's IP.
+- **Not done:** saving a link for offline, and picking a link from the versions list.

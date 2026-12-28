@@ -8,6 +8,7 @@ use crate::hls::Hls;
 use crate::limits::{Limiter, Usage, client_of};
 use crate::party;
 use crate::play::{Outcome, Player};
+use akidev_core::links;
 use akidev_core::media_id;
 use akidev_core::model::{Filters, Kind, Media, Release, Sort};
 use akidev_core::{providers, search};
@@ -602,6 +603,8 @@ const MAX_LANGUAGE_CODE: usize = 16;
 const MOST_SKIPPED: usize = 24;
 const MAX_PLAY_START: f64 = 12.0 * 60.0 * 60.0;
 const MAX_PLAY_ID: usize = 128;
+/// A link's id is its file name.
+const MAX_LINK_ID: usize = 256;
 const PLAY_BODY_LIMIT: usize = 4096;
 
 impl PlayBody {
@@ -620,25 +623,14 @@ impl PlayBody {
             return Err("start must be between 0 and 43200 seconds.");
         }
         if let Some(release) = &mut self.release {
-            let Some((hash, file_idx)) = Release::parse_selection_id(release) else {
-                return Err("That release selection is not valid.");
-            };
-            *release = match file_idx {
-                Some(file_idx) => format!("{hash}:{file_idx}"),
-                None => hash,
-            };
+            *release = selection_id(release).ok_or("That release selection is not valid.")?;
         }
         if self.skip.len() > MOST_SKIPPED {
             return Err("skip must be a short list of release selection ids.");
         }
         for selection in &mut self.skip {
-            let Some((hash, file_idx)) = Release::parse_selection_id(selection) else {
-                return Err("skip must be a short list of release selection ids.");
-            };
-            *selection = match file_idx {
-                Some(file_idx) => format!("{hash}:{file_idx}"),
-                None => hash,
-            };
+            *selection = selection_id(selection)
+                .ok_or("skip must be a short list of release selection ids.")?;
         }
         let mut seen = std::collections::HashSet::new();
         self.skip.retain(|hash| seen.insert(hash.clone()));
@@ -653,6 +645,18 @@ impl PlayBody {
         }
         Ok(self)
     }
+}
+
+/// A release selection as the rest of the server writes it, or a download link's id as it is.
+fn selection_id(id: &str) -> Option<String> {
+    if links::is_link(id) {
+        return (id.len() <= MAX_LINK_ID).then(|| id.to_string());
+    }
+    let (hash, file_idx) = Release::parse_selection_id(id)?;
+    Some(match file_idx {
+        Some(file_idx) => format!("{hash}:{file_idx}"),
+        None => hash,
+    })
 }
 
 fn valid_play_body(
@@ -765,6 +769,27 @@ mod play_request_tests {
                 StatusCode::BAD_REQUEST
             );
         }
+        // A download link's id is sent back as it was given, to retry and to follow a party.
+        let link = "link:Show.S20E02.1080p.mkv";
+        assert_eq!(
+            send(
+                json!({"id":"series-1-s20e2", "release":link, "skip":[link]}).to_string(),
+                "application/json"
+            )
+            .await
+            .0,
+            StatusCode::OK
+        );
+        assert_eq!(
+            send(
+                json!({"id":"series-1-s20e2", "release":format!("link:{}", "a".repeat(MAX_LINK_ID))})
+                    .to_string(),
+                "application/json"
+            )
+            .await
+            .0,
+            StatusCode::BAD_REQUEST
+        );
         for start in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             let mut body: PlayBody = serde_json::from_str(r#"{"id":"movie-1"}"#).unwrap();
             body.start = Some(start);

@@ -7,7 +7,7 @@
 //! otherwise the app keeps what it has. Nothing here runs downloaded code: a definition only
 //! says which requests to make and which fields to read.
 
-use crate::definition::{IndexerDef, MapperDef, ProviderDef, ProwlarrDef, SubtitleDef};
+use crate::definition::{IndexerDef, LinkDef, MapperDef, ProviderDef, ProwlarrDef, SubtitleDef};
 use crate::languages::Language;
 use crate::model::Kind;
 use crate::plugin::Plugin;
@@ -73,6 +73,9 @@ pub struct Sources {
     /// that did is refused, and in use this holds the plugins' own.
     #[serde(default)]
     pub services: Vec<ServiceDef>,
+    /// Addons that list direct download links, asked when no torrent could play.
+    #[serde(default)]
+    pub links: Vec<LinkDef>,
     /// Which providers answer for each kind, in order.
     pub chains: BTreeMap<Kind, Vec<String>>,
     /// What the screens show. Absent in a document from before there were any: the built-in ones are used.
@@ -186,6 +189,11 @@ impl Sources {
             indexer
                 .check()
                 .with_context(|| format!("indexer {}", indexer.id))?;
+        }
+        ensure!(self.links.len() <= 4, "too many link sources");
+        for link in &self.links {
+            link.check()
+                .with_context(|| format!("link source {}", link.id))?;
         }
         ensure!(self.services.len() <= 8, "too many services");
         for (index, service) in self.services.iter().enumerate() {
@@ -1011,6 +1019,18 @@ mod tests {
             changed(|d| d["providers"][2]["base_url"] = json!("tvmaze")),
         );
         refused("no indexers", changed(|d| d["indexers"] = json!([])));
+        let link =
+            |url: &str, host: &str| json!([{"id": "a", "name": "A", "url": url, "files": [host]}]);
+        let holes = "https://a.example/{imdb}/{season}/{episode}";
+        refused(
+            "a link source without the episode",
+            changed(|d| d["links"] = link("https://a.example/{imdb}", "files.example")),
+        );
+        refused(
+            "a link source that allows a whole top level domain",
+            changed(|d| d["links"] = link(holes, "com")),
+        );
+        assert!(parse(&changed(|d| d["links"] = link(holes, "files.example"))).is_ok());
         refused(
             "an answer reused for ever",
             changed(|d| d["providers"][1]["list"]["ttl_secs"] = json!(u64::MAX)),

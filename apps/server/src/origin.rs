@@ -1,11 +1,13 @@
 //! Where one video's bytes can be read from, and how to read them from any offset.
 //!
 //! Direct play, the HLS feeder and the probe all want the same thing: a reader that starts at a
-//! byte. A torrent, a debrid link and a file on disk each give one, so the rest of the server
-//! never needs to know which it has.
+//! byte. A torrent, a debrid link, a download link and a file on disk each give one, so the rest
+//! of the server never needs to know which it has.
 
 use crate::sources::debrid::Debrid;
+use akidev_core::links;
 use akidev_core::torrent::{Engine, Reader};
+use futures::TryStreamExt;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -13,6 +15,26 @@ use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncSeekExt, ReadBuf};
 
 pub type BoxRead = Box<dyn AsyncRead + Send + Unpin>;
+
+async fn download(url: &str, offset: u64) -> anyhow::Result<BoxRead> {
+    let mut request = links::direct().get(url);
+    if offset > 0 {
+        request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
+    }
+    // The address may carry a signature, so it is taken out of every error.
+    let response = request.send().await.map_err(|error| error.without_url())?;
+    let status = response.status().as_u16();
+    anyhow::ensure!(
+        status == 206 || status == 200 && offset == 0,
+        "the file host answered {status}"
+    );
+    let stream = response
+        .bytes_stream()
+        .map_err(|error| std::io::Error::other(error.without_url()));
+    Ok(Box::new(tokio_util::io::StreamReader::new(Box::pin(
+        stream,
+    ))))
+}
 
 /// An open reader. For a torrent it also keeps the torrent pinned, so the engine does not drop
 /// it while someone is reading.
@@ -46,6 +68,12 @@ pub enum Origin {
         length: u64,
         name: String,
     },
+    /// A direct download link, on a host the definitions list.
+    Link {
+        url: String,
+        length: u64,
+        name: String,
+    },
     /// A file on this machine, which is how the tests stand in for a swarm.
     #[allow(dead_code)]
     File {
@@ -60,6 +88,7 @@ impl Origin {
         match self {
             Origin::Torrent { name, .. }
             | Origin::Debrid { name, .. }
+            | Origin::Link { name, .. }
             | Origin::File { name, .. } => name,
         }
     }
@@ -68,6 +97,7 @@ impl Origin {
         match self {
             Origin::Torrent { length, .. }
             | Origin::Debrid { length, .. }
+            | Origin::Link { length, .. }
             | Origin::File { length, .. } => *length,
         }
     }
@@ -85,6 +115,9 @@ impl Origin {
                 file_id,
                 ..
             } => format!("d:{torrent_id}:{file_id}"),
+            // Not the address: a signed one is new every time, and two viewers of one file share
+            // a conversion.
+            Origin::Link { name, length, .. } => format!("l:{name}:{length}"),
             Origin::File { path, .. } => format!("f:{}", path.display()),
         }
     }
@@ -114,6 +147,10 @@ impl Origin {
                 ..
             } => Ok(Opened {
                 reader: debrid.open(*torrent_id, *file_id, offset).await?,
+                _pin: None,
+            }),
+            Origin::Link { url, .. } => Ok(Opened {
+                reader: download(url, offset).await?,
                 _pin: None,
             }),
             Origin::File { path, .. } => {
@@ -158,6 +195,44 @@ mod tests {
         opened.read_to_end(&mut rest).await.unwrap();
         assert_eq!(rest, b"456789");
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_download_link_is_read_from_the_offset_and_never_followed_elsewhere() {
+        use axum::http::{HeaderMap, StatusCode, header};
+        use axum::response::IntoResponse;
+        use axum::routing::get;
+
+        let app = axum::Router::new()
+            .route(
+                "/file",
+                get(|headers: HeaderMap| async move {
+                    match headers.get(header::RANGE) {
+                        Some(_) => (StatusCode::PARTIAL_CONTENT, "456789").into_response(),
+                        None => "0123456789".into_response(),
+                    }
+                }),
+            )
+            .route(
+                "/moved",
+                get(|| async { (StatusCode::FOUND, [(header::LOCATION, "/file")]) }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let link = |path: &str| Origin::Link {
+            url: format!("http://{address}/{path}"),
+            length: 10,
+            name: "clip.mkv".into(),
+        };
+        let mut rest = String::new();
+        let mut opened = link("file").open_at(4).await.unwrap();
+        opened.read_to_string(&mut rest).await.unwrap();
+        assert_eq!(rest, "456789");
+        assert!(link("moved").open_at(0).await.is_err());
+        // The same file at another signed address shares a conversion.
+        assert_eq!(link("file?sig=1").key(), link("file?sig=2").key());
     }
 
     #[test]

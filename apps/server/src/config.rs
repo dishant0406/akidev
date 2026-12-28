@@ -18,7 +18,7 @@ pub struct Settings {
     pub cors_origins: Vec<String>,
     /// Scratch data: torrent downloads, HLS output, the catalogue cache, the signed definitions.
     pub cache_dir: PathBuf,
-    /// Where bytes come from, in order of preference: `debrid`, `torrent`, `archive-org`.
+    /// Where bytes come from, in order of preference: `debrid`, `torrent`, `link`, `archive-org`.
     pub stream_sources: Vec<String>,
     pub torbox_token: String,
     pub debrid_timeout: Duration,

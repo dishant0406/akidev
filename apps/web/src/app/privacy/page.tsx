@@ -64,7 +64,9 @@ export default async function PrivacyPage() {
         <p>
           The app makes the requests that its features need, and only those: it asks the catalogue providers ({list(about?.catalogues)}) for titles and artwork, searches public torrent indexers and subtitle providers
           ({list(about?.subtitles)} through its public addon) for what you chose to watch, and checks{" "}
-          <code>sources.akidev.live</code> for updated source definitions. Apart from that it sends nothing about you.
+          <code>sources.akidev.live</code> for updated source definitions. For an episode no torrent has, it also asks a
+          download link addon which files exist, and fetches the file from a file host, so both can see your IP address.
+          Apart from that it sends nothing about you.
         </p>
         <p>
           The app also reports how it is used and what breaks, to PostHog (US cloud). That is: when it opens and closes

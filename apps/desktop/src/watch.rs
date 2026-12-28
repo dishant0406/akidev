@@ -17,6 +17,7 @@ use crate::player::{MAX_WIDTH, Player, PlayerState, SubtitleTrack};
 use crate::progress::Entry;
 use crate::route::{Route, replace};
 use crate::runtime;
+use akidev_core::links;
 use akidev_core::media_id::{self, MediaId, anime_episode_id};
 use akidev_core::model::{Detail, Shape};
 use akidev_core::providers;
@@ -670,6 +671,21 @@ impl WatchPage {
 
     /// Finds the releases, once for the page, and opens one of them.
     fn open(&mut self, release: Option<String>, fresh: bool, cx: &mut Context<Self>) {
+        // A link names its own copy, so there is nothing to search the torrents for.
+        if let Some(link) = release.clone().filter(|release| links::is_link(release)) {
+            let (id, failed) = (self.id.clone(), self.failed.clone());
+            self.await_resolution(
+                async move {
+                    link_resolution(&id, Some(&link), &failed)
+                        .await
+                        .unwrap_or_else(|| Resolution::Unavailable {
+                            reason: "That download link is no longer there.".into(),
+                        })
+                },
+                cx,
+            );
+            return;
+        }
         let streamer = cx.global::<Backend>().streamer.clone();
         let Some(plan) = self.plan.clone() else {
             let id = self.id.clone();
@@ -747,14 +763,33 @@ impl WatchPage {
             self.waiting_for_host = true;
             return;
         }
-        let handle = runtime::spawn(async move {
-            match streamer.get().await {
-                Ok(streamer) => streamer.resolve_plan(&wanted, fresh).await,
-                Err(error) => Resolution::Unavailable {
-                    reason: format!("Streaming could not start: {error}"),
-                },
-            }
-        });
+        let (failed, pinned) = (self.failed.clone(), release.is_some());
+        self.await_resolution(
+            async move {
+                let resolution = match streamer.get().await {
+                    Ok(streamer) => streamer.resolve_plan(&wanted, fresh).await,
+                    Err(error) => Resolution::Unavailable {
+                        reason: format!("Streaming could not start: {error}"),
+                    },
+                };
+                // No torrent would play, and the viewer did not ask for one in particular.
+                if pinned || !matches!(resolution, Resolution::Unavailable { .. }) {
+                    return resolution;
+                }
+                link_resolution(&wanted.id, None, &failed)
+                    .await
+                    .unwrap_or(resolution)
+            },
+            cx,
+        );
+    }
+
+    fn await_resolution(
+        &mut self,
+        resolution: impl Future<Output = Resolution> + Send + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        let handle = runtime::spawn(resolution);
         self.resolving = Some(AbortOnDrop(handle.abort_handle()));
         cx.spawn(async move |page, cx| {
             let Ok(resolution) = handle.await else { return };
@@ -1852,6 +1887,10 @@ impl WatchPage {
             .as_ref()
             .map(|stream| stream.selection_id())
             .filter(|hash| !hash.is_empty());
+        // A download link is played, not saved: the library keeps torrents.
+        if release.as_deref().is_some_and(links::is_link) {
+            return None;
+        }
         Some(icon_button(
             "watch-save",
             IconName::ArrowDownToLine,
@@ -2472,6 +2511,20 @@ impl Render for WatchPage {
                 )
             })
     }
+}
+
+/// A download link, played by the player itself. It has no torrent, like a saved copy.
+async fn link_resolution(id: &str, only: Option<&str>, skip: &[String]) -> Option<Resolution> {
+    let link = links::first(id, only, skip).await?;
+    Some(Resolution::Ready {
+        url: link.url,
+        release: link.title,
+        stream: StreamId {
+            info_hash: String::new(),
+            file_index: 0,
+            selection: Some(link.id),
+        },
+    })
 }
 
 fn chosen_plan(plan: &Plan, selection: &str) -> Option<Plan> {

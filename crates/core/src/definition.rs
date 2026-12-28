@@ -538,6 +538,40 @@ impl MapperDef {
 // Subtitles
 // ---------------------------------------------------------------------------------------------
 
+/// A Stremio addon that lists direct download links for the episodes of a series.
+#[derive(Debug, Clone, Deserialize)]
+pub struct LinkDef {
+    pub id: String,
+    pub name: String,
+    /// The addon's address, with `{imdb}`, `{season}` and `{episode}` where those go.
+    pub url: String,
+    /// The only hosts a link may be on. A subdomain of one counts.
+    pub files: Vec<String>,
+}
+
+impl LinkDef {
+    pub fn check(&self) -> anyhow::Result<()> {
+        ensure!(!self.id.is_empty(), "a link source has no id");
+        ensure!(self.url.starts_with("https://"), "the address is not HTTPS");
+        ensure!(
+            ["{imdb}", "{season}", "{episode}"]
+                .iter()
+                .all(|hole| self.url.contains(hole)),
+            "the address needs {{imdb}}, {{season}} and {{episode}}"
+        );
+        ensure!(
+            (1..=16).contains(&self.files.len()),
+            "needs between 1 and 16 file hosts"
+        );
+        for host in &self.files {
+            // A bare "com" would allow every host under it.
+            ensure!(host.contains('.'), "\"{host}\" is not a host name");
+            check_bare_host(host)?;
+        }
+        Ok(())
+    }
+}
+
 /// One source of subtitle files: where it is, how to ask it for the subtitles of an episode or
 /// a film, and how to read the answer. The holes of the request: `{imdb}`, `{season}`,
 /// `{episode}`, `{term}` (the title) and `{year}`.

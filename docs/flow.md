@@ -973,3 +973,20 @@ Edge cases:
 2. Check the server: `aws lightsail get-instance-metric-data` for `StatusCheckFailed` on `konflix` in `us-east-1`. If it is failing, run `aws lightsail reboot-instance --instance-name konflix --region us-east-1`. The containers start by themselves in under a minute.
 3. Find the cause on the server: `journalctl -b -1 | grep -E "Out of memory|Could not set"`.
 4. If a container is over its memory limit, it is killed and started again by itself. People see one failed load or a stream that stops, and a retry works. `journalctl -k | grep oom` shows it.
+
+## Playing an episode that has no torrent
+
+1. Play is pressed. The torrents are searched and tried first, as for any episode.
+2. Nothing plays, so `links::find` (`crates/core/src/links.rs`) asks each addon in `links` for that series, season and episode. It keeps video files with that episode in their name, on a listed host: 1080p first, then 720p, 4K last.
+3. The first one that answers a one byte range request is used.
+   - Website: `LinkSource` in `apps/server/src/play.rs` reads it through `Origin::Link` and converts it.
+   - Desktop: `link_resolution` in `apps/desktop/src/watch.rs` gives the address to the player.
+   - TV: `download_link` in `crates/tv-ffi/src/lib.rs` gives it to the player.
+
+What can go wrong:
+
+- **The addon does not answer in 20 seconds:** the viewer sees the usual "no source found". Trying again asks again.
+- **A file host refuses a link:** the next link is tried.
+- **The link stops working or will not play:** "try another" skips it by its id (`link:` and the file name), which stays the same when the address changes.
+- **Two hosts with the same file name** share one id, so "try another" skips both.
+- **Watch party:** the host shares that id, and each guest asks the addon for its own address. A web guest of a web host finds its own.
