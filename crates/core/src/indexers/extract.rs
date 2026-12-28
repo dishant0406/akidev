@@ -1378,6 +1378,316 @@ mod tests {
     }
 
     #[test]
+    fn bitmagnet_reads_its_public_torznab_feed() {
+        let feed = include_str!("../../tests/fixtures/indexers/bitmagnet.xml");
+        let definition = json!({
+            "id": "bitmagnet",
+            "name": "Bitmagnet",
+            "kinds": ["series", "movie"],
+            "fanout": "per-title",
+            "min_interval_secs": 1,
+            "hosts": ["https://bitmagnetfortheweebs.midnightignite.me"],
+            "request": { "path": "/torznab/api" },
+            "response": {
+                "format": "rss",
+                "must_contain_term": true,
+                "fields": {
+                    "title": "title",
+                    "hash": "torznab:attr@infohash",
+                    "size": "torznab:attr@size",
+                    "seeders": "torznab:attr@seeders"
+                }
+            }
+        });
+        let found =
+            run_definition_text("bitmagnet", definition.clone(), feed, "India's Got Latent");
+        assert_eq!(found.len(), 3);
+        assert_eq!(found[0].title, "India's Got Latent - S02 - 1080p FK99");
+        assert_eq!(
+            found[0].info_hash,
+            "fcd2029df39a5c50ab90eede1c4f1205415dd839"
+        );
+        assert_eq!(found[0].size_bytes, Some(17_064_243_365));
+        assert_eq!(found[0].seeders, Some(3));
+        assert_eq!(found[0].source, "bitmagnet");
+        // A row that does not hold the searched title is dropped.
+        assert!(run_definition_text("bitmagnet", definition, feed, "Other Show").is_empty());
+    }
+
+    #[test]
+    fn torrentclaw_reads_its_stremio_addon() {
+        let body = include_str!("../../tests/fixtures/indexers/torrentclaw.json");
+        let definition = json!({
+            "id": "torrentclaw",
+            "name": "TorrentClaw",
+            "kinds": ["series", "movie"],
+            "fanout": "once",
+            "hosts": ["https://torrentclaw.com"],
+            "request": { "path": "/api/stremio/stream/series/{imdb}:{season}:{episode}.json" },
+            "response": {
+                "format": "json",
+                "rows": "streams",
+                "fields": {
+                    "title": "behaviorHints.filename",
+                    "hash": "infoHash",
+                    "size": "behaviorHints.videoSize",
+                    "seeders": { "regex": { "from": "title", "pattern": "👤\\s*([0-9]+)" } }
+                }
+            }
+        });
+        let found = run_definition_text("torrentclaw", definition, body, "India's Got Latent");
+        // The last stream is the unarr notice and has no hash.
+        assert_eq!(found.len(), 4);
+        assert_eq!(
+            found[0].title,
+            "India's Got Latent - S01E01-E12 - 1080p FK99"
+        );
+        assert_eq!(
+            found[0].info_hash,
+            "189c9398dc02db6493c9455fe749ca14a09d22e1"
+        );
+        assert_eq!(found[0].size_bytes, Some(496_238_592));
+        assert_eq!(found[0].seeders, Some(4));
+        assert_eq!(found[0].source, "torrentclaw");
+    }
+
+    #[test]
+    fn meteor_reads_its_stremio_addon_and_leaves_unknown_seeders_unknown() {
+        let body = include_str!("../../tests/fixtures/indexers/meteor.json");
+        let definition = json!({
+            "id": "meteor",
+            "name": "Meteor",
+            "kinds": ["series", "movie"],
+            "fanout": "once",
+            "hosts": ["https://meteorfortheweebs.midnightignite.me"],
+            "request": { "path": "/stream/series/{imdb}:{season}:{episode}.json" },
+            "response": {
+                "format": "json",
+                "rows": "streams",
+                "fields": {
+                    "title": "behaviorHints.filename",
+                    "hash": "infoHash",
+                    "file_idx": "fileIdx",
+                    "size": "behaviorHints.videoSize",
+                    "seeders": { "regex": { "from": "description", "pattern": "👥\\s*([0-9]+)" } }
+                }
+            }
+        });
+        let found = run_definition_text("meteor", definition, body, "India's Got Latent");
+        assert_eq!(found.len(), 5);
+        assert_eq!(
+            found[0].title,
+            "India's Got Latent - S01E01 - EP 01 ft. raftaarmusic [2160p].mkv"
+        );
+        assert_eq!(
+            found[0].info_hash,
+            "7a4d829e61ad90672e26904580fe6f705b41745d"
+        );
+        assert_eq!(found[0].file_idx, Some(0));
+        assert_eq!(found[0].size_bytes, Some(2_457_610_233));
+        assert_eq!(found[0].seeders, Some(7));
+        // A description without a seeders line must not become zero.
+        assert_eq!(found[1].seeders, None);
+    }
+
+    #[test]
+    fn comet_reads_its_stremio_addon() {
+        let body = include_str!("../../tests/fixtures/indexers/comet.json");
+        let definition = json!({
+            "id": "comet",
+            "name": "Comet",
+            "kinds": ["series", "movie"],
+            "fanout": "once",
+            "hosts": ["https://comet.feels.legal"],
+            "request": { "path": "/stream/series/{imdb}:{season}:{episode}.json" },
+            "response": {
+                "format": "json",
+                "rows": "streams",
+                "fields": {
+                    "title": "behaviorHints.filename",
+                    "hash": "infoHash",
+                    "file_idx": "fileIdx",
+                    "size": "behaviorHints.videoSize",
+                    "seeders": { "regex": { "from": "description", "pattern": "👤\\s*([0-9]+)" } }
+                }
+            }
+        });
+        let found = run_definition_text("comet", definition, body, "India's Got Latent");
+        assert_eq!(found.len(), 6);
+        assert_eq!(
+            found[0].title,
+            "India's Got Latent (2024) COMPLETE + Featurettes (2160p Youtube AAC 5.1 AV1 S.K.1)"
+        );
+        assert_eq!(
+            found[0].info_hash,
+            "f64de47738619e9a5ddbe78a752089e5a5f099aa"
+        );
+        assert_eq!(found[0].file_idx, None);
+        assert_eq!(found[0].size_bytes, Some(60_865_841_366));
+        assert_eq!(found[0].seeders, None);
+        // The row whose description carries "👤 7" reports seven seeders and its file index.
+        assert_eq!(
+            found[3].info_hash,
+            "7a4d829e61ad90672e26904580fe6f705b41745d"
+        );
+        assert_eq!(found[3].file_idx, Some(0));
+        assert_eq!(found[3].seeders, Some(7));
+        assert_eq!(found[3].size_bytes, Some(2_457_610_233));
+    }
+
+    #[test]
+    fn mediafusion_reads_its_stremio_addon() {
+        let body = include_str!("../../tests/fixtures/indexers/mediafusion.json");
+        let definition = json!({
+            "id": "mediafusion",
+            "name": "MediaFusion",
+            "kinds": ["series", "movie"],
+            "fanout": "once",
+            "hosts": ["https://mediafusionfortheweebs.midnightignite.me"],
+            "request": { "path": "/stream/series/{imdb}:{season}:{episode}.json" },
+            "response": {
+                "format": "json",
+                "rows": "streams",
+                "fields": {
+                    "title": "behaviorHints.filename",
+                    "hash": "infoHash",
+                    "file_idx": "fileIdx",
+                    "size": "behaviorHints.videoSize"
+                }
+            }
+        });
+        let found = run_definition_text("mediafusion", definition, body, "India's Got Latent");
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            found[0].title,
+            "Indias.Got.Latent.S01E01.1080p.SDR.WEB-DL.VP9.Hindi.Opus.2.0.mp4"
+        );
+        assert_eq!(
+            found[0].info_hash,
+            "e9261eb21204c9d10567b83e5e3b1e2fd108bd00"
+        );
+        assert_eq!(found[0].file_idx, Some(10));
+        assert_eq!(found[0].size_bytes, Some(20_355_046_291));
+        assert_eq!(found[0].seeders, None);
+    }
+
+    #[test]
+    fn stremthru_torz_reads_its_torznab_feed() {
+        let feed = include_str!("../../tests/fixtures/indexers/stremthru-torz.xml");
+        let definition = json!({
+            "id": "stremthru-torz",
+            "name": "StremThru Torz",
+            "kinds": ["series", "movie"],
+            "fanout": "once",
+            "hosts": ["https://stremthrufortheweebs.midnightignite.me"],
+            "request": { "path": "/v0/torznab/api" },
+            "response": {
+                "format": "rss",
+                "fields": {
+                    "title": "title",
+                    "hash": { "coalesce": ["torznab:attr@infohash", { "magnet_hash": "torznab:attr@magneturl" }] },
+                    "magnet": "torznab:attr@magneturl",
+                    "size": "torznab:attr@size",
+                    "seeders": "torznab:attr@seeders"
+                }
+            }
+        });
+        let found = run_definition_text("stremthru-torz", definition, feed, "x");
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].title, "India's Got Latent (2024)");
+        assert_eq!(
+            found[0].info_hash,
+            "c735c932099fbbf907f14ff87e4ebeac058734f0"
+        );
+        assert_eq!(found[0].size_bytes, Some(61_274_419_008));
+        assert_eq!(found[0].seeders, Some(1));
+    }
+
+    #[test]
+    fn torrentgalaxy_and_therarbg_read_their_rss_search() {
+        for (id, feed) in [
+            (
+                "torrentgalaxy",
+                include_str!("../../tests/fixtures/indexers/torrentgalaxy.xml"),
+            ),
+            (
+                "therarbg",
+                include_str!("../../tests/fixtures/indexers/therarbg.xml"),
+            ),
+        ] {
+            let definition = json!({
+                "id": id,
+                "name": id,
+                "kinds": ["series", "movie"],
+                "fanout": "per-title",
+                "hosts": ["https://example.com"],
+                "request": { "path": "/api/rss/search/" },
+                "response": {
+                    "format": "rss",
+                    "fields": {
+                        "title": "title",
+                        "hash": { "magnet_hash": "enclosure@url" },
+                        "magnet": "enclosure@url",
+                        "size": { "regex": { "from": "description", "pattern": "(?i)^([0-9.]+\\s*(?:KB|MB|GB|TB))" } },
+                        "seeders": { "regex": { "from": "description", "pattern": "-\\s*([0-9]+)\\s+seeders" } }
+                    }
+                }
+            });
+            let found = run_definition_text(id, definition, feed, "Comicstaan");
+            assert_eq!(found.len(), 15, "{id}");
+            assert_eq!(
+                found[0].title,
+                "Comicstaan Semma Comedy Pa S01 2020 540p AMZN WEB DL DDP2 0 H 265 Telly",
+                "{id}"
+            );
+            assert_eq!(
+                found[0].info_hash, "0181079965fb0ef10168254c4610147e0c5025dc",
+                "{id}"
+            );
+            assert_eq!(found[0].size_bytes, Some(4_617_089_843), "{id}");
+            assert_eq!(found[0].seeders, Some(0), "{id}");
+        }
+    }
+
+    #[test]
+    fn bt4g_reads_its_rss_search_and_its_size_line() {
+        let feed = include_str!("../../tests/fixtures/indexers/bt4g.xml");
+        let definition = json!({
+            "id": "bt4g",
+            "name": "BT4G",
+            "kinds": ["series", "movie"],
+            "fanout": "per-title",
+            "hosts": ["https://bt4gprx.com"],
+            "request": { "path": "/search" },
+            "response": {
+                "format": "rss",
+                "must_contain_term": true,
+                "fields": {
+                    "title": "title",
+                    "hash": { "magnet_hash": "link" },
+                    "magnet": "link",
+                    "size": { "regex": { "from": "description", "pattern": "(?i)<br>\\s*([0-9.]+\\s*[KMGT]B)\\s*<br>" } }
+                }
+            }
+        });
+        let found = run_definition_text("bt4g", definition.clone(), feed, "Comicstaan");
+        assert_eq!(found.len(), 15);
+        assert_eq!(
+            found[0].title,
+            "Comicstaan S01 EP 01-04 1080p AmazonDL AVC DD 5.1 Audio MSUBS Team Jio Exclusive"
+        );
+        assert_eq!(
+            found[0].info_hash,
+            "b767580e4d519f114bb14244e4958960f32747a4"
+        );
+        assert_eq!(found[0].size_bytes, Some(15_118_284_882));
+        // BT4G reports no seeder counts.
+        assert_eq!(found[0].seeders, None);
+        // must_contain_term drops a feed whose titles do not hold the searched title.
+        assert!(run_definition_text("bt4g", definition, feed, "Other Show").is_empty());
+    }
+
+    #[test]
     fn rss_attributes_are_read_under_tag_at_attribute() {
         let items = rss_items(
             "<rss><item><title>t</title><enclosure url=\"u\" length=\"5\"/>\

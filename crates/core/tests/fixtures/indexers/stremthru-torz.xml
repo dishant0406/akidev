@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:torznab="http://torznab.com/schemas/2015/feed" version="2.0">
+ <channel>
+  <title>StremThru</title>
+  <description>StremThru Torznab</description>
+  <item>
+   <category>Movies</category>
+   <enclosure url="magnet:?xt=urn:btih:c735c932099fbbf907f14ff87e4ebeac058734f0" length="61274419008" type="application/x-bittorrent;x-scheme-handler/magnet"></enclosure>
+   <guid>c735c932099fbbf907f14ff87e4ebeac058734f0</guid>
+   <link>magnet:?xt=urn:btih:c735c932099fbbf907f14ff87e4ebeac058734f0</link>
+   <pubDate>Wed, 08 Jul 2026 11:29:11 +0000</pubDate>
+   <title>India&#39;s Got Latent (2024)</title>
+   <torznab:attr name="category" value="2000"></torznab:attr>
+   <torznab:attr name="imdb" value="33094114"></torznab:attr>
+   <torznab:attr name="infohash" value="c735c932099fbbf907f14ff87e4ebeac058734f0"></torznab:attr>
+   <torznab:attr name="magneturl" value="magnet:?xt=urn:btih:c735c932099fbbf907f14ff87e4ebeac058734f0"></torznab:attr>
+   <torznab:attr name="leechers" value="4"></torznab:attr>
+   <torznab:attr name="seeders" value="1"></torznab:attr>
+   <torznab:attr name="size" value="61274419008"></torznab:attr>
+   <torznab:attr name="year" value="2024"></torznab:attr>
+  </item>
+  <item>
+   <category>TV</category>
+   <enclosure url="magnet:?xt=urn:btih:abee34aaae1dae05b4ef9e841e730a77fd779296" length="413174469" type="application/x-bittorrent;x-scheme-handler/magnet"></enclosure>
+   <guid>abee34aaae1dae05b4ef9e841e730a77fd779296</guid>
+   <link>magnet:?xt=urn:btih:abee34aaae1dae05b4ef9e841e730a77fd779296</link>
+   <pubDate>Mon, 27 Jul 2026 22:37:10 +0000</pubDate>
+   <title>noname</title>
+   <torznab:attr name="category" value="5000"></torznab:attr>
+   <torznab:attr name="imdb" value="33094114"></torznab:attr>
+   <torznab:attr name="infohash" value="abee34aaae1dae05b4ef9e841e730a77fd779296"></torznab:attr>
+   <torznab:attr name="magneturl" value="magnet:?xt=urn:btih:abee34aaae1dae05b4ef9e841e730a77fd779296"></torznab:attr>
+   <torznab:attr name="size" value="413174469"></torznab:attr>
+  </item>
+ </channel>
+</rss>

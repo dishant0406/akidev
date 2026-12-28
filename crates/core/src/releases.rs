@@ -1183,8 +1183,18 @@ pub fn rank_series_releases_by(
     let year_matches: Vec<Release> = releases
         .iter()
         .filter(|release| {
+            // A file that names this season and episode is not claiming to be a film
+            // made in that year. Long-running shows carry the season's air year in the
+            // file name ("Koffee.With.Karan.(2026).S09E08...") while the catalogue's
+            // year is the first season's (2004), so the year guard would drop it.
+            let names_episode = parse_episode(&release.title) == Some(episode)
+                && season.is_none_or(|season| parse_season(&release.title) == Some(season));
             let named = matching_title_year(&release.title, &titles);
-            !is_likely_movie(&release.title) || year.is_none() || named.is_none() || named == year
+            names_episode
+                || !is_likely_movie(&release.title)
+                || year.is_none()
+                || named.is_none()
+                || named == year
         })
         .cloned()
         .collect();
@@ -2371,6 +2381,44 @@ mod tests {
                 Some(2012),
             )),
             ["right"]
+        );
+    }
+
+    #[test]
+    fn a_named_episode_keeps_the_year_of_its_season() {
+        // The file name carries the season's air year (2026); the catalogue's year is
+        // the first season's (2004). It still names S09E08, so it is the episode asked for.
+        let later = release(
+            "Koffee.With.Karan.(2026).S09E08.Sharvari.1080p.WEB-DL.H264-DUS.mkv",
+            1,
+            "ep",
+        );
+        assert_eq!(
+            hashes(&rank_series_releases_by(
+                &[later],
+                8,
+                "Koffee with Karan",
+                &strings(&["Koffee with Karan"]),
+                Some(9),
+                true,
+                None,
+                Some(2004),
+            )),
+            ["ep"]
+        );
+        // A pack with no episode marker still has to match the series year.
+        assert!(
+            rank_series_releases_by(
+                &[release("Show (2011) Complete 1080p", 10, "wrong")],
+                1,
+                "Show",
+                &[],
+                Some(1),
+                true,
+                None,
+                Some(2012),
+            )
+            .is_empty()
         );
     }
 

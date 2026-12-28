@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:torznab="http://torznab.com/schemas/2015/feed">
+  <channel>
+    <title>bitmagnet</title>
+    <pubDate>Mon, 01 Jan 0001 00:00:00 +0000</pubDate>
+    <lastBuildDate>Mon, 01 Jan 0001 00:00:00 +0000</lastBuildDate>
+    <response xmlns="http://www.newznab.com/DTD/2010/feeds/attributes/"></response>
+    <item>
+      <title>India&#39;s Got Latent - S02 - 1080p FK99</title>
+      <guid>fcd2029df39a5c50ab90eede1c4f1205415dd839</guid>
+      <pubDate>Fri, 04 Dec 2026 00:57:28 +1000</pubDate>
+      <category>tv_show</category>
+      <size>17064243365</size>
+      <enclosure url="magnet:?xt=urn:btih:fcd2029df39a5c50ab90eede1c4f1205415dd839&amp;dn=India%27s+Got+Latent+-+S02+-+1080p+FK99&amp;xl=17064243365" length="17064243365" type="application/x-bittorrent;x-scheme-handler/magnet"></enclosure>
+      <torznab:attr name="infohash" value="fcd2029df39a5c50ab90eede1c4f1205415dd839"></torznab:attr>
+      <torznab:attr name="magneturl" value="magnet:?xt=urn:btih:fcd2029df39a5c50ab90eede1c4f1205415dd839&amp;dn=India%27s+Got+Latent+-+S02+-+1080p+FK99&amp;xl=17064243365"></torznab:attr>
+      <torznab:attr name="category" value="5000"></torznab:attr>
+      <torznab:attr name="size" value="17064243365"></torznab:attr>
+      <torznab:attr name="publishdate" value="Fri, 04 Dec 2026 00:57:28 +1000"></torznab:attr>
+      <torznab:attr name="seeders" value="3"></torznab:attr>
+      <torznab:attr name="leechers" value="4"></torznab:attr>
+      <torznab:attr name="peers" value="7"></torznab:attr>
+      <torznab:attr name="year" value="2024"></torznab:attr>
+      <torznab:attr name="season" value="2"></torznab:attr>
+      <torznab:attr name="tmdb" value="262838"></torznab:attr>
+      <torznab:attr name="imdb" value="33094114"></torznab:attr>
+    </item>
+    <item>
+      <title>India&#39;s Got Latent - S01 - 1080p FK99</title>
+      <guid>189c9398dc02db6493c9455fe749ca14a09d22e1</guid>
+      <pubDate>Sat, 05 Dec 2026 17:55:02 +1000</pubDate>
+      <category>tv_show</category>
+      <size>10828502938</size>
+      <enclosure url="magnet:?xt=urn:btih:189c9398dc02db6493c9455fe749ca14a09d22e1&amp;dn=India%27s+Got+Latent+-+S01+-+1080p+FK99&amp;xl=10828502938" length="10828502938" type="application/x-bittorrent;x-scheme-handler/magnet"></enclosure>
+      <torznab:attr name="infohash" value="189c9398dc02db6493c9455fe749ca14a09d22e1"></torznab:attr>
+      <torznab:attr name="magneturl" value="magnet:?xt=urn:btih:189c9398dc02db6493c9455fe749ca14a09d22e1&amp;dn=India%27s+Got+Latent+-+S01+-+1080p+FK99&amp;xl=10828502938"></torznab:attr>
+      <torznab:attr name="category" value="5000"></torznab:attr>
+      <torznab:attr name="size" value="10828502938"></torznab:attr>
+      <torznab:attr name="publishdate" value="Sat, 05 Dec 2026 17:55:02 +1000"></torznab:attr>
+      <torznab:attr name="seeders" value="3"></torznab:attr>
+      <torznab:attr name="leechers" value="6"></torznab:attr>
+      <torznab:attr name="peers" value="9"></torznab:attr>
+      <torznab:attr name="year" value="2024"></torznab:attr>
+      <torznab:attr name="season" value="1"></torznab:attr>
+      <torznab:attr name="tmdb" value="262838"></torznab:attr>
+      <torznab:attr name="imdb" value="33094114"></torznab:attr>
+    </item>
+    <item>
+      <title>India&#39;s Got Latent - S01 - 2160p FK99</title>
+      <guid>7a4d829e61ad90672e26904580fe6f705b41745d</guid>
+      <pubDate>Tue, 08 Dec 2026 23:36:26 +1000</pubDate>
+      <category>tv_show</category>
+      <size>37923087431</size>
+      <enclosure url="magnet:?xt=urn:btih:7a4d829e61ad90672e26904580fe6f705b41745d&amp;dn=India%27s+Got+Latent+-+S01+-+2160p+FK99&amp;xl=37923087431" length="37923087431" type="application/x-bittorrent;x-scheme-handler/magnet"></enclosure>
+      <torznab:attr name="infohash" value="7a4d829e61ad90672e26904580fe6f705b41745d"></torznab:attr>
+      <torznab:attr name="magneturl" value="magnet:?xt=urn:btih:7a4d829e61ad90672e26904580fe6f705b41745d&amp;dn=India%27s+Got+Latent+-+S01+-+2160p+FK99&amp;xl=37923087431"></torznab:attr>
+      <torznab:attr name="category" value="5000"></torznab:attr>
+      <torznab:attr name="size" value="37923087431"></torznab:attr>
+      <torznab:attr name="publishdate" value="Tue, 08 Dec 2026 23:36:26 +1000"></torznab:attr>
+      <torznab:attr name="seeders" value="2"></torznab:attr>
+      <torznab:attr name="leechers" value="3"></torznab:attr>
+      <torznab:attr name="peers" value="5"></torznab:attr>
+      <torznab:attr name="year" value="2024"></torznab:attr>
+      <torznab:attr name="season" value="1"></torznab:attr>
+      <torznab:attr name="tmdb" value="262838"></torznab:attr>
+      <torznab:attr name="imdb" value="33094114"></torznab:attr>
+    </item>
+  </channel>
+</rss>
