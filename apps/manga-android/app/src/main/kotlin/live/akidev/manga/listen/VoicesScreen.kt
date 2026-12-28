@@ -32,7 +32,6 @@ fun VoicesScreen() {
     val app = LocalApp.current
     val router = LocalRouter.current
     val model = app.readAloud
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     AkiPage(underTabBar = false, spacing = 16.dp) {
@@ -41,7 +40,7 @@ fun VoicesScreen() {
         items(model.models.size, key = { model.models[it].id }) { index ->
             val voice = model.models[index]
             val parts = listOf(voice.languages.joinToString(", ").uppercase(), Formatter.formatFileSize(context, voice.bytes.toLong()), voice.licence) + if (voice.commercial) emptyList() else listOf(Copy.Listen.notForCommercialUse)
-            AkiRow(voice.name, subtitle = parts.joinToString(" · ")) { Control(voice) { scope.launch { model.install(voice) } } }
+            AkiRow(voice.name, subtitle = parts.joinToString(" · ")) { Control(voice) { model.install(voice) } }
         }
         val current = model.current
         if (current != null && current.voices.isNotEmpty()) {
