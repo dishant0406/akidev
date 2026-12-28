@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   iphone:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +25,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: iphone
-      - run: xcodebuild -version; xcodebuild -showsdks | grep -i ios; brew install xcodegen
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"; xcodebuild -version; xcodebuild -showsdks | grep -i ios; brew install xcodegen
       # The folder holds only a generated file, so a fresh clone does not have it.
       - run: mkdir -p apps/manga-ios/Packages/AkiManga/Sources/AkiManga && bash apps/manga-ios/scripts/build-ffi.sh
       - name: Build the app for the simulator
