@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 
-// Counts each read of Akidev's source list. The app reads the list at every start, so this is a count of app starts
+// Counts each read of Akidev's source list. The app reads the list when it starts and when it comes back to the front, so this is a count of app opens
 // (only for people who added the list). The answer is the list itself, unchanged; the count is sent after it.
 const COUNTED = "/read/v1/index.json";
 

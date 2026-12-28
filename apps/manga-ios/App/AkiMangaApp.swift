@@ -90,7 +90,11 @@ struct AkiMangaApp: App {
                 }
                 .onChange(of: phase) { _, new in
                     if new == .background { AppDelegate.schedule() }
-                    if new == .active { Task { await model.refreshLibrary(); await model.resumeDownloads() } }
+                    if new == .active {
+                        // iOS keeps the app for days, so the check at its start alone would miss what the lists publish meanwhile.
+                        Task { await model.updateSources(force: false) }
+                        Task { await model.refreshLibrary(); await model.resumeDownloads() }
+                    }
                 }
         }
     }

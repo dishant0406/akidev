@@ -537,7 +537,7 @@ Android install (added 2026-12-04): if the app was missing, Chrome opens Google 
 
 ## Launch count by user agent (2026-12-07)
 
-1. An app starts and fetches `sources.akidev.live/read/v1/index.json` with the user agent `AkiManga/<version> (ios|android)`.
+1. An app starts, or comes back to the front ten minutes or more after its last check (since 2026-12-28), and fetches `sources.akidev.live/read/v1/index.json` with the user agent `AkiManga/<version> (ios|android)`.
 2. The Worker in `workers/sources-analytics` counts the request in PostHog (`sources_index_fetched`, random id per event, country and user agent only).
 3. Cloudflare analytics shows the same request. Filter by host, path `/read/v1/index.json` and `requestSource: eyeball`.
 
@@ -688,14 +688,19 @@ Crash reports: on Android, a crash goes to PostHog without its error message (`w
 
 Edge cases: if the person turns off "Share usage reports" in Settings, the wrapper stops all events, and feature flags still load. A build without a PostHog token never sends. To add an event: edit `content/analytics/events.json`, run `python3 content/analytics/generate.py`, call the new function. If someone sends a string name, `bash content/analytics/check-events.sh` fails.
 
-## Akidev's source list stays the same as the list (2026-12-14)
+## Installed sources follow their lists (2026-12-14, every list since 2026-12-28)
 
-What the person sees: the Sources tab always matches Akidev's list. A new source appears without a tap. A dropped source goes away.
+What the person sees: the Sources tab always matches the lists they added. A new source appears without a tap. A changed one is updated. A dropped source goes away.
 
-1. **When it runs.** At app start (the start-up task in `AppModel`, on both apps), on pull to refresh on the Sources tab, and when the Sources tab opens. The tab check is `updateSources(force: false)`, and it waits ten minutes after the last check. A pull and the start-up check always run.
-2. **The engine.** `Engine::update_sources` (`crates/manga-ffi/src/lib.rs`) reads the index of every added list with `repo::fetch_index`. A list that cannot be reached, or whose signature does not match, is skipped. For each list it updates the sources that have a newer version.
-3. **Akidev's own list.** If `is_akidev_list(base)` is true, `mirror_list` runs first:
+1. **When it runs.** At app start (the start-up task in `AppModel`, on both apps), when the app comes back to the front (`MainActivity.onStart` calls `cameToFront()` on Android, `scenePhase` becomes `.active` on iOS), on pull to refresh on the Sources tab, and when the Sources tab opens. Coming back and the tab use `updateSources(force: false)`, which waits ten minutes after the last check that reached a list. A pull and the start-up check always run.
+2. **The engine.** `Engine::update_sources` (`crates/manga-ffi/src/lib.rs`) reads the index of every added list with `repo::fetch_index`. A list that cannot be reached, whose signature does not match, or that is signed with another key than the first time, is skipped. If that is so for every list, the call fails, and the app does not count it as a check. For each list, in this order:
+   - `adopt`: an installed source that belongs to no list and whose file is byte for byte the one offered belongs to this list again (the list was removed and added back).
+   - `mirror_list`: what the list gained and dropped (step 3).
+   - A source that has a newer version, or the same version with another file hash, is installed again.
+   - `update_themes`: a theme with a newer version is downloaded, even when no source has a new version. It is not taken if an installed source would stop loading with it.
+3. **What a list gained and dropped.** `mirror_list`:
    - It stops at once if the list has no sources.
+   - The first look at Akidev's own list (`is_akidev_list(base)`) installs all of it. For any other list, `add_repo` records what it offers on the day it is added, so only what it gains later is installed. A list added before this version is recorded at its first check.
    - It reads the ids the list offered last time (`listing` row `akidev-list-seen`).
    - For each offered source that is not in that record, is not adult and is not installed, it calls `install_one`. If that fails, the id is not recorded, so the next sync tries again.
    - For each installed source that came from this list (`installed.repo` is the list address) and that the list no longer offers, it calls `remove_source`.
@@ -709,9 +714,9 @@ Edge cases:
 - **A source needs a newer app.** It is not installed, and it is tried again on the next sync. It installs after the app updates.
 - **Adult sources.** The sync never installs them. The iPhone app never lists them.
 - **A dropped source with series in the library.** The source is removed. The series stay in the library and History, but they cannot load chapters. The person can move them with Migrate, or delete them.
-- **The person removes Akidev's list.** `remove_repo` clears the record. Sources already installed stay, and they stop updating.
-
-Not covered by the sync: lists a person adds by link. They still update versions only.
+- **The person removes a list.** `remove_repo` clears its record. Sources already installed stay, and they stop updating until the list is added again.
+- **A source pasted by hand.** It is kept with its theme merged in, so its file never matches a list's. It is never updated or removed.
+- **Two lists offer the same source.** It follows the list it was installed from. If that list drops it, it is removed.
 
 
 ## Start-up: what runs, in order (2026-12-14)
@@ -761,7 +766,7 @@ Edge cases: if there is no `downloads` folder, the clean-up does nothing. If a c
 2. **A plain GET that is already in flight is shared.** If a second ask for the same address and headers arrives before the first one ends, it waits for the first answer. It sends nothing and takes no turn in the rate limit. If the first one fails, both askers get the same error. A POST is never shared. A GET that comes after the answer arrived is a new request.
 3. **Opening a series** (`SeriesModel.load` on Android, `SeriesView.load` on iOS) asks for the details and the chapters at once. For mangakatana, demonicscans and arenascans they are the same page, so the site is asked once. For the other sources they are two pages, and the second waits one gap.
 4. **A list of titles** (popular, new, search) waits at most 12 seconds (`LISTING_WAIT` in `crates/manga/src/source.rs`). After that it fails as "could not reach", and the app shows what it remembered. Details, chapters and pages wait up to 30 seconds.
-5. **The source list sync** (`Engine::update_sources`): it reads every added list at the same time. For each list the index and its signature are asked for together (`repo::fetch_index`). A list that is not reached or does not verify is skipped. Then, one list after another: `mirror_list` for Akidev's list, then the sources that have a newer version. New or newer sources are installed together (`install_together`). Their themes come first, each once, and only the ones the phone does not have byte for byte (`ensure_themes`).
+5. **The source list sync** (`Engine::update_sources`): it reads every added list at the same time. For each list the index and its signature are asked for together (`repo::fetch_index`). A list that is not reached or does not verify is skipped. Then, one list after another: `mirror_list`, then the sources that changed, then the themes that changed (see "Installed sources follow their lists"). New or newer sources are installed together (`install_together`). Their themes come first, each once, and only the ones the phone does not have byte for byte (`ensure_themes`).
 
 Edge cases: if one source in a group fails to install, the others still install. A failed new source is not recorded as seen, so the next sync tries it again. A theme that cannot be downloaded fails the sources that need it, and the error is the same as before. A list in a folder without a trailing slash gets no early signature request, and is read as before.
 

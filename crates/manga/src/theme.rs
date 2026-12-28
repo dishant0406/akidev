@@ -15,6 +15,11 @@ impl Themes {
         self.0.insert(name.to_string(), theme);
     }
 
+    /// The version of a theme that is here. `None`: it is not here, or says none.
+    pub fn version(&self, name: &str) -> Option<u64> {
+        self.0.get(name)?.get("version")?.as_u64()
+    }
+
     /// A definition with its `extends` chain merged in, as a document that stands alone: what is stored when
     /// a source is installed by hand, and what `resolve` reads. The definition's own fields win, so its id and
     /// version stay its own. Loading a document with no themes at all must still work.
