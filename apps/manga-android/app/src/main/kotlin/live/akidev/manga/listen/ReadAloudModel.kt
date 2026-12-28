@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -77,24 +78,27 @@ class ReadAloudModel(private val engine: Engine, private val prefs: Preferences,
         installed = engine.voicesInstalled()
     }
 
-    suspend fun install(model: VoiceModel) {
+    /** Downloads a model. The app does it, not the page: leaving the page does not end it. */
+    fun install(model: VoiceModel) {
         if (progress[model.id] != null) return
         progress[model.id] = 0.0
-        try {
-            engine.installVoice(REPOSITORY, model.id, object : VoiceProgress {
-                override fun update(done: ULong, total: ULong) {
-                    val fraction = if (total > 0u) done.toDouble() / total.toDouble() else 0.0
-                    scope.launch { if (progress[model.id] != null) progress[model.id] = fraction }
-                }
-            })
-            installed = engine.voicesInstalled()
-            Events.voiceInstalled(ok = true)
-            if (installed.size == 1) prefs.voiceModel = model.id
-        } catch (error: Exception) {
-            Events.voiceInstalled(ok = false)
-            failure = describe(error, Copy.Listen.couldNotDownloadVoice)
+        scope.launch {
+            try {
+                engine.installVoice(REPOSITORY, model.id, object : VoiceProgress {
+                    override fun update(done: ULong, total: ULong) {
+                        val fraction = if (total > 0u) done.toDouble() / total.toDouble() else 0.0
+                        scope.launch { if (progress[model.id] != null) progress[model.id] = fraction }
+                    }
+                })
+                installed = engine.voicesInstalled()
+                Events.voiceInstalled(ok = true)
+                if (installed.size == 1) prefs.voiceModel = model.id
+            } catch (error: Exception) {
+                Events.voiceInstalled(ok = false)
+                failure = describe(error, Copy.Listen.couldNotDownloadVoice)
+            }
+            progress.remove(model.id)
         }
-        progress.remove(model.id)
     }
 
     fun use(model: VoiceModel) {
@@ -163,6 +167,9 @@ class ReadAloudModel(private val engine: Engine, private val prefs: Preferences,
             engine.getVoiceChoice(model.id, voice.id)
             installed = engine.voicesInstalled()
             return true
+        } catch (stopped: CancellationException) {
+            // Not a failure: the person left the page.
+            throw stopped
         } catch (error: Exception) {
             failure = describe(error, Copy.Listen.couldNotDownloadVoice)
             return false

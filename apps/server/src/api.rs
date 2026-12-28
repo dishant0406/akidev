@@ -665,6 +665,7 @@ fn valid_play_body(
 }
 
 #[cfg(test)]
+#[allow(clippy::items_after_test_module)]
 mod play_request_tests {
     use super::*;
     use axum::body::Body;

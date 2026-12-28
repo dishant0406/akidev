@@ -81,18 +81,18 @@ jobs:
           PY
           ./gradlew :app:assembleRelease --console=plain
           mkdir -p ../../out
-          cp app/build/outputs/apk/release/app-release.apk ../../out/akidev-1.15-test.apk
+          cp app/build/outputs/apk/release/app-release.apk ../../out/akidev-1.16-voices-test.apk
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
-          "$tools/apksigner" verify --verbose ../../out/akidev-1.15-test.apk | head -8
-          "$tools/aapt2" dump badging ../../out/akidev-1.15-test.apk | grep -E "^package|^application-label:|native-code|sdkVersion|targetSdk"
-          "$tools/zipalign" -c -P 16 4 ../../out/akidev-1.15-test.apk && echo "aligned for 16 KB pages"
-          sha256sum ../../out/akidev-1.15-test.apk
+          "$tools/apksigner" verify --verbose ../../out/akidev-1.16-voices-test.apk | head -8
+          "$tools/aapt2" dump badging ../../out/akidev-1.16-voices-test.apk | grep -E "^package|^application-label:|native-code|sdkVersion|targetSdk"
+          "$tools/zipalign" -c -P 16 4 ../../out/akidev-1.16-voices-test.apk && echo "aligned for 16 KB pages"
+          sha256sum ../../out/akidev-1.16-voices-test.apk
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: akidev-1.15-test
-          path: out/akidev-1.15-test.apk
+          name: akidev-1.16-voices-test
+          path: out/akidev-1.16-voices-test.apk
           if-no-files-found: warn
           retention-days: 14
 
