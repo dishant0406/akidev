@@ -1355,3 +1355,45 @@ async fn a_page_that_came_up_short_is_topped_up_from_the_next() {
     assert_eq!(page.results.len(), 24);
     assert_eq!(asked.lock().unwrap().len(), 2);
 }
+
+/// Kitsu's list answers in twenties and rounds what it is asked to skip down to one. Asked from a
+/// row in between, the end of a page went missing: sixteen titles in every hundred and twenty.
+#[tokio::test]
+async fn no_title_is_missed_between_the_pages_of_a_service_that_rounds() {
+    let app = axum::Router::new().fallback(|uri: axum::http::Uri| async move {
+        let skip = uri
+            .path()
+            .split_once("skip=")
+            .and_then(|(_, rest)| rest.trim_end_matches(".json").parse::<usize>().ok())
+            .unwrap_or(0);
+        let start = skip / 20 * 20;
+        let rows: Vec<Value> = (start..start + 20)
+            .map(|n| {
+                serde_json::json!({
+                    "id": format!("kitsu:{}", n + 1),
+                    "name": format!("Title {n}"),
+                    "poster": "https://example.com/p.jpg",
+                    "animeType": "TV",
+                })
+            })
+            .collect();
+        axum::Json(serde_json::json!({ "metas": rows }))
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let mut kitsu = def("animekitsu");
+    kitsu.base_url = base;
+
+    let mut titles = Vec::new();
+    for page in 1..=11 {
+        let filters = filters(Some(Sort::Popularity), page, 24);
+        let page = super::list::list(&kitsu, Kind::Anime, &filters)
+            .await
+            .unwrap();
+        assert!(page.has_next);
+        titles.extend(page.results.into_iter().map(|media| media.title));
+    }
+    let expected: Vec<String> = (0..264).map(|n| format!("Title {n}")).collect();
+    assert_eq!(titles, expected);
+}

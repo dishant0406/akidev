@@ -32,6 +32,8 @@ struct Wanted<'a> {
     /// What is being asked for, for conditions that depend on it.
     active: Vec<String>,
     mode: Mode,
+    /// Rows at the front of the first answer that belong to the page before this one.
+    lead: usize,
 }
 
 impl<'a> Wanted<'a> {
@@ -65,12 +67,24 @@ impl<'a> Wanted<'a> {
             0 => paging.per_page,
             asked => asked.clamp(1, paging.max),
         };
+        let page = (filters.page as usize).max(1);
+        // A service whose pages are shorter than ours is asked from the start of one of its own
+        // pages, and the rows before ours are left out here. Kitsu's answers in twenties and rounds
+        // down what it is asked to skip: asked from row 96 it began at 80, so our fifth page ended
+        // at 104 while the sixth began at 120, and the sixteen titles between were never listed.
+        let lead = match (&paging.style, mode) {
+            (Style::Skip { size, .. }, Mode::Skip { windowed: false }) if *size < per_page => {
+                (page - 1) * per_page % *size
+            }
+            _ => 0,
+        };
         Wanted {
             filters,
-            page: (filters.page as usize).max(1),
+            page,
             per_page,
             active,
             mode,
+            lead,
         }
     }
 
@@ -86,7 +100,7 @@ pub async fn list(def: &ProviderDef, kind: Kind, filters: &Filters) -> anyhow::R
     let Some(list) = &def.list else {
         return Ok(Page::default());
     };
-    let wanted = Wanted::new(list, filters);
+    let mut wanted = Wanted::new(list, filters);
 
     // The requests: one, or for a skipping service several that cover a run of rows.
     let (scans, offset, step, rows_asked) = match (&list.paging.style, wanted.mode) {
@@ -95,8 +109,8 @@ pub async fn list(def: &ProviderDef, kind: Kind, filters: &Filters) -> anyhow::R
         }
         // One page is asked for when it holds enough; a short answer asks for one more (below).
         (Style::Skip { size, .. }, _) => (
-            wanted.per_page.div_ceil(*size),
-            (wanted.page - 1) * wanted.per_page,
+            (wanted.lead + wanted.per_page).div_ceil(*size),
+            (wanted.page - 1) * wanted.per_page - wanted.lead,
             *size,
             wanted.per_page,
         ),
@@ -109,14 +123,16 @@ pub async fn list(def: &ProviderDef, kind: Kind, filters: &Filters) -> anyhow::R
         _ => (1, 0, 0, wanted.per_page),
     };
     let ttl = Duration::from_secs(list.ttl_secs);
+    let (number, per_page) = (wanted.page, wanted.per_page);
+    let genre = wanted.genre().map(str::to_string);
     let ask = |indexes: std::ops::Range<usize>| {
         join_all(indexes.map(|index| {
             let mut asking = Asking::new(def, kind);
             asking.sort = filters.sort;
-            asking.page = wanted.page;
+            asking.page = number;
             asking.per_page = rows_asked;
             asking.skip = offset + index * step;
-            asking.genre = wanted.genre();
+            asking.genre = genre.as_deref();
             asking.year = filters.year;
             let request = asking.prepare(&list.request);
             async move {
@@ -138,12 +154,17 @@ pub async fn list(def: &ProviderDef, kind: Kind, filters: &Filters) -> anyhow::R
     // A run of pages with one failing is still a run: it is an error only when none came.
     let mut bodies = Vec::new();
     let mut failure = None;
-    keep(ask(0..scans).await, &mut bodies, &mut failure);
+    let answers = ask(0..scans).await;
+    // The rows to leave out are in the first answer, so without it there are none.
+    if !matches!(answers.first(), Some(Ok(Some(_)))) {
+        wanted.lead = 0;
+    }
+    keep(answers, &mut bodies, &mut failure);
     let mut page = shape(def, list, kind, &wanted, &bodies, now_ms());
     // A page of a skipping service that came up short once rows were left out (a date in the
     // future, a title twice) is topped up from the next page, which is not asked for otherwise.
     let skipping = matches!(wanted.mode, Mode::Skip { windowed: false });
-    if skipping && page.results.len() < wanted.per_page && page.has_next {
+    if skipping && page.results.len() < per_page && page.has_next {
         keep(ask(scans..scans + 1).await, &mut bodies, &mut failure);
         page = shape(def, list, kind, &wanted, &bodies, now_ms());
     }
@@ -200,6 +221,7 @@ fn shape<B: Borrow<Value>>(
         .iter()
         .flatten()
         .copied()
+        .skip(wanted.lead)
         .filter(|value| match &list.dedupe {
             Some(key) => evaluate(key, row(value)).is_some_and(|key| seen.insert(key)),
             None => true,
