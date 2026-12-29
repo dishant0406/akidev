@@ -3,18 +3,17 @@
 use super::disk;
 use crate::cache::{EMPTY_TTL, peek, put};
 use crate::calendar::now_ms;
-use crate::definition::{Check, Method, ProviderDef, ProviderRequest};
+use crate::definition::{Check, MAX_PAUSE_SECS, Method, ProviderDef, ProviderRequest};
 use crate::expression::{Env, Row, matches, scalar, select};
 use crate::http::{client, read_capped};
 use crate::model::{Kind, Sort};
-use crate::sources;
 use crate::template::Fill;
 use futures::FutureExt as _;
 use futures::future::{BoxFuture, Shared};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// A full day of a TV schedule is tens of megabytes of JSON; nothing legitimate is larger.
 const MAX_BYTES: usize = 32 << 20;
@@ -107,6 +106,10 @@ impl<'a> Asking<'a> {
             query,
             json,
             timeout: None,
+            pause: (self.def.pause_secs > 0).then(|| Pause {
+                provider: self.def.id.clone(),
+                time: Duration::from_secs(self.def.pause_secs),
+            }),
             code: self.def.code.as_ref().and_then(|export| {
                 Some(Code {
                     module: self.def.module.clone()?,
@@ -131,9 +134,66 @@ pub struct Prepared {
     json: Option<Value>,
     /// Gives up sooner than the client's own limit. Not part of what is asked, so not of the key.
     timeout: Option<Duration>,
+    /// Set when the service is to be left alone for a while after it refuses.
+    pause: Option<Pause>,
     /// Set when the provider's plugin brings code to make the request: its module and export, and the
     /// host the module may ask.
     code: Option<Code>,
+}
+
+/// How long to leave a provider alone after it refuses.
+#[derive(Clone)]
+struct Pause {
+    provider: String,
+    time: Duration,
+}
+
+/// The providers that refused lately, and when each may be asked again. A service that refuses is not
+/// helped by every visitor asking it again, and one that blocks for too many requests stays blocked.
+fn paused() -> &'static Mutex<HashMap<String, Instant>> {
+    static PAUSED: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
+    PAUSED.get_or_init(Default::default)
+}
+
+impl Pause {
+    /// An error while the provider is being left alone.
+    fn check(&self) -> anyhow::Result<()> {
+        let mut paused = paused().lock().unwrap();
+        match paused.get(&self.provider) {
+            Some(until) if *until > Instant::now() => {
+                anyhow::bail!("it refused lately and is left alone for now")
+            }
+            Some(_) => {
+                paused.remove(&self.provider);
+                Ok(())
+            }
+            None => Ok(()),
+        }
+    }
+
+    /// Starts the pause if this answer is a refusal. A time the service names itself wins.
+    fn note(&self, response: &reqwest::Response) {
+        use reqwest::StatusCode;
+        let status = response.status();
+        if status != StatusCode::FORBIDDEN && status != StatusCode::TOO_MANY_REQUESTS {
+            return;
+        }
+        let asked = response
+            .headers()
+            .get(reqwest::header::RETRY_AFTER)
+            .and_then(|value| value.to_str().ok()?.trim().parse::<u64>().ok())
+            .map(|secs| Duration::from_secs(secs.clamp(1, MAX_PAUSE_SECS)));
+        let time = asked.unwrap_or(self.time);
+        tracing::warn!(
+            "[providers] {} refused with {status}: not asked again for {}s",
+            self.provider,
+            time.as_secs()
+        );
+        paused()
+            .lock()
+            .unwrap()
+            .insert(self.provider.clone(), Instant::now() + time);
+    }
 }
 
 /// A provider's code, as `send` needs it.
@@ -168,15 +228,12 @@ impl Prepared {
     }
 
     fn key(&self, provider: &str) -> String {
-        // The definitions' version is part of it, so an update is not answered from an answer
-        // read with the old one.
+        // What is kept is the service's own answer, read again each time, so it is good for any version
+        // of the definitions that asks the same thing. The version rises with each publish, and
+        // with it in the key every kept answer was lost and asked for again.
         format!(
-            "{provider}:v{}:{:?}:{}:{:?}:{:?}",
-            sources::current().version,
-            self.method,
-            self.url,
-            self.query,
-            self.json
+            "{provider}:{:?}:{}:{:?}:{:?}",
+            self.method, self.url, self.query, self.json
         )
     }
 }
@@ -289,6 +346,9 @@ async fn send(
             .map_err(|_| anyhow::anyhow!("the plugin's code took too long"))??;
         (reqwest::StatusCode::OK, answer)
     } else {
+        if let Some(pause) = &request.pause {
+            pause.check()?;
+        }
         let builder = match request.method {
             Method::Get => client().get(&request.url),
             Method::Post => client().post(&request.url),
@@ -301,6 +361,9 @@ async fn send(
             builder = builder.timeout(timeout);
         }
         let response = builder.send().await?;
+        if let Some(pause) = &request.pause {
+            pause.note(&response);
+        }
         let status = response.status();
         if status == reqwest::StatusCode::NOT_FOUND {
             return Ok(None);
@@ -439,6 +502,7 @@ mod tests {
             query: vec![("t".to_string(), url.to_string())],
             json: None,
             timeout: None,
+            pause: None,
             code: None,
         }
     }
@@ -455,6 +519,52 @@ mod tests {
         )
         .await
         .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_service_that_refuses_is_left_alone_for_a_while() {
+        use axum::{Router, http::StatusCode, routing::get};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let hits = Arc::new(AtomicUsize::new(0));
+        let counted = hits.clone();
+        let app = Router::new().route(
+            "/{status}",
+            get(
+                move |axum::extract::Path(status): axum::extract::Path<u16>| {
+                    let counted = counted.clone();
+                    async move {
+                        counted.fetch_add(1, Ordering::SeqCst);
+                        StatusCode::from_u16(status).unwrap()
+                    }
+                },
+            ),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let ask = async |provider: &str, status: u16, time: Duration| {
+            let mut asked = request(&format!("{base}/{status}"));
+            asked.pause = Some(Pause {
+                provider: provider.into(),
+                time,
+            });
+            let error = send(asked, None, Kind::Anime).await.unwrap_err();
+            (error.to_string(), hits.swap(0, Ordering::SeqCst))
+        };
+        let hour = Duration::from_secs(3600);
+
+        assert_eq!(ask("pause-a", 403, hour).await.1, 1);
+        let (error, asked) = ask("pause-a", 200, hour).await;
+        assert!(error.contains("left alone"), "{error}");
+        assert_eq!(asked, 0);
+        // Another provider is not held up by it.
+        assert_eq!(ask("pause-b", 429, hour).await.1, 1);
+        assert_eq!(ask("pause-b", 429, hour).await.1, 0);
+        // An outage is not a refusal, and a pause ends.
+        assert_eq!(ask("pause-c", 500, hour).await.1, 1);
+        assert_eq!(ask("pause-c", 500, hour).await.1, 1);
+        assert_eq!(ask("pause-d", 403, Duration::ZERO).await.1, 1);
+        assert_eq!(ask("pause-d", 403, Duration::ZERO).await.1, 1);
     }
 
     #[tokio::test]

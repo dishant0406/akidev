@@ -9,8 +9,6 @@ use crate::model::{Detail, Kind};
 use serde_json::Value;
 use std::time::Duration;
 
-const TTL: Duration = Duration::from_secs(10 * 60);
-
 /// The title, or `None` when the service does not have it or its id is not one the service has.
 pub async fn detail(
     def: &ProviderDef,
@@ -18,6 +16,7 @@ pub async fn detail(
     provider_id: &str,
 ) -> anyhow::Result<Option<Detail>> {
     let detail = &def.detail;
+    let ttl = Duration::from_secs(detail.ttl_secs);
     if let Some(valid) = &detail.id_pattern
         && !pattern(valid)?.is_match(provider_id)
     {
@@ -33,7 +32,7 @@ pub async fn detail(
         kind,
         request,
         detail.check.as_ref(),
-        TTL,
+        ttl,
         &detail.root,
         true,
     )
@@ -61,7 +60,7 @@ pub async fn detail(
             kind,
             request,
             list.check.as_ref(),
-            TTL,
+            ttl,
             &list.rows,
             false,
         )

@@ -720,6 +720,15 @@ pub struct ProviderDef {
     /// these hosts (an entry matches that host and its subdomains), because the address comes from an answer.
     #[serde(default)]
     pub image_hosts: Vec<String>,
+    /// How an id of the kind's chain is written for this provider, when it is a backup (see
+    /// `Sources::backups`) that can find a title by it: `anilist:{id}`. Without it a backup is not asked
+    /// for a title of the chain.
+    #[serde(default)]
+    pub chain_id: Option<String>,
+    /// After the service refuses a request (403 or 429) it is left alone for this long, and what is asked
+    /// meanwhile fails at once. 0, the default, asks again every time.
+    #[serde(default)]
+    pub pause_secs: u64,
     /// The export of the plugin's module that makes this provider's requests and answers with the JSON its
     /// definitions read (see `code.rs`). Only a plugin can bring one.
     #[serde(default)]
@@ -981,6 +990,9 @@ pub struct SearchDef {
 #[derive(Debug, Clone, Deserialize)]
 pub struct DetailDef {
     pub request: ProviderRequest,
+    /// How long an answer is reused.
+    #[serde(default = "ten_minutes")]
+    pub ttl_secs: u64,
     /// The ids the service has, as a pattern. Anything else is not asked for: the title is not
     /// there.
     #[serde(default)]
@@ -1113,7 +1125,22 @@ impl ProviderDef {
             );
         }
 
+        ensure!(
+            self.chain_id
+                .as_ref()
+                .is_none_or(|text| text.matches("{id}").count() == 1),
+            "the chain id does not hold one {{id}}"
+        );
+        ensure!(
+            self.pause_secs <= MAX_PAUSE_SECS,
+            "it is left alone for too long"
+        );
+
         let detail = &self.detail;
+        ensure!(
+            detail.ttl_secs <= MAX_TTL_SECS,
+            "a title is reused for too long"
+        );
         if let Some(pattern) = &detail.id_pattern {
             crate::expression::pattern(pattern)?;
         }
@@ -1241,6 +1268,9 @@ impl ProviderDef {
 
 /// The longest an answer is reused: a day.
 const MAX_TTL_SECS: u64 = 24 * 60 * 60;
+
+/// The longest a service that refused is left alone: an hour.
+pub const MAX_PAUSE_SECS: u64 = 60 * 60;
 
 /// A condition's `when` is `genre`, `year` or `sort:<name>`; anything else would never hold.
 fn check_when(tokens: &[String]) -> anyhow::Result<()> {

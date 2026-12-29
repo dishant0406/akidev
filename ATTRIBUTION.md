@@ -49,7 +49,7 @@ What was **not** taken, and is deliberately absent:
 ## Data
 
 Anime metadata comes from **AniList** (https://anilist.co) by default, and from
-**Kitsu** (https://kitsu.io) when `METADATA_PROVIDER=kitsu` is set.
+**Kitsu** (https://kitsu.io), through the Anime Kitsu addon, while AniList does not answer.
 
 ## Fonts
 
