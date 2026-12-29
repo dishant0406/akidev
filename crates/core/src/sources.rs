@@ -78,6 +78,11 @@ pub struct Sources {
     pub links: Vec<LinkDef>,
     /// Which providers answer for each kind, in order.
     pub chains: BTreeMap<Kind, Vec<String>>,
+    /// Which providers answer for a kind when every provider of its chain failed, in order. They have ids
+    /// of their own, so their titles say where they come from (see `media_id`). Not in `chains`, because a
+    /// build from before there were any would take their ids for the chain's: it ignores this field.
+    #[serde(default)]
+    pub backups: BTreeMap<Kind, Vec<String>>,
     /// What the screens show. Absent in a document from before there were any: the built-in ones are used.
     #[serde(default)]
     pub screens: Option<Screens>,
@@ -154,6 +159,14 @@ impl Sources {
 
     pub fn chain(&self, kind: Kind) -> &[String] {
         self.chains
+            .get(&kind)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+    }
+
+    /// The providers asked when a kind's whole chain failed.
+    pub fn backups(&self, kind: Kind) -> &[String] {
+        self.backups
             .get(&kind)
             .map(Vec::as_slice)
             .unwrap_or_default()
@@ -337,6 +350,27 @@ impl Sources {
                     provider.is_some_and(|provider| provider.kinds.contains(&kind)),
                     "provider {id} does not serve {}",
                     kind.as_str()
+                );
+            }
+        }
+        for (kind, backups) in &self.backups {
+            ensure!(backups.len() <= 4, "too many backups for {}", kind.as_str());
+            for (at, id) in backups.iter().enumerate() {
+                ensure!(
+                    self.provider(id)
+                        .is_some_and(|provider| provider.kinds.contains(kind)),
+                    "the backup {id} does not serve {}",
+                    kind.as_str()
+                );
+                ensure!(
+                    !backups[..at].contains(id) && !self.chain(*kind).contains(id),
+                    "{} names {id} twice",
+                    kind.as_str()
+                );
+                // Its titles are named `<provider>~<id>`, which only letters and digits fit.
+                ensure!(
+                    id.bytes().all(|byte| byte.is_ascii_alphanumeric()),
+                    "the backup {id} is not named with letters and digits"
                 );
             }
         }
@@ -536,6 +570,18 @@ fn adopt(sources: Sources) -> bool {
 pub(crate) fn definitions_change_lock() -> &'static tokio::sync::Mutex<()> {
     static LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
     LOCK.get_or_init(Default::default)
+}
+
+/// Puts a document to use as it is, for a test with a service on this machine. Gives back the one that
+/// was, to put back after. Hold `definitions_change_lock` meanwhile.
+#[cfg(test)]
+pub(crate) fn use_document(document: Sources) -> Sources {
+    let _changing = changing();
+    let mut slot = in_use().write().unwrap();
+    let before = (*slot.document).clone();
+    slot.document = Arc::new(document);
+    slot.merged = slot.document.clone();
+    before
 }
 
 const DOCUMENT: &str = "sources.json";
@@ -785,6 +831,39 @@ mod tests {
         assert!(
             VerifyingKey::from_bytes(&decode_hex(PUBLIC_KEY).unwrap().try_into().unwrap()).is_ok()
         );
+    }
+
+    #[test]
+    fn a_backup_must_be_there_serve_the_kind_and_not_be_in_the_chain() {
+        // A document with a backup of its own, whatever the embedded one has.
+        let with = |change: &dyn Fn(&mut Value)| {
+            parse(&changed(|d| {
+                let mut backup = d["providers"][0].clone();
+                backup["id"] = json!("spare");
+                backup["chain_id"] = json!("anilist:{id}");
+                d["providers"].as_array_mut().unwrap().push(backup);
+                d["backups"] = json!({ "anime": ["spare"] });
+                change(d);
+            }))
+        };
+        let sources = with(&|_| {}).unwrap();
+        assert_eq!(sources.backups(Kind::Anime), ["spare"]);
+        assert!(sources.backups(Kind::Movie).is_empty());
+        assert!(with(&|d| d["backups"] = json!({ "anime": ["nobody"] })).is_err());
+        assert!(with(&|d| d["backups"] = json!({ "movie": ["spare"] })).is_err());
+        assert!(with(&|d| d["backups"] = json!({ "anime": ["spare", "spare"] })).is_err());
+        assert!(with(&|d| d["backups"] = json!({ "anime": ["anilist"] })).is_err());
+        let last = sources.providers.len() - 1;
+        assert!(
+            with(&|d| {
+                d["providers"][last]["id"] = json!("a-spare");
+                d["backups"] = json!({ "anime": ["a-spare"] });
+            })
+            .is_err()
+        );
+        assert!(with(&|d| d["providers"][last]["chain_id"] = json!("anilist")).is_err());
+        assert!(with(&|d| d["providers"][last]["pause_secs"] = json!(3601)).is_err());
+        assert!(with(&|d| d["providers"][last]["detail"]["ttl_secs"] = json!(90_000)).is_err());
     }
 
     #[test]

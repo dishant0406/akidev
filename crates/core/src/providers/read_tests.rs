@@ -32,6 +32,79 @@ fn media(id: &str, kind: Kind, value: &Value) -> Option<Media> {
     )
 }
 
+/// The backup of the anime catalogue. A copy of `sources.json` from before there was one (version 59 and
+/// older) has nothing to check here.
+#[test]
+fn the_anime_backup_reads_a_title_as_the_kitsu_addon_sends_it() {
+    let sources = sources::current();
+    let Some(id) = sources.backups(Kind::Anime).first() else {
+        return;
+    };
+    let def = sources.provider(id).unwrap();
+    let title = json!({
+        "id": "kitsu:7442", "kitsu_id": "7442", "type": "series", "animeType": "TV", "name": "Attack on Titan",
+        "aliases": ["Attack on Titan", "Shingeki no Kyojin", "AoT"], "releaseInfo": "2013", "status": "finished",
+        "runtime": "24 min", "imdbRating": "8.4", "userCount": 622347, "genres": ["Military", "Action"],
+        "poster": "https://media.kitsu.app/anime/poster_images/7442/medium.jpg",
+        "background": "https://assets.fanart.tv/fanart/attack-on-titan.jpg",
+        "description": "Titans.", "trailers": [{ "source": "LHtdKWJdif4", "type": "Trailer" }],
+        "videos": [
+            { "id": "kitsu:7442:1", "title": "To You", "season": 1, "episode": 1, "released": "2013-04-06T15:30:00.000Z" },
+            { "id": "kitsu:7442:2", "title": "Not out", "season": 1, "episode": 2, "released": "2999-01-01T00:00:00.000Z" }
+        ]
+    });
+    let read = |title: &Value| {
+        read_for_test(def, Kind::Anime, &json!({ "meta": title }), [None, None]).unwrap()
+    };
+    let detail = read(&title);
+    let media = &detail.media;
+    assert_eq!(media.id, "anime-kitsu:7442");
+    assert_eq!(
+        media.title_variants,
+        ["Attack on Titan", "Shingeki no Kyojin", "AoT"]
+    );
+    assert_eq!(media.format.as_deref(), Some("TV"));
+    assert_eq!(media.status.as_deref(), Some("FINISHED"));
+    assert_eq!(media.release_date.as_deref(), Some("2013-04-06"));
+    assert_eq!((media.year, media.score), (Some(2013), Some(84)));
+    // The picture proxy fetches only from the hosts the providers name, and this is not one.
+    assert_eq!(media.banner, None);
+    assert_eq!(detail.trailer.as_ref().unwrap().id, "LHtdKWJdif4");
+    // One IMDb id stands for every season there, so it is not handed on.
+    assert_eq!(detail.imdb_id, None);
+
+    let mut film = title.clone();
+    film["animeType"] = json!("movie");
+    film["background"] = json!("https://images.metahub.space/background/medium/tt39927807/img");
+    let film = read(&film).media;
+    assert_eq!(film.format.as_deref(), Some("MOVIE"));
+    assert!(film.banner.is_some());
+
+    // A page of 24 from a service that sends 20 at a time, and the newest first.
+    let list = def.list.as_ref().unwrap();
+    let mut asking = Asking::new(def, Kind::Anime);
+    asking.sort = Some(Sort::Trending);
+    asking.skip = 24;
+    assert!(
+        asking
+            .prepare(&list.request)
+            .unwrap()
+            .url_for_test()
+            .ends_with("/catalog/anime/kitsu-anime-airing/skip=24.json")
+    );
+    let row = |id: u32, year: &str| json!({ "id": format!("kitsu:{id}"), "name": "x", "poster": "p", "releaseInfo": year });
+    let body = json!({ "metas": [row(1, "1999-"), row(2, "2026-"), row(2, "2026-")] });
+    let page = shape_for_test(
+        def,
+        Kind::Anime,
+        &filters(Some(Sort::Recent), 1, 24),
+        &[body],
+        0,
+    );
+    let ids: Vec<_> = page.results.iter().map(|media| media.id.as_str()).collect();
+    assert_eq!(ids, ["anime-kitsu:2", "anime-kitsu:1"]);
+}
+
 fn filters(sort: Option<Sort>, page: u32, per_page: u32) -> Filters {
     Filters {
         sort,

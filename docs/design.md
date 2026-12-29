@@ -1851,3 +1851,15 @@ Some Indian shows have almost no torrents. Bigg Boss season 20 had 5 of 106 epis
 - **Running time:** a link is only refused when it is too short. The catalogue says Bigg Boss runs 42 minutes and the real episodes run 67 to 68.
 - **Trade-off:** the files are pirated copies on someone's addon. It can vanish, and it adds takedown risk. PixelDrain gives one IP 6 GB a day, then slows to 1 MiB/s, and the whole website shares the server's IP.
 - **Not done:** saving a link for offline, and picking a link from the versions list.
+
+## A second anime catalogue when AniList refuses (2026-12-29)
+
+AniList answered the server's address with 403, and every anime page failed. It was the only provider in the anime chain. It looks like a block of the address: a rate limit is a 429, and the same request worked from other addresses. The likely reason is the number of requests. Visits to `/watch/anime-...` that look like a crawler's rose from 28 on 19 December to 543 on 26 December, and every new title is a request.
+
+- **Chosen:** `backups` in the sources document: providers asked only when a kind's whole chain failed. Kitsu, through the Anime Kitsu addon that the id mapper already used, backs up anime.
+- **Ids:** Kitsu has ids of its own, so its rows carry marked ids (`anime-animekitsu~kitsu_3a7442`), as a plugin's do. A title opened by an AniList id is found through that id and keeps it, so links and history stay the same.
+- **Why not in `chains`:** released apps read the same document. They would take a Kitsu id for an AniList one and open another title. They ignore a field they do not know.
+- **Fewer requests:** after a 403 or 429 AniList is left alone for 10 minutes (`pause_secs`), a title is kept for an hour and a row for 30 minutes. Kept answers no longer depend on the version of the document: the daily tracker job raises it, so every kept answer was lost each day.
+- **Rejected:** asking AniList over IPv6. It goes round the block, and the same requests could get that address blocked too.
+- **Trade-off:** Kitsu's titles are mostly the Japanese names, and it gives no cast, studios or related titles. A genre is picked from the first 80 titles. An answer read before this change is asked for once more.
+- **Not done:** keeping crawlers off `/watch`, and asking AniList to lift the block.
