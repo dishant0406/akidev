@@ -229,7 +229,7 @@ impl Prepared {
 
     fn key(&self, provider: &str) -> String {
         // What is kept is the service's own answer, read again each time, so it is good for any version
-        // of the definitions that asks the same thing. The version rises every day (the tracker job), and
+        // of the definitions that asks the same thing. The version rises with each publish, and
         // with it in the key every kept answer was lost and asked for again.
         format!(
             "{provider}:{:?}:{}:{:?}:{:?}",

@@ -1859,7 +1859,7 @@ AniList answered the server's address with 403, and every anime page failed. It 
 - **Chosen:** `backups` in the sources document: providers asked only when a kind's whole chain failed. Kitsu, through the Anime Kitsu addon that the id mapper already used, backs up anime.
 - **Ids:** Kitsu has ids of its own, so its rows carry marked ids (`anime-animekitsu~kitsu_3a7442`), as a plugin's do. A title opened by an AniList id is found through that id and keeps it, so links and history stay the same.
 - **Why not in `chains`:** released apps read the same document. They would take a Kitsu id for an AniList one and open another title. They ignore a field they do not know.
-- **Fewer requests:** after a 403 or 429 AniList is left alone for 10 minutes (`pause_secs`), a title is kept for an hour and a row for 30 minutes. Kept answers no longer depend on the version of the document: the daily tracker job raises it, so every kept answer was lost each day.
+- **Fewer requests:** after a 403 or 429 AniList is left alone for 10 minutes (`pause_secs`), a title is kept for an hour and a row for 30 minutes. Kept answers no longer depend on the version of the document: each publish raises it, so every kept answer was lost at once (version 59 was published on the evening of 28 December).
 - **Rejected:** asking AniList over IPv6. It goes round the block, and the same requests could get that address blocked too.
 - **Trade-off:** Kitsu's titles are mostly the Japanese names, and it gives no cast, studios or related titles. A genre is picked from the first 80 titles. An answer read before this change is asked for once more.
 - **Not done:** keeping crawlers off `/watch`, and asking AniList to lift the block.
