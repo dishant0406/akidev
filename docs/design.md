@@ -1863,3 +1863,13 @@ AniList answered the server's address with 403, and every anime page failed. It 
 - **Rejected:** asking AniList over IPv6. It goes round the block, and the same requests could get that address blocked too.
 - **Trade-off:** Kitsu's titles are mostly the Japanese names, and it gives no cast, studios or related titles. A genre is picked from the first 80 titles. An answer read before this change is asked for once more.
 - **Not done:** keeping crawlers off `/watch`, and asking AniList to lift the block.
+
+## The screen stays on while a video plays in the desktop app (2026-12-30)
+
+**The problem.** The app only asked the computer to stay awake while it was saving a download, never while a film played. mpv does not ask either, because the app draws the picture itself. So with nobody touching the Mac, the screen saver came on in the middle of a film. On a Mac where a company sets the rules, that can be after 15 minutes, and it locks straight away.
+
+- **Chosen:** while a video plays, the app asks the system to keep the screen on. This also holds back the screen saver and its lock. Finding a source and buffering count as playing. A pause, the end of the film and a failure do not.
+- **Chosen:** the screen stays on for one more minute after playing stops (`SCREEN_ON_AFTER` in `apps/desktop/src/app.rs`). Basically, between two episodes, or when someone else in a watch party pauses, nobody has touched the computer for a long time, so the screen could go dark at once. A party waits at most 45 seconds for its guests, so a minute covers it. The trade-off: after you pause, the screen stays on up to a minute longer than it has to.
+- **Chosen:** one lock for both reasons (playing and saving), held by the app window. On Windows there is only one such setting per thread, so a second lock would undo the first when it ends.
+- **Rejected:** a lock inside the watch page (the Windows problem above), and keeping the screen on for the whole watch page (a paused film would keep it on all night).
+- **Not covered:** closing the lid, or choosing Sleep or Lock yourself. The computer still sleeps then, as it should.
