@@ -915,6 +915,9 @@ impl WatchPage {
     }
 
     fn tick(&mut self, cx: &mut Context<Self>) {
+        if is_playing(&self.phase, &self.state) {
+            cx.global_mut::<Backend>().last_playing = Some(Instant::now());
+        }
         self.follow_release(cx);
         self.give_up_waiting_for_host(cx);
         self.switch_for_trouble(cx);
@@ -2544,6 +2547,15 @@ fn transfer_line(transfer: &StreamStats) -> String {
     format!("{megabytes:.1} MB/s · {} peers", transfer.peers)
 }
 
+/// Playing, or about to: finding a source and buffering count, a pause and the end do not.
+fn is_playing(phase: &Phase, state: &PlayerState) -> bool {
+    match phase {
+        Phase::Resolving => true,
+        Phase::Playing => !state.paused && !state.ended,
+        Phase::Unavailable(_) => false,
+    }
+}
+
 /// 3725 seconds as "1:02:05".
 fn clock(seconds: f64) -> String {
     let total = seconds.max(0.) as u64;
@@ -2557,7 +2569,10 @@ fn clock(seconds: f64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Plan, StreamStats, chosen_plan, clock, saved_file_matches, transfer_line};
+    use super::{
+        Phase, Plan, PlayerState, StreamStats, chosen_plan, clock, is_playing, saved_file_matches,
+        transfer_line,
+    };
     use akidev_core::model::Media;
 
     #[test]
@@ -2649,6 +2664,31 @@ mod tests {
         assert!(saved_file_matches(Some(3), Some(3)));
         assert!(!saved_file_matches(Some(3), Some(2)));
         assert!(!saved_file_matches(Some(3), None));
+    }
+
+    #[test]
+    fn a_pause_the_end_and_a_failure_are_not_playing() {
+        let playing = PlayerState::default();
+        let with = |change: fn(&mut PlayerState)| {
+            let mut state = PlayerState::default();
+            change(&mut state);
+            state
+        };
+        assert!(is_playing(&Phase::Playing, &playing));
+        assert!(is_playing(
+            &Phase::Playing,
+            &with(|state| state.buffering = true)
+        ));
+        assert!(is_playing(&Phase::Resolving, &playing));
+        assert!(!is_playing(
+            &Phase::Playing,
+            &with(|state| state.paused = true)
+        ));
+        assert!(!is_playing(
+            &Phase::Playing,
+            &with(|state| state.ended = true)
+        ));
+        assert!(!is_playing(&Phase::Unavailable(String::new()), &playing));
     }
 
     #[test]

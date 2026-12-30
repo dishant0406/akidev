@@ -990,3 +990,17 @@ What can go wrong:
 - **The link stops working or will not play:** "try another" skips it by its id (`link:` and the file name), which stays the same when the address changes.
 - **Two hosts with the same file name** share one id, so "try another" skips both.
 - **Watch party:** the host shares that id, and each guest asks the addon for its own address. A web guest of a web host finds its own.
+
+## Flow: keeping the screen on in the desktop app (2026-12-30)
+
+1. Four times a second, `WatchPage::tick` (`apps/desktop/src/watch.rs`) asks `is_playing`. If yes, it writes the time into `Backend.last_playing`.
+2. Twice a second, `AkidevApp::check_in` (`apps/desktop/src/app.rs`) works out two things: is a video playing (the watch page is open and `last_playing` is less than a minute old), and is something being saved.
+3. When either answer changes, the old lock is dropped and `keep_awake` takes a new one. Playing keeps the screen and the computer on. Saving alone keeps only the computer on, so the screen may go dark.
+
+Edge cases:
+- **Pause, the film ends, or it cannot be played:** the lock goes one minute later. Then the computer's own settings apply again.
+- **Next episode, buffering, changing source:** the lock stays the whole time.
+- **Leaving the watch page:** the lock goes within half a second.
+- **A download starts or ends during a film:** the lock is swapped, and the screen stays on.
+- **The system refuses the lock:** the film plays on, the screen may go dark, and the log says "could not keep the computer awake".
+- **To check on a Mac:** `pmset -g assertions` lists `akidev` with "Playing a video".

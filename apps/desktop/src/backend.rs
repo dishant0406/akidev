@@ -5,6 +5,7 @@ use akidev_core::stream::Streamer;
 use gpui_kit::Global;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Instant;
 
 /// The torrent engine, started the first time something is played and not before: browsing
 /// never needs it, and its peer connections, DHT and threads cost memory the whole time it is up.
@@ -70,6 +71,8 @@ pub struct Backend {
     /// The volume the viewer left the last video at, so the next episode starts there.
     pub volume: f64,
     pub muted: bool,
+    /// When a video was last seen playing, so the screen stays on for it.
+    pub last_playing: Option<Instant>,
 }
 
 impl Global for Backend {}
@@ -127,6 +130,7 @@ impl Backend {
             subtitles_dir,
             volume: 100.,
             muted: false,
+            last_playing: None,
         }
     }
 }

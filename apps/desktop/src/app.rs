@@ -37,6 +37,10 @@ const TOAST_FOR: Duration = Duration::from_secs(3);
 /// How far a page scrolls before the bar turns from a fade into a solid.
 const SOLID_AFTER: f32 = 24.;
 
+/// How long the screen stays on after a video stops, so it does not go dark or lock in the gap
+/// before the next episode, or when someone else in a watch party pauses for a moment.
+const SCREEN_ON_AFTER: Duration = Duration::from_secs(60);
+
 struct Toast {
     id: u64,
     text: String,
@@ -52,6 +56,13 @@ struct Screen {
     scroll: ScrollHandle,
 }
 
+/// What the computer has to stay awake for.
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Busy {
+    playing: bool,
+    saving: bool,
+}
+
 pub struct AkidevApp {
     history: History<Screen>,
     palette: Entity<Palette>,
@@ -65,7 +76,9 @@ pub struct AkidevApp {
     focused: bool,
     /// The published sources say this build is too old to run: only the update screen shows.
     locked: bool,
-    /// Held while something is being saved, so the computer does not go to sleep on it.
+    /// What the computer is being kept awake for, and the lock that does it. There is one lock
+    /// for both reasons, because on Windows a second one would undo the first.
+    busy: Busy,
     awake: Option<keepawake::KeepAwake>,
     palette_was_open: bool,
     /// The Akidev mark drawn beside the name.
@@ -137,6 +150,7 @@ impl AkidevApp {
             focus: cx.focus_handle(),
             focused: false,
             locked: false,
+            busy: Busy::default(),
             awake: None,
             palette_was_open: false,
             pictures: crate::images::PictureCache::new(cx),
@@ -257,7 +271,7 @@ impl AkidevApp {
 
     fn top_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let route = self.route().clone();
-        let saving = self.awake.is_some();
+        let saving = self.busy.saving;
         let scrolled = self.history.current().scroll.offset().y < px(-SOLID_AFTER);
         let browsing = |wanted: Option<Kind>| matches!(&route, Route::Browse { kind, term } if *kind == wanted && term.is_empty());
         let background: Background = if scrolled {
@@ -426,25 +440,50 @@ impl AkidevApp {
     }
 }
 
+/// Asks the system to stay awake for what the app is doing. A film also needs the screen on, which
+/// holds back the screen saver and its lock.
+fn keep_awake(busy: Busy) -> Option<keepawake::KeepAwake> {
+    if busy == Busy::default() {
+        return None;
+    }
+    keepawake::Builder::default()
+        .display(busy.playing)
+        .idle(true)
+        .sleep(busy.saving)
+        .reason(if busy.playing {
+            "Playing a video"
+        } else {
+            "Saving to the library"
+        })
+        .app_name("Akidev")
+        .create()
+        .inspect_err(|error| tracing::warn!("[app] could not keep the computer awake: {error}"))
+        .ok()
+}
+
+/// Whether the screen stays on, given how long ago a video was last playing.
+fn screen_stays_on(since_playing: Option<Duration>) -> bool {
+    since_playing.is_some_and(|since| since < SCREEN_ON_AFTER)
+}
+
 impl AkidevApp {
     /// Twice a second: opens links the system sent, says what has finished saving, and keeps the
-    /// computer awake while something is being saved.
+    /// computer awake while a video plays or something is being saved.
     fn check_in(&mut self, cx: &mut Context<Self>) {
-        let busy = cx
-            .global::<Backend>()
-            .library
-            .running()
-            .is_some_and(|library| library.busy());
-        if busy && self.awake.is_none() {
-            self.awake = keepawake::Builder::default()
-                .idle(true)
-                .sleep(true)
-                .reason("Saving to the library")
-                .app_name("Akidev")
-                .create()
-                .ok();
-        } else if !busy {
+        let backend = cx.global::<Backend>();
+        let busy = Busy {
+            playing: matches!(self.route(), Route::Watch { .. })
+                && screen_stays_on(backend.last_playing.map(|at| at.elapsed())),
+            saving: backend
+                .library
+                .running()
+                .is_some_and(|library| library.busy()),
+        };
+        if busy != self.busy {
+            self.busy = busy;
+            // The old lock goes first: on Windows, letting go of it would undo the new one.
             self.awake = None;
+            self.awake = keep_awake(busy);
         }
         for route in crate::route::take_opened() {
             self.go(route, cx);
@@ -606,5 +645,18 @@ impl Render for AkidevApp {
             .size_full()
             .child(shell)
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Duration, screen_stays_on};
+
+    #[test]
+    fn the_screen_stays_on_while_playing_and_for_a_minute_after() {
+        assert!(!screen_stays_on(None), "nothing has played");
+        assert!(screen_stays_on(Some(Duration::ZERO)));
+        assert!(screen_stays_on(Some(Duration::from_secs(59))));
+        assert!(!screen_stays_on(Some(Duration::from_secs(60))));
     }
 }
